@@ -8,7 +8,7 @@ import { Crest, Seg } from './common';
 
 export function NewGame() {
   const start = useGame((s) => s.start);
-  const [lang, setL] = useState<Lang>(navigator.language?.startsWith('en') ? 'en' : 'es');
+  const [lang, setL] = useState<Lang>('es');
   setLang(lang);
   const [manager, setManager] = useState('');
   const [club, setClub] = useState(t('newGame.defaultClub'));

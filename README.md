@@ -42,10 +42,8 @@ npm run dev
 
 3. Abrí el enlace que aparece (por ejemplo `http://localhost:5173`).
 
-### Online (GitHub Pages)
-El repositorio incluye un flujo automático que publica el juego cada vez que se actualiza la rama `main`.
-Hay que activarlo una sola vez: en GitHub, **Settings → Pages → Source: GitHub Actions**.
-El juego queda en `https://<tu-usuario>.github.io/Football-cross-Manager/`.
+### Online (Vercel)
+El juego está publicado en **Vercel** y se vuelve a publicar solo cada vez que se suben cambios al repositorio.
 
 Desde Chrome o Edge se puede **instalar como aplicación** en Windows (ícono de instalar en la barra de direcciones).
 

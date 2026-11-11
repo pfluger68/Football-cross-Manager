@@ -8,15 +8,11 @@ Mientras no se configure, el juego funciona igual que siempre, guardando sólo e
 
 ---
 
-## Paso 1: publicar el juego en GitHub Pages
+## Paso 1: publicación en Vercel ✅ (ya hecho)
 
-El inicio de sesión necesita una dirección web fija.
-
-1. En GitHub, abrí el repositorio **Football-cross-Manager**.
-2. **Settings → Pages → Build and deployment → Source:** elegí **GitHub Actions**.
-3. Andá a la pestaña **Actions**, elegí **Deploy a GitHub Pages** y tocá **Run workflow**.
-4. Cuando termine (2-3 minutos) el juego queda en:
-   `https://pfluger68.github.io/Football-cross-Manager/`
+El juego está publicado en Vercel (plan Hobby, gratis) y se vuelve a publicar solo con cada cambio.
+En los pasos de abajo, donde dice **TU-DIRECCION**, usá la dirección del proyecto en Vercel
+(por ejemplo `https://football-cross-manager.vercel.app/`).
 
 ## Paso 2: crear el proyecto en Supabase
 
@@ -26,7 +22,7 @@ El inicio de sesión necesita una dirección web fija.
    [`supabase/migrations/001_saves.sql`](../supabase/migrations/001_saves.sql) y tocá **Run**.
    Esto crea la tabla de partidas con seguridad: cada usuario sólo puede ver la suya.
 4. Andá a **Authentication → URL Configuration**:
-   - **Site URL:** `https://pfluger68.github.io/Football-cross-Manager/`
+   - **Site URL:** `TU-DIRECCION` (la de Vercel).
    - **Redirect URLs:** agregá esa misma dirección (y `http://localhost:5173/` si vas a probar en tu PC).
 5. Andá a **Project Settings → API** y copiá dos datos: **Project URL** y la clave **anon public**.
 
@@ -43,11 +39,11 @@ El inicio de sesión necesita una dirección web fija.
 
 ## Paso 4: conectar el juego con Supabase
 
-1. En GitHub: **Settings → Secrets and variables → Actions → pestaña Variables → New repository variable**:
+1. En Vercel, abrí el proyecto **football-cross-manager → Settings → Environment Variables** y agregá:
    - `VITE_SUPABASE_URL` = el Project URL del paso 2.
    - `VITE_SUPABASE_ANON_KEY` = la clave anon public del paso 2.
    (La clave "anon" es pública por diseño; la seguridad la dan las reglas de la base.)
-2. **Actions → Deploy a GitHub Pages → Run workflow** para volver a publicar.
+2. En **Deployments**, tocá los tres puntos del último despliegue → **Redeploy**.
 
 ¡Listo! Al abrir el juego aparece la pantalla de inicio de sesión.
 
