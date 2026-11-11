@@ -1,0 +1,822 @@
+/**
+ * CARRERA (modo un jugador)
+ * Maneja la temporada, el calendario, la economía, el mercado y el paso del tiempo.
+ * Todo vive en un único objeto `GameState` serializable (se guarda en el navegador
+ * y, en la fase online, en el servidor).
+ */
+import { defaultFacilities, processUpgrades, recoveryPerHour, STADIUM_CAPACITY, trainingBonus } from './facilities';
+import { aiReact, generateAuctions, generateFreeAgents, settle, type Auction, type FreeAgent } from './market';
+import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
+import { CLUB_COLORS, randomClubName, shortName } from './names';
+import { emptyStats, generatePlayer, generateYouth, overall, playerValue } from './player';
+import { Rng } from './rng';
+import { autoLineup, defaultTactics } from './tactics';
+import { DRILLS, train, type TrainingGain } from './training';
+import type { Club, Fixture, Lineup, Player, Position, TableRow } from './types';
+
+export const HOUR = 3600_000;
+export const DAY = 24 * HOUR;
+export const SEASON_DAYS = 28;
+export const LEAGUE_SIZE = 14;
+export const PROMOTION_SPOTS = 3;
+export const MAX_VIDEOS_PER_DAY = 5;
+export const SAVE_VERSION = 1;
+
+export type Lang = 'es' | 'en';
+export type ScheduleMode = 'free' | 'fixed';
+export type ItemKind = 'rest' | 'morale' | 'medic';
+
+export interface NewsItem {
+  id: string;
+  time: number;
+  type: string;
+  params: Record<string, string | number>;
+  read: boolean;
+}
+
+export interface SeasonHistory {
+  season: number;
+  level: number;
+  position: number;
+  outcome: 'promoted' | 'relegated' | 'stayed' | 'champion';
+}
+
+export interface LastMatchInfo {
+  fixtureId: string;
+  result: MatchResult;
+  homeId: string;
+  awayId: string;
+}
+
+export interface GameState {
+  version: number;
+  rngState: number;
+  managerName: string;
+  humanClubId: string;
+  lang: Lang;
+  scheduleMode: ScheduleMode;
+  /** Hora fija de los partidos (0-23). */
+  matchHour: number;
+  /** Desfase respecto de la hora real (modo libre: avanza al pasar de día). */
+  timeOffset: number;
+  lastSync: number;
+  season: number;
+  seasonStart: number;
+  /** día de temporada ya procesado (0..SEASON_DAYS-1) */
+  day: number;
+  leagueLevel: number;
+  clubs: Record<string, Club>;
+  players: Record<string, Player>;
+  fixtures: Fixture[];
+  auctions: Auction[];
+  freeAgents: FreeAgent[];
+  marketDay: number;
+  items: Record<ItemKind, number>;
+  videosToday: number;
+  videosDay: number;
+  news: NewsItem[];
+  history: SeasonHistory[];
+  lastMatch?: LastMatchInfo;
+  /** Partido que se está jugando en vivo (para no simularlo dos veces). */
+  liveFixtureId?: string;
+}
+
+// ------------------------------------------------------------------ helpers
+
+export function now(s: GameState): number {
+  return Date.now() + s.timeOffset;
+}
+
+function rngOf(s: GameState): Rng {
+  return new Rng(s.rngState);
+}
+function saveRng(s: GameState, r: Rng) {
+  s.rngState = r.getState();
+}
+
+export function humanClub(s: GameState): Club {
+  return s.clubs[s.humanClubId];
+}
+
+export function squadOf(s: GameState, clubId: string): Player[] {
+  return s.clubs[clubId].playerIds.map((id) => s.players[id]).filter(Boolean);
+}
+
+export function addNews(s: GameState, type: string, params: Record<string, string | number> = {}) {
+  s.news.unshift({ id: `${now(s)}-${Math.random().toString(36).slice(2, 7)}`, time: now(s), type, params, read: false });
+  if (s.news.length > 60) s.news.length = 60;
+}
+
+function startOfDay(t: number): number {
+  const d = new Date(t);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+export function baseQualityForLevel(level: number): number {
+  return Math.min(88, 44 + (level - 1) * 5);
+}
+
+const SQUAD_TEMPLATE: Position[] = [
+  'GK', 'GK', 'DC', 'DC', 'DC', 'DL', 'DR', 'DL', 'DR', 'DM', 'MC', 'MC', 'MC', 'ML', 'MR', 'AMC', 'AML', 'AMR', 'ST', 'ST', 'ST', 'DC',
+];
+
+function assignShirts(players: Player[]) {
+  const used = new Set<number>();
+  const pref: Record<Position, number[]> = {
+    GK: [1, 12, 13], DL: [3, 15], DC: [2, 4, 5, 6, 14], DR: [2, 16], DM: [5, 6, 8], MC: [8, 10, 18], ML: [11, 7], MR: [7, 17],
+    AMC: [10, 20], AML: [11, 19], AMR: [7, 22], ST: [9, 19, 21],
+  };
+  for (const p of players) {
+    if (p.shirt && !used.has(p.shirt)) {
+      used.add(p.shirt);
+      continue;
+    }
+    let n = pref[p.position].find((x) => !used.has(x)) ?? 0;
+    if (!n) for (n = 23; used.has(n); n++);
+    p.shirt = n;
+    used.add(n);
+  }
+}
+
+function generateSquad(rng: Rng, quality: number, nation?: string): Player[] {
+  const players = SQUAD_TEMPLATE.map((pos, i) => {
+    const starter = i < 18;
+    const q = quality + rng.gauss() * 3 - (starter ? 0 : 4);
+    return generatePlayer(rng, { position: pos, quality: q, nation });
+  });
+  assignShirts(players);
+  return players;
+}
+
+function makeClub(rng: Rng, id: string, name: string, colors: [string, string], isHuman: boolean, quality: number, players: Player[]): Club {
+  const tactics = defaultTactics(rng.pick(['4-4-2', '4-3-3', '4-2-3-1', '4-4-2', '3-5-2', '4-1-4-1', '5-3-2']));
+  if (!isHuman) {
+    tactics.mentality = rng.pick([-1, 0, 0, 0, 1]) as Lineup['tactics']['mentality'];
+    tactics.pressing = rng.pick([0, 1, 1, 2]) as 0 | 1 | 2;
+    tactics.passing = rng.pick(['short', 'mixed', 'mixed', 'long']);
+    tactics.counterAttack = rng.chance(0.3);
+  }
+  return {
+    id,
+    name,
+    short: shortName(name),
+    colors: { primary: colors[0], secondary: colors[1] },
+    isHuman,
+    reputation: quality,
+    playerIds: players.map((p) => p.id),
+    lineup: autoLineup(players, tactics),
+    money: isHuman ? 2_500_000 : 5_000_000,
+    facilities: defaultFacilities(1),
+    fans: 6000,
+  };
+}
+
+/** Calendario todos contra todos (método del círculo), ida y vuelta. */
+export function roundRobin(ids: string[], rng: Rng): [string, string][][] {
+  const teams = [...ids];
+  rng.shuffle(teams);
+  if (teams.length % 2) teams.push('BYE');
+  const n = teams.length;
+  const rounds: [string, string][][] = [];
+  const arr = [...teams];
+  for (let r = 0; r < n - 1; r++) {
+    const round: [string, string][] = [];
+    for (let i = 0; i < n / 2; i++) {
+      const a = arr[i];
+      const b = arr[n - 1 - i];
+      if (a === 'BYE' || b === 'BYE') continue;
+      round.push(r % 2 === 0 ? [a, b] : [b, a]);
+    }
+    rounds.push(round);
+    arr.splice(1, 0, arr.pop()!);
+  }
+  const second = rounds.map((round) => round.map(([a, b]) => [b, a] as [string, string]));
+  return [...rounds, ...second];
+}
+
+function buildFixtures(s: GameState, rng: Rng) {
+  const ids = Object.keys(s.clubs);
+  const rounds = roundRobin(ids, rng);
+  s.fixtures = [];
+  rounds.forEach((round, r) => {
+    round.forEach(([h, a], i) => {
+      s.fixtures.push({
+        id: `s${s.season}r${r}m${i}`,
+        round: r,
+        homeId: h,
+        awayId: a,
+        scheduledAt: s.seasonStart + r * DAY + s.matchHour * HOUR,
+      });
+    });
+  });
+}
+
+function populateLeague(s: GameState, rng: Rng, keepHuman: boolean) {
+  const human = keepHuman ? humanClub(s) : null;
+  const usedNames = new Set<string>(human ? [human.name] : []);
+  // borrar clubes IA y sus jugadores
+  for (const id of Object.keys(s.clubs)) {
+    if (id === s.humanClubId) continue;
+    for (const pid of s.clubs[id].playerIds) delete s.players[pid];
+    delete s.clubs[id];
+  }
+  const base = baseQualityForLevel(s.leagueLevel);
+  const colors = rng.shuffle([...CLUB_COLORS]);
+  for (let i = 0; i < LEAGUE_SIZE - 1; i++) {
+    const q = base + rng.gauss() * 3.2;
+    const players = generateSquad(rng, q);
+    players.forEach((p) => (s.players[p.id] = p));
+    const id = `c${s.season}_${i}_${rng.int(0, 1e6).toString(36)}`;
+    const club = makeClub(rng, id, randomClubName(rng, usedNames), colors[i % colors.length], false, q, players);
+    club.fans = Math.round(4000 + (q - 40) * 400 + rng.int(0, 3000));
+    s.clubs[id] = club;
+  }
+}
+
+// ------------------------------------------------------------------ nueva partida
+
+export interface NewGameOptions {
+  managerName: string;
+  clubName: string;
+  colors: [string, string];
+  lang: Lang;
+  scheduleMode: ScheduleMode;
+  seed: number;
+  nation?: string;
+}
+
+export function newGame(o: NewGameOptions): GameState {
+  const rng = new Rng(o.seed);
+  const t = Date.now();
+  const s: GameState = {
+    version: SAVE_VERSION,
+    rngState: 0,
+    managerName: o.managerName,
+    humanClubId: 'human',
+    lang: o.lang,
+    scheduleMode: o.scheduleMode,
+    matchHour: 20,
+    timeOffset: 0,
+    lastSync: t,
+    season: 1,
+    seasonStart: startOfDay(t),
+    day: 0,
+    leagueLevel: 1,
+    clubs: {},
+    players: {},
+    fixtures: [],
+    auctions: [],
+    freeAgents: [],
+    marketDay: -1,
+    items: { rest: 3, morale: 3, medic: 2 },
+    videosToday: 0,
+    videosDay: -1,
+    news: [],
+    history: [],
+  };
+  const q = baseQualityForLevel(1) + 1.5;
+  const players = generateSquad(rng, q, o.nation);
+  players.forEach((p) => (s.players[p.id] = p));
+  const club = makeClub(rng, 'human', o.clubName, o.colors, true, q, players);
+  club.lineup = autoLineup(players, defaultTactics('4-4-2'));
+  s.clubs.human = club;
+  populateLeague(s, rng, true);
+  buildFixtures(s, rng);
+  saveRng(s, rng);
+  refreshMarket(s, true);
+  addNews(s, 'welcome', { club: o.clubName, manager: o.managerName });
+  return s;
+}
+
+// ------------------------------------------------------------------ calendario
+
+export function currentRound(s: GameState): number {
+  return s.day;
+}
+
+export function humanFixtures(s: GameState): Fixture[] {
+  return s.fixtures.filter((f) => f.homeId === s.humanClubId || f.awayId === s.humanClubId);
+}
+
+export function nextHumanFixture(s: GameState): Fixture | undefined {
+  return humanFixtures(s).find((f) => !f.result);
+}
+
+export type MatchAvailability = 'ready' | 'waiting' | 'seasonOver' | 'dayDone';
+
+/** ¿Se puede jugar ya el próximo partido? */
+export function matchAvailability(s: GameState): MatchAvailability {
+  const f = nextHumanFixture(s);
+  if (!f) return 'seasonOver';
+  if (f.round > s.day) return 'dayDone';
+  if (s.scheduleMode === 'fixed' && now(s) < f.scheduledAt) return 'waiting';
+  return 'ready';
+}
+
+export function table(s: GameState): TableRow[] {
+  const rows = new Map<string, TableRow>();
+  for (const id of Object.keys(s.clubs)) rows.set(id, { clubId: id, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, points: 0, form: [] });
+  const done = s.fixtures.filter((f) => f.result).sort((a, b) => a.round - b.round);
+  for (const f of done) {
+    const h = rows.get(f.homeId)!;
+    const a = rows.get(f.awayId)!;
+    const hg = f.result!.homeGoals;
+    const ag = f.result!.awayGoals;
+    h.played++;
+    a.played++;
+    h.gf += hg;
+    h.ga += ag;
+    a.gf += ag;
+    a.ga += hg;
+    if (hg > ag) {
+      h.won++;
+      a.lost++;
+      h.points += 3;
+      h.form.push('W');
+      a.form.push('L');
+    } else if (hg < ag) {
+      a.won++;
+      h.lost++;
+      a.points += 3;
+      a.form.push('W');
+      h.form.push('L');
+    } else {
+      h.drawn++;
+      a.drawn++;
+      h.points++;
+      a.points++;
+      h.form.push('D');
+      a.form.push('D');
+    }
+  }
+  return [...rows.values()]
+    .map((r) => ({ ...r, form: r.form.slice(-5) }))
+    .sort((x, y) => y.points - x.points || y.gf - y.ga - (x.gf - x.ga) || y.gf - x.gf || x.clubId.localeCompare(y.clubId));
+}
+
+// ------------------------------------------------------------------ partidos
+
+export function matchInput(s: GameState, clubId: string, aiControlled: boolean): MatchTeamInput {
+  const c = s.clubs[clubId];
+  const squad = squadOf(s, clubId);
+  let lineup = c.lineup;
+  if (!c.isHuman) {
+    // la IA elige el mejor once según condición
+    lineup = autoLineup(squad, c.lineup.tactics);
+    c.lineup = lineup;
+  }
+  return { clubId, name: c.name, short: c.short, colors: c.colors, squad, lineup, aiControlled };
+}
+
+export function createMatch(s: GameState, f: Fixture, humanWatching: boolean): MatchSim {
+  const seed = hashSeed(`${f.id}:${s.rngState}`);
+  const home = matchInput(s, f.homeId, !(humanWatching && f.homeId === s.humanClubId));
+  const away = matchInput(s, f.awayId, !(humanWatching && f.awayId === s.humanClubId));
+  return new MatchSim(home, away, seed);
+}
+
+function hashSeed(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** Aplica el resultado de un partido a la carrera (estadísticas, condición, tarjetas, dinero...). */
+export function applyResult(s: GameState, f: Fixture, r: MatchResult) {
+  const rng = rngOf(s);
+  const [hg, ag] = r.score;
+  f.result = {
+    homeGoals: hg,
+    awayGoals: ag,
+    scorers: r.events
+      .filter((e) => e.type === 'goal' || e.type === 'penaltyGoal')
+      .map((e) => ({ clubId: e.side === 0 ? f.homeId : f.awayId, playerId: e.playerId!, minute: e.minute })),
+    stats: r.stats,
+  };
+
+  // suspensiones cumplidas
+  for (const cid of [f.homeId, f.awayId]) {
+    for (const p of squadOf(s, cid)) if (p.suspensionMatches > 0) p.suspensionMatches--;
+  }
+
+  const human = s.humanClubId;
+  for (const pr of r.players) {
+    const p = s.players[pr.id];
+    if (!p) continue;
+    const clubId = pr.side === 0 ? f.homeId : f.awayId;
+    p.condition = pr.condition;
+    p.stats.apps++;
+    p.stats.goals += pr.goals;
+    p.stats.assists += pr.assists;
+    p.stats.ratingSum += pr.rating;
+    if (pr.yellow) {
+      p.stats.yellow += pr.yellow >= 2 ? 0 : 1;
+      p.yellowCards += pr.yellow >= 2 ? 0 : 1;
+      if (p.yellowCards >= 5) {
+        p.yellowCards = 0;
+        p.suspensionMatches = 1;
+        if (clubId === human) addNews(s, 'suspendedYellows', { player: `${p.firstName} ${p.lastName}` });
+      }
+    }
+    if (pr.red) {
+      p.stats.red++;
+      p.suspensionMatches = pr.yellow >= 2 ? 1 : rng.int(1, 3);
+      if (clubId === human) addNews(s, 'suspendedRed', { player: `${p.firstName} ${p.lastName}`, n: p.suspensionMatches });
+    }
+    if (pr.injured) {
+      const med = s.clubs[clubId].facilities.medical.level;
+      p.injuryDays = Math.max(1, Math.round(rng.int(1, 14) * (1 - 0.06 * (med - 1))));
+      if (clubId === human) addNews(s, 'injury', { player: `${p.firstName} ${p.lastName}`, days: p.injuryDays });
+    }
+    // moral
+    const won = pr.side === 0 ? hg > ag : ag > hg;
+    const lost = pr.side === 0 ? hg < ag : ag < hg;
+    p.morale = Math.max(5, Math.min(100, p.morale + (won ? 7 : lost ? -6 : 1) + (pr.rating >= 7.5 ? 3 : pr.rating < 5.5 ? -3 : 0)));
+  }
+
+  // los que no jugaron pierden un poco de moral; y el resto del plantel se mantiene
+  for (const cid of [f.homeId, f.awayId]) {
+    const played = new Set(r.players.map((x) => x.id));
+    for (const p of squadOf(s, cid)) if (!played.has(p.id) && p.morale > 45 && p.injuryDays <= 0) p.morale -= 1;
+  }
+
+  // taquilla y tienda para el local
+  const home = s.clubs[f.homeId];
+  const cap = STADIUM_CAPACITY[home.facilities.stadium.level];
+  const attendance = Math.min(cap, Math.round(home.fans * (0.75 + rng.next() * 0.35)));
+  const ticket = 18 + 3 * s.leagueLevel;
+  const shop = Math.round(attendance * (2 + 1.5 * (home.facilities.shop.level - 1)));
+  home.money += attendance * ticket + shop;
+  if (f.homeId === human) addNews(s, 'gate', { attendance, money: attendance * ticket + shop });
+
+  // hinchas: suben si ganás, bajan si perdés
+  for (const [cid, g, c] of [[f.homeId, hg, ag], [f.awayId, ag, hg]] as [string, number, number][]) {
+    const club = s.clubs[cid];
+    club.fans = Math.max(1000, Math.round(club.fans * (g > c ? 1.02 : g < c ? 0.992 : 1.004)));
+  }
+
+  // recompensa de objetos por ganar (siempre gratis: nada de pagar para ganar)
+  if ((f.homeId === human && hg > ag) || (f.awayId === human && ag > hg)) {
+    const item = rng.pick<ItemKind>(['rest', 'morale', 'medic']);
+    s.items[item]++;
+  }
+
+  if (f.homeId === human || f.awayId === human) {
+    s.lastMatch = { fixtureId: f.id, result: r, homeId: f.homeId, awayId: f.awayId };
+  }
+  saveRng(s, rng);
+}
+
+/** Simula (sin verlos) todos los partidos pendientes de una fecha. */
+export function simulateRound(s: GameState, round: number) {
+  for (const f of s.fixtures) {
+    if (f.round !== round || f.result || f.id === s.liveFixtureId) continue;
+    const sim = createMatch(s, f, false);
+    sim.runToEnd();
+    applyResult(s, f, sim.result());
+  }
+}
+
+// ------------------------------------------------------------------ paso del tiempo
+
+/** Recuperación física por horas transcurridas. */
+function recover(s: GameState, hours: number) {
+  if (hours <= 0) return;
+  for (const club of Object.values(s.clubs)) {
+    const rate = recoveryPerHour(club);
+    for (const pid of club.playerIds) {
+      const p = s.players[pid];
+      if (!p) continue;
+      p.condition = Math.min(100, p.condition + rate * hours * (0.8 + p.skills.stamina / 250));
+    }
+  }
+}
+
+function newDayTasks(s: GameState, days: number) {
+  for (let i = 0; i < days; i++) {
+    for (const club of Object.values(s.clubs)) {
+      for (const pid of club.playerIds) {
+        const p = s.players[pid];
+        if (p && p.injuryDays > 0) {
+          p.injuryDays--;
+          if (p.injuryDays === 0 && club.isHuman) addNews(s, 'recovered', { player: `${p.firstName} ${p.lastName}` });
+        }
+      }
+      // sueldos (diarios) y sponsor
+      const wages = club.playerIds.reduce((acc, id) => acc + (s.players[id]?.wage ?? 0), 0) / 7;
+      club.money += Math.round(25_000 * s.leagueLevel * (club.isHuman ? 1 : 1) - wages);
+    }
+  }
+}
+
+/**
+ * Sincroniza el estado con el reloj: recuperación, mejoras terminadas, subastas,
+ * y en modo "hora fija" juega automáticamente los partidos vencidos.
+ */
+export function sync(s: GameState): void {
+  const t = now(s);
+  const hours = (t - s.lastSync) / HOUR;
+  if (hours > 0) recover(s, Math.min(hours, 72));
+  s.lastSync = t;
+
+  for (const club of Object.values(s.clubs)) {
+    const done = processUpgrades(club, t);
+    if (club.isHuman) done.forEach((k) => addNews(s, 'upgradeDone', { facility: k, level: club.facilities[k].level }));
+  }
+
+  resolveAuctions(s);
+
+  if (s.scheduleMode === 'fixed') {
+    // avanzar días según la hora real
+    const targetDay = Math.floor((t - s.seasonStart) / DAY);
+    while (s.day < Math.min(targetDay, SEASON_DAYS)) {
+      // los partidos de ese día que nadie miró se juegan solos
+      if (s.day < 26) simulateRound(s, s.day);
+      s.day++;
+      newDayTasks(s, 1);
+      refreshMarket(s);
+    }
+    // partido de hoy vencido (más de 2 horas tarde)
+    const f = s.fixtures.find((x) => x.round === s.day && !x.result && x.id !== s.liveFixtureId);
+    if (f && t > f.scheduledAt + 2 * HOUR) simulateRound(s, s.day);
+    if (s.day >= SEASON_DAYS) endSeason(s);
+  }
+}
+
+/** Modo libre: pasar al día siguiente (juega lo pendiente de hoy). */
+export function advanceDay(s: GameState): void {
+  if (s.day < 26) simulateRound(s, s.day);
+  s.day++;
+  // el reloj del juego salta al día siguiente (08:00)
+  const target = s.seasonStart + s.day * DAY + 8 * HOUR;
+  const t = now(s);
+  if (target > t) s.timeOffset += target - t;
+  newDayTasks(s, 1);
+  sync(s);
+  refreshMarket(s);
+  if (s.day >= SEASON_DAYS) endSeason(s);
+}
+
+// ------------------------------------------------------------------ entrenamiento
+
+export function trainSquad(s: GameState, drillId: string, playerIds: string[]): TrainingGain[] {
+  const drill = DRILLS.find((d) => d.id === drillId);
+  if (!drill) return [];
+  const rng = rngOf(s);
+  const club = humanClub(s);
+  const players = playerIds.map((id) => s.players[id]).filter((p) => p && club.playerIds.includes(p.id));
+  const gains = train(rng, players, drill, trainingBonus(club));
+  saveRng(s, rng);
+  return gains;
+}
+
+// ------------------------------------------------------------------ objetos y videos
+
+export function applyItem(s: GameState, kind: ItemKind, playerId: string): boolean {
+  const p = s.players[playerId];
+  if (!p || s.items[kind] <= 0) return false;
+  if (kind === 'rest') {
+    if (p.condition >= 100) return false;
+    p.condition = Math.min(100, p.condition + 25);
+  } else if (kind === 'morale') {
+    if (p.morale >= 100) return false;
+    p.morale = Math.min(100, p.morale + 20);
+  } else {
+    if (p.injuryDays <= 0) return false;
+    p.injuryDays = Math.max(0, p.injuryDays - 3);
+  }
+  s.items[kind]--;
+  return true;
+}
+
+/** Ver un video (anuncio) da un objeto. Límite diario igual para todos. */
+export function rewardVideo(s: GameState, kind: ItemKind): boolean {
+  const today = Math.floor(now(s) / DAY);
+  if (s.videosDay !== today) {
+    s.videosDay = today;
+    s.videosToday = 0;
+  }
+  if (s.videosToday >= MAX_VIDEOS_PER_DAY) return false;
+  s.videosToday++;
+  s.items[kind]++;
+  return true;
+}
+
+export function videosLeft(s: GameState): number {
+  const today = Math.floor(now(s) / DAY);
+  return s.videosDay !== today ? MAX_VIDEOS_PER_DAY : MAX_VIDEOS_PER_DAY - s.videosToday;
+}
+
+// ------------------------------------------------------------------ mercado
+
+export function aiClubNames(s: GameState): string[] {
+  return Object.values(s.clubs).filter((c) => !c.isHuman).map((c) => c.name);
+}
+
+export function refreshMarket(s: GameState, force = false) {
+  if (!force && s.marketDay === s.day) return;
+  const rng = rngOf(s);
+  const club = humanClub(s);
+  const base = baseQualityForLevel(s.leagueLevel);
+  // las subastas en curso del humano se mantienen
+  s.auctions = s.auctions.filter((a) => a.leader === 'human' && a.endsAt > now(s));
+  s.auctions.push(...generateAuctions(rng, base, club.facilities.scouting.level, now(s), 6, aiClubNames(s)));
+  s.freeAgents = generateFreeAgents(rng, base, club.facilities.scouting.level, 8);
+  s.marketDay = s.day;
+  saveRng(s, rng);
+}
+
+export function tickAuctions(s: GameState): boolean {
+  const rng = rngOf(s);
+  let changed = false;
+  const t = now(s);
+  for (const a of s.auctions) {
+    if (a.endsAt > t && aiReact(rng, a, t, aiClubNames(s))) changed = true;
+  }
+  saveRng(s, rng);
+  if (resolveAuctions(s)) changed = true;
+  return changed;
+}
+
+function resolveAuctions(s: GameState): boolean {
+  const t = now(s);
+  let changed = false;
+  const club = humanClub(s);
+  s.auctions = s.auctions.filter((a) => {
+    if (a.endsAt > t) return true;
+    changed = true;
+    const winner = settle(a);
+    if (a.sellerIsHuman) {
+      // venta de un jugador propio
+      const p = s.players[a.player.id];
+      if (winner === 'ai' || (winner === 'none' && a.aiMax >= a.startPrice)) {
+        const price = Math.max(a.currentBid, a.startPrice);
+        club.money += price;
+        club.playerIds = club.playerIds.filter((id) => id !== a.player.id);
+        removeFromLineup(club, a.player.id);
+        delete s.players[a.player.id];
+        addNews(s, 'sold', { player: `${a.player.firstName} ${a.player.lastName}`, money: price });
+      } else if (p) {
+        addNews(s, 'unsold', { player: `${p.firstName} ${p.lastName}` });
+      }
+      return false;
+    }
+    if (winner === 'human' && club.money >= a.currentBid) {
+      club.money -= a.currentBid;
+      signPlayer(s, a.player);
+      addNews(s, 'auctionWon', { player: `${a.player.firstName} ${a.player.lastName}`, money: a.currentBid });
+    } else if (a.leader === 'human' || (winner === 'ai' && a.bids > 0 && a.leader !== null)) {
+      if (a.leader === 'human' || a.bids > 1) addNews(s, 'auctionLost', { player: `${a.player.firstName} ${a.player.lastName}` });
+    }
+    return false;
+  });
+  return changed;
+}
+
+export function signPlayer(s: GameState, p: Player) {
+  const club = humanClub(s);
+  p.stats = emptyStats();
+  p.condition = Math.max(p.condition, 80);
+  p.morale = 70;
+  s.players[p.id] = p;
+  club.playerIds.push(p.id);
+  p.shirt = 0;
+  assignShirts(squadOf(s, club.id));
+}
+
+export function removeFromLineup(club: Club, playerId: string) {
+  club.lineup.starters = club.lineup.starters.filter((id) => id !== playerId);
+  club.lineup.subs = club.lineup.subs.filter((id) => id !== playerId);
+}
+
+export function listForSale(s: GameState, playerId: string, startPrice: number): boolean {
+  const club = humanClub(s);
+  const p = s.players[playerId];
+  if (!p || !club.playerIds.includes(playerId)) return false;
+  if (s.auctions.some((a) => a.player.id === playerId)) return false;
+  const rng = rngOf(s);
+  const value = playerValue(p);
+  s.auctions.push({
+    id: `sell${p.id}`,
+    player: p,
+    startPrice,
+    currentBid: 0,
+    leader: null,
+    endsAt: now(s) + 10 * 60_000,
+    aiMax: Math.round(value * rng.range(0.6, 1.3)),
+    bids: 0,
+    sellerIsHuman: true,
+  });
+  saveRng(s, rng);
+  return true;
+}
+
+export function releasePlayer(s: GameState, playerId: string) {
+  const club = humanClub(s);
+  const p = s.players[playerId];
+  if (!p) return;
+  // indemnización: medio año de sueldo por año de contrato restante (simplificado)
+  club.money -= Math.round(p.wage * 4 * Math.max(1, p.contractYears));
+  club.playerIds = club.playerIds.filter((id) => id !== playerId);
+  removeFromLineup(club, playerId);
+  delete s.players[playerId];
+}
+
+// ------------------------------------------------------------------ fin de temporada
+
+export function endSeason(s: GameState) {
+  const rng = rngOf(s);
+  const tbl = table(s);
+  const pos = tbl.findIndex((r) => r.clubId === s.humanClubId) + 1;
+  const club = humanClub(s);
+  let outcome: SeasonHistory['outcome'] = 'stayed';
+  const oldLevel = s.leagueLevel;
+  if (pos <= PROMOTION_SPOTS) {
+    outcome = pos === 1 ? 'champion' : 'promoted';
+    s.leagueLevel++;
+  } else if (pos > LEAGUE_SIZE - PROMOTION_SPOTS && s.leagueLevel > 1) {
+    outcome = 'relegated';
+    s.leagueLevel--;
+  }
+  const prize = Math.round((LEAGUE_SIZE + 1 - pos) * 60_000 * oldLevel);
+  club.money += prize;
+  s.history.push({ season: s.season, level: oldLevel, position: pos, outcome });
+  addNews(s, 'seasonEnd', { position: pos, prize, outcome });
+
+  // envejecimiento y evolución del plantel humano
+  for (const p of squadOf(s, club.id)) {
+    p.age++;
+    p.contractYears = Math.max(0, p.contractYears - 1);
+    if (p.age >= 31) {
+      const decline = p.age - 30;
+      for (const k of ['pace', 'stamina', 'strength'] as const) p.skills[k] = Math.max(1, p.skills[k] - rng.int(0, decline));
+    }
+    p.stats = emptyStats();
+    p.yellowCards = 0;
+    p.suspensionMatches = 0;
+    if (p.age >= 35 && rng.chance(0.4 + (p.age - 35) * 0.2)) {
+      addNews(s, 'retired', { player: `${p.firstName} ${p.lastName}`, age: p.age });
+      club.playerIds = club.playerIds.filter((id) => id !== p.id);
+      removeFromLineup(club, p.id);
+      delete s.players[p.id];
+    }
+  }
+
+  // cantera: nuevos juveniles (con una muy pequeña chance de un fenómeno)
+  const youthQ = baseQualityForLevel(s.leagueLevel) - 12 + club.facilities.youth.level * 1.5;
+  const n = 1 + Math.floor(club.facilities.youth.level / 3);
+  for (let i = 0; i < n; i++) {
+    const y = generateYouth(rng, youthQ, club.facilities.scouting.level);
+    signPlayer(s, y);
+    addNews(s, y.rarity === 'legend' ? 'youthLegend' : 'youth', { player: `${y.firstName} ${y.lastName}`, pos: y.position });
+  }
+
+  // nueva temporada
+  s.season++;
+  s.day = 0;
+  s.seasonStart = startOfDay(now(s));
+  populateLeague(s, rng, true);
+  buildFixtures(s, rng);
+  club.lineup = { ...autoLineup(squadOf(s, club.id), club.lineup.tactics), tactics: club.lineup.tactics };
+  s.lastMatch = undefined;
+  saveRng(s, rng);
+  refreshMarket(s, true);
+}
+
+/** Valida y corrige una alineación del humano (por ejemplo, tras ventas o lesiones). */
+export function ensureValidLineup(s: GameState) {
+  const club = humanClub(s);
+  const ids = new Set(club.playerIds);
+  const l = club.lineup;
+  l.starters = l.starters.filter((id) => ids.has(id));
+  l.subs = l.subs.filter((id) => ids.has(id) && !l.starters.includes(id));
+  if (l.starters.length < 11) {
+    const auto = autoLineup(squadOf(s, club.id), l.tactics);
+    for (const id of auto.starters) if (l.starters.length < 11 && !l.starters.includes(id)) l.starters.push(id);
+    l.subs = l.subs.filter((id) => !l.starters.includes(id));
+  }
+}
+
+export function squadOverall(s: GameState, clubId: string): number {
+  const c = s.clubs[clubId];
+  const ps = c.lineup.starters.map((id) => s.players[id]).filter(Boolean);
+  if (!ps.length) return 0;
+  return Math.round(ps.reduce((a, p) => a + overall(p), 0) / ps.length);
+}
+
+/** Venta inmediata a un club de la IA (60% del valor). */
+export function quickSell(s: GameState, playerId: string): number {
+  const club = humanClub(s);
+  const p = s.players[playerId];
+  if (!p || !club.playerIds.includes(playerId)) return 0;
+  const price = Math.round((playerValue(p) * 0.6) / 5_000) * 5_000;
+  club.money += price;
+  club.playerIds = club.playerIds.filter((id) => id !== playerId);
+  removeFromLineup(club, playerId);
+  delete s.players[playerId];
+  return price;
+}

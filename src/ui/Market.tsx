@@ -1,0 +1,193 @@
+import { useEffect, useState } from 'react';
+import { humanClub, now, signPlayer, tickAuctions } from '../engine/career';
+import { minIncrement, offerContract, placeHumanBid, type Auction, type FreeAgent } from '../engine/market';
+import { overall } from '../engine/player';
+import { Rng } from '../engine/rng';
+import { duration, money, t } from '../i18n';
+import { useGame, useGameState } from '../store/game';
+import { flag, Ovr, Pos, Rarity, Stars, Tabs } from './common';
+import { useTicker } from './hooks';
+import { PlayerCardModal } from './PlayerCardModal';
+
+type Tab = 'auctions' | 'free' | 'sell';
+
+export function Market() {
+  const g = useGameState();
+  const [tab, setTab] = useState<Tab>('auctions');
+  const [view, setView] = useState<string | null>(null);
+  useTicker(1000);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const st = useGame.getState();
+      if (st.game && tickAuctions(st.game)) st.mutate(() => {});
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const buying = g.auctions.filter((a) => !a.sellerIsHuman).sort((a, b) => a.endsAt - b.endsAt);
+  const selling = g.auctions.filter((a) => a.sellerIsHuman);
+  const viewed = view ? [...g.auctions.map((a) => a.player), ...g.freeAgents.map((f) => f.player)].find((p) => p.id === view) : null;
+
+  return (
+    <div>
+      <div className="row between section wrap">
+        <h1>{t('market.title')}</h1>
+        <span className="tiny muted">{t('market.refreshNote')}</span>
+      </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { v: 'auctions', label: `🔨 ${t('market.auctions')}` },
+          { v: 'free', label: `📝 ${t('market.freeAgents')}` },
+          { v: 'sell', label: `🏷️ ${t('market.sell')}` },
+        ]}
+      />
+      {tab === 'auctions' && (
+        <>
+          <div className="tiny muted section">⏱️ {t('market.antiSnipe')}</div>
+          <div className="grid2">
+            {buying.map((a) => (
+              <AuctionCard key={a.id} a={a} onView={() => setView(a.player.id)} />
+            ))}
+          </div>
+        </>
+      )}
+      {tab === 'free' && (
+        <div className="grid2">
+          {g.freeAgents.map((fa) => (
+            <FreeAgentCard key={fa.player.id} fa={fa} onView={() => setView(fa.player.id)} />
+          ))}
+        </div>
+      )}
+      {tab === 'sell' && (
+        <div className="col">
+          <div className="muted small">{t('market.sellInfo')}</div>
+          <h3>{t('market.yourListings')}</h3>
+          <div className="grid2">
+            {selling.map((a) => (
+              <AuctionCard key={a.id} a={a} onView={() => setView(a.player.id)} />
+            ))}
+          </div>
+        </div>
+      )}
+      {viewed && <PlayerCardModal p={viewed} onClose={() => setView(null)} />}
+    </div>
+  );
+}
+
+function PlayerHead({ p, onView }: { p: Auction['player']; onView: () => void }) {
+  const ovr = overall(p);
+  return (
+    <div className="row" style={{ cursor: 'pointer' }} onClick={onView}>
+      <Ovr v={ovr} />
+      <div className="grow" style={{ minWidth: 0 }}>
+        <div className="row" style={{ gap: 6 }}>
+          <b className="ellipsis">{flag(p.nationality)} {p.firstName} {p.lastName}</b>
+          <Rarity p={p} />
+        </div>
+        <div className="row small muted" style={{ gap: 6 }}>
+          <Pos p={p.position} />
+          <span>{t('common.age')} {p.age}</span>
+          <Stars ovr={ovr} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AuctionCard({ a, onView }: { a: Auction; onView: () => void }) {
+  const g = useGameState();
+  const { mutate, toast } = useGame.getState();
+  const club = humanClub(g);
+  const remaining = a.endsAt - now(g);
+  const next = a.currentBid === 0 ? a.startPrice : a.currentBid + minIncrement(a.currentBid);
+  const leading = a.leader === 'human';
+
+  return (
+    <div className="card" style={{ borderColor: leading ? 'var(--good)' : undefined }}>
+      <PlayerHead p={a.player} onView={onView} />
+      <div className="row between" style={{ marginTop: 12 }}>
+        <div>
+          <div className="tiny muted">{a.currentBid ? t('market.currentBid') : t('market.startPrice')}</div>
+          <div className="display" style={{ fontSize: '1.5rem', color: 'var(--accent3)' }}>{money(a.currentBid || a.startPrice)}</div>
+          <div className={`tiny ${leading ? 'good' : 'muted'}`}>
+            {leading ? t('market.youLead') : a.leader === 'ai' ? t('market.leader', { name: a.leaderName ?? '?' }) : t('market.noBids')}
+          </div>
+        </div>
+        <div className="col" style={{ alignItems: 'flex-end', gap: 6 }}>
+          <span className={`chip ${remaining < 30_000 ? 'bad' : ''}`}>⏱️ {remaining > 0 ? duration(remaining) : t('market.ended')}</span>
+          {!a.sellerIsHuman && (
+            <button
+              className="btn primary sm"
+              disabled={leading || remaining <= 0 || club.money < next}
+              onClick={() => {
+                let err: string | null = null;
+                mutate((s) => {
+                  const live = s.auctions.find((x) => x.id === a.id)!;
+                  err = placeHumanBid(live, next, humanClub(s).money, humanClub(s).playerIds.length, now(s));
+                });
+                if (err) toast(t(`market.errors.${err}`), 'bad');
+              }}
+            >
+              🔨 {t('market.bid', { money: money(next) })}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FreeAgentCard({ fa, onView }: { fa: FreeAgent; onView: () => void }) {
+  const g = useGameState();
+  const { mutate, toast } = useGame.getState();
+  const [offer, setOffer] = useState(fa.askingWage);
+
+  return (
+    <div className="card">
+      <PlayerHead p={fa.player} onView={onView} />
+      <div className="row between small" style={{ marginTop: 10 }}>
+        <span>{t('market.askingWage', { money: money(fa.askingWage) })}</span>
+        <span className="muted">{t('market.attempts', { n: fa.attemptsLeft })}</span>
+      </div>
+      <div className="row" style={{ marginTop: 8 }}>
+        <input
+          type="number"
+          step={500}
+          min={500}
+          value={offer}
+          onChange={(e) => setOffer(Math.max(500, Number(e.target.value) || 0))}
+          aria-label={t('market.yourOffer')}
+        />
+        <button
+          className="btn accent"
+          disabled={fa.attemptsLeft <= 0}
+          onClick={() => {
+            let res = '';
+            mutate((s) => {
+              const live = s.freeAgents.find((x) => x.player.id === fa.player.id);
+              if (!live) return;
+              const rng = new Rng(s.rngState ^ Date.now());
+              res = offerContract(rng, live, offer, s.leagueLevel);
+              s.rngState = rng.getState();
+              if (res === 'accepted') {
+                signPlayer(s, live.player);
+                s.freeAgents = s.freeAgents.filter((x) => x !== live);
+              } else if (res === 'walkedAway') {
+                s.freeAgents = s.freeAgents.filter((x) => x !== live);
+              }
+            });
+            if (res === 'accepted') toast(t('market.accepted', { player: `${fa.player.firstName} ${fa.player.lastName}` }), 'good');
+            else if (res === 'rejected') toast(t('market.rejected'), 'bad');
+            else if (res === 'walkedAway') toast(t('market.walkedAway'), 'bad');
+          }}
+        >
+          {t('market.offer')}
+        </button>
+      </div>
+      {g.clubs[g.humanClubId].playerIds.length >= 32 && <div className="tiny bad">{t('market.errors.squadFull')}</div>}
+    </div>
+  );
+}

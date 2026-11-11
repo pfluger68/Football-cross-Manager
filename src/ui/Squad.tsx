@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { humanClub, squadOf } from '../engine/career';
+import { overall, positionLine, POSITION_ORDER } from '../engine/player';
+import type { Player } from '../engine/types';
+import { money, t } from '../i18n';
+import { useGameState } from '../store/game';
+import { Bar, flag, Ovr, Pos, Rarity, Stars, StatusIcons, Tabs } from './common';
+import { PlayerModal } from './PlayerModal';
+
+type Filter = 'all' | 'GK' | 'DEF' | 'MID' | 'ATT';
+
+export function Squad() {
+  const g = useGameState();
+  const club = humanClub(g);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [sel, setSel] = useState<string | null>(null);
+  const squad = squadOf(g, club.id)
+    .filter((p) => filter === 'all' || positionLine(p.position) === filter)
+    .sort((a, b) => POSITION_ORDER.indexOf(a.position) - POSITION_ORDER.indexOf(b.position) || overall(b) - overall(a));
+  const wages = squadOf(g, club.id).reduce((a, p) => a + p.wage, 0);
+  const listed = new Set(g.auctions.filter((a) => a.sellerIsHuman).map((a) => a.player.id));
+
+  return (
+    <div>
+      <div className="row between wrap section">
+        <h1>{t('squad.title')}</h1>
+        <div className="row small muted">
+          <span>{t('squad.players', { n: club.playerIds.length })}</span>·<span>{t('squad.wages', { money: money(wages) })}</span>
+        </div>
+      </div>
+      <Tabs
+        value={filter}
+        onChange={setFilter}
+        tabs={[
+          { v: 'all', label: t('squad.filterAll') },
+          { v: 'GK', label: t('positions.GK') },
+          { v: 'DEF', label: t('skillGroups.defense') },
+          { v: 'MID', label: 'MID' },
+          { v: 'ATT', label: t('skillGroups.attack') },
+        ]}
+      />
+      <div className="card scroll-x" style={{ padding: 8 }}>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>{t('common.pos')}</th>
+              <th>#</th>
+              <th></th>
+              <th className="num">{t('common.age')}</th>
+              <th className="num">{t('common.ovr')}</th>
+              <th>★</th>
+              <th style={{ minWidth: 80 }}>{t('common.cond')}</th>
+              <th style={{ minWidth: 80 }}>{t('common.morale')}</th>
+              <th className="num">{t('squad.avgRating')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {squad.map((p) => (
+              <Row key={p.id} p={p} starter={club.lineup.starters.includes(p.id)} listed={listed.has(p.id)} onClick={() => setSel(p.id)} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {sel && g.players[sel] && <PlayerModal id={sel} onClose={() => setSel(null)} />}
+    </div>
+  );
+}
+
+function Row({ p, starter, listed, onClick }: { p: Player; starter: boolean; listed: boolean; onClick: () => void }) {
+  const ovr = overall(p);
+  const avg = p.stats.apps ? (p.stats.ratingSum / p.stats.apps).toFixed(1) : '-';
+  return (
+    <tr className="click" onClick={onClick}>
+      <td><Pos p={p.position} /></td>
+      <td className="muted">{p.shirt}</td>
+      <td style={{ minWidth: 150 }}>
+        <div className="row" style={{ gap: 6 }}>
+          <span>{flag(p.nationality)}</span>
+          <span style={{ fontWeight: starter ? 800 : 500 }} className="ellipsis">{p.firstName[0]}. {p.lastName}</span>
+          <Rarity p={p} />
+          <StatusIcons p={p} />
+          {listed && <span title={t('squad.listed')}>🏷️</span>}
+        </div>
+      </td>
+      <td className="num">{p.age}</td>
+      <td className="num"><Ovr v={ovr} /></td>
+      <td><Stars ovr={ovr} /></td>
+      <td><Bar v={p.condition} /></td>
+      <td><Bar v={p.morale} color="var(--accent2)" /></td>
+      <td className="num">{avg}</td>
+    </tr>
+  );
+}

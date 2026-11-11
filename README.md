@@ -1,0 +1,74 @@
+# ⚽ Football Cross Manager
+
+Juego de gestión de fútbol **competitivo y justo**, del estilo de los managers online por temporadas.
+Dirigí tu club desde la última división: tácticas con peso real, entrenamiento, mercado de subastas,
+instalaciones que se mejoran con el tiempo y partidos en 2D en vivo.
+
+> **Principio del juego:** nadie gana por pagar. Los únicos extras se consiguen viendo videos,
+> con el **mismo límite diario para todos**.
+
+## Estado actual: Fase 1 (un jugador, en el navegador)
+
+- Liga de 14 equipos, 26 fechas, temporada de 28 días, ascensos y descensos por divisiones.
+- **Motor de partido 2D** con jugadores que se mueven, relato de las jugadas importantes y estadísticas en vivo.
+- **Tácticas que importan**: formación, mentalidad, presión, línea defensiva, estilo de pase, juego por bandas o por el centro,
+  contraataque, entradas e instrucciones individuales. Ejemplo: si mandás a un central a presionar y lo superan, queda un hueco.
+- Cambios y ajustes tácticos durante el partido (y en el entretiempo).
+- Entrenamiento por ejercicios: los jóvenes con potencial progresan más rápido.
+- Mercado: **subastas** contra otros clubes (con extensión anti "último segundo") y **jugadores libres** con negociación de sueldo.
+- Rareza: con una probabilidad muy baja aparece un **"fenómeno"** (nivel leyenda) en la cantera o en el mercado.
+- Instalaciones (estadio, entrenamiento, médico, cantera, ojeadores, tienda) con **mejoras que tardan horas reales** (ej.: estadio nivel 2 = 24 h).
+- Recursos (descanso, charla, médico) que se ganan jugando o viendo videos (máx. 5 por día).
+- Español e inglés. Todos los nombres son inventados.
+- Dos modos de calendario: **Libre** (para practicar) y **Hora fija 20:00** (como será el modo online).
+
+## Cómo jugarlo
+
+### En tu PC (para desarrollo)
+1. Instalá [Node.js](https://nodejs.org) versión 22 o superior.
+2. En la carpeta del proyecto, ejecutá:
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+3. Abrí el enlace que aparece (por ejemplo `http://localhost:5173`).
+
+### Online (GitHub Pages)
+El repositorio incluye un flujo automático que publica el juego cada vez que se actualiza la rama `main`.
+Hay que activarlo una sola vez: en GitHub, **Settings → Pages → Source: GitHub Actions**.
+El juego queda en `https://<tu-usuario>.github.io/Football-cross-Manager/`.
+
+Desde Chrome o Edge se puede **instalar como aplicación** en Windows (ícono de instalar en la barra de direcciones).
+
+## Comandos útiles
+
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Inicia el juego en modo desarrollo |
+| `npm test` | Corre las pruebas del motor (balance, determinismo, temporada completa) |
+| `npm run build` | Genera la versión final en `dist/` |
+| `npm run calibrate -- tactics 200` | Simula cientos de partidos para medir el balance táctico |
+
+## Estructura
+
+```
+src/engine/   Lógica pura del juego (sin interfaz): se reutilizará en el servidor online
+  match.ts      Motor de partido (simulación por ticks de 2 s, determinista)
+  career.ts     Temporada, calendario, economía, tiempo, mercado
+  player.ts     Jugadores, medias por puesto, valor, cantera
+  tactics.ts    Tácticas y alineación automática
+  training.ts   Ejercicios y progreso
+  market.ts     Subastas y jugadores libres
+  facilities.ts Instalaciones y mejoras con tiempo
+src/ui/       Pantallas (React)
+src/i18n/     Textos en español e inglés
+tests/        Pruebas automáticas
+docs/         Arquitectura y hoja de ruta
+```
+
+Más detalles en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y [docs/ROADMAP.md](docs/ROADMAP.md).

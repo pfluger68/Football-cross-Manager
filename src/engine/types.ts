@@ -1,0 +1,174 @@
+// Tipos centrales del juego. Este módulo no depende de React ni del navegador:
+// en el futuro se reutiliza tal cual en el servidor.
+
+export type Position =
+  | 'GK'
+  | 'DL' | 'DC' | 'DR'
+  | 'DM'
+  | 'ML' | 'MC' | 'MR'
+  | 'AML' | 'AMC' | 'AMR'
+  | 'ST';
+
+export const SKILLS = [
+  // Defensa
+  'tackling', 'marking', 'positioning', 'heading',
+  // Ataque
+  'finishing', 'passing', 'dribbling', 'crossing',
+  // Físico
+  'pace', 'stamina', 'strength',
+  // Arquero
+  'reflexes', 'handling',
+] as const;
+export type Skill = (typeof SKILLS)[number];
+export type Skills = Record<Skill, number>;
+
+export const SKILL_GROUPS: Record<'defense' | 'attack' | 'physical' | 'goalkeeping', Skill[]> = {
+  defense: ['tackling', 'marking', 'positioning', 'heading'],
+  attack: ['finishing', 'passing', 'dribbling', 'crossing'],
+  physical: ['pace', 'stamina', 'strength'],
+  goalkeeping: ['reflexes', 'handling'],
+};
+
+export type Rarity = 'normal' | 'talent' | 'legend';
+
+export interface Player {
+  id: string;
+  firstName: string;
+  lastName: string;
+  nationality: string; // código de país (ISO-2)
+  age: number;
+  position: Position;
+  /** Posiciones donde también rinde bien. */
+  altPositions: Position[];
+  skills: Skills;
+  /** Techo de calidad (1-100). */
+  potential: number;
+  rarity: Rarity;
+  /** Condición física 0-100. */
+  condition: number;
+  /** Moral 0-100. */
+  morale: number;
+  /** Progreso de entrenamiento acumulado por habilidad (al llegar a 100 sube +1). */
+  trainingProgress: Partial<Record<Skill, number>>;
+  injuryDays: number;
+  suspensionMatches: number;
+  yellowCards: number;
+  wage: number;
+  contractYears: number;
+  /** Estadísticas de temporada */
+  stats: PlayerSeasonStats;
+  shirt: number;
+}
+
+export interface PlayerSeasonStats {
+  apps: number;
+  goals: number;
+  assists: number;
+  ratingSum: number;
+  yellow: number;
+  red: number;
+}
+
+// ------------------------------------------------------------------ Tácticas
+
+export type Mentality = -2 | -1 | 0 | 1 | 2;
+export type Level3 = 0 | 1 | 2;
+export type PassingStyle = 'short' | 'mixed' | 'long';
+export type AttackFocus = 'center' | 'mixed' | 'wings';
+export type PlayerInstruction = 'hold' | 'normal' | 'forward' | 'press';
+
+export interface Tactics {
+  formation: string;
+  mentality: Mentality;
+  passing: PassingStyle;
+  focus: AttackFocus;
+  /** 0 = bajo, 1 = medio, 2 = alto */
+  pressing: Level3;
+  /** 0 = línea baja, 1 = normal, 2 = línea alta */
+  defensiveLine: Level3;
+  /** 0 = prudente, 1 = normal, 2 = fuerte */
+  tackling: Level3;
+  counterAttack: boolean;
+  /** Instrucción individual por índice de puesto en la formación (0-10). */
+  instructions: PlayerInstruction[];
+}
+
+export interface Lineup {
+  /** 11 ids de jugadores en el orden de los puestos de la formación. */
+  starters: string[];
+  subs: string[];
+  tactics: Tactics;
+  captainId?: string;
+  penaltyTakerId?: string;
+}
+
+// ------------------------------------------------------------------ Clubes
+
+export type FacilityKind = 'stadium' | 'training' | 'medical' | 'youth' | 'scouting' | 'shop';
+
+export interface Facility {
+  level: number;
+  /** Timestamp (ms) en el que termina la mejora en curso, si hay una. */
+  upgradeEndsAt?: number;
+}
+
+export interface Club {
+  id: string;
+  name: string;
+  short: string;
+  colors: { primary: string; secondary: string };
+  isHuman: boolean;
+  /** Nivel de referencia del club (para equipos IA). */
+  reputation: number;
+  playerIds: string[];
+  lineup: Lineup;
+  money: number;
+  facilities: Record<FacilityKind, Facility>;
+  fans: number;
+}
+
+// ------------------------------------------------------------------ Competición
+
+export interface Fixture {
+  id: string;
+  round: number;
+  homeId: string;
+  awayId: string;
+  /** Hora programada (timestamp ms). */
+  scheduledAt: number;
+  result?: MatchResultSummary;
+}
+
+export interface MatchResultSummary {
+  homeGoals: number;
+  awayGoals: number;
+  scorers: { clubId: string; playerId: string; minute: number }[];
+  stats?: MatchStats;
+}
+
+export interface TableRow {
+  clubId: string;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  gf: number;
+  ga: number;
+  points: number;
+  form: ('W' | 'D' | 'L')[];
+}
+
+export interface MatchStats {
+  possession: [number, number];
+  shots: [number, number];
+  shotsOnTarget: [number, number];
+  xg: [number, number];
+  passes: [number, number];
+  passAcc: [number, number];
+  tackles: [number, number];
+  fouls: [number, number];
+  corners: [number, number];
+  yellow: [number, number];
+  red: [number, number];
+  offsides: [number, number];
+}

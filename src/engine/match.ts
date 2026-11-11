@@ -1,0 +1,1213 @@
+/**
+ * MOTOR DE PARTIDO
+ *
+ * Simulación por "ticks" de 2 segundos (2700 ticks = 90 minutos).
+ * Cada jugador tiene una posición física real en la cancha que se mueve a la
+ * velocidad que le permite su atributo de velocidad y su condición física.
+ *
+ * Las decisiones (pase, conducción, centro, pelotazo, pase al hueco, remate)
+ * se resuelven usando la presión REAL de los rivales cercanos y el apoyo de
+ * los compañeros. Por eso las tácticas tienen peso:
+ *  - Si mandás a presionar a un defensor, físicamente sale de la línea; si el
+ *    rival supera la presión, ese hueco queda expuesto (el defensor no está
+ *    "del lado del arco" y llega tarde).
+ *  - Una línea alta deja espacio a la espalda para pases al hueco de
+ *    delanteros rápidos (y a la vez habilita el offside).
+ *  - Presionar alto recupera la pelota más arriba pero cansa más.
+ *  - Mentalidad ofensiva suma gente al ataque y deja menos atrás para el
+ *    contraataque rival.
+ *
+ * Es determinista: misma semilla + mismas decisiones = mismo partido.
+ */
+import { FORMATIONS, type Slot } from './formations';
+import { positionFamiliarity, positionLine, shortPlayerName } from './player';
+import { Rng } from './rng';
+import { autoLineup } from './tactics';
+import type { Lineup, MatchStats, Player, Position, Tactics } from './types';
+
+export const TICKS_PER_MINUTE = 30;
+export const MATCH_TICKS = 90 * TICKS_PER_MINUTE;
+export const HALF_TICK = 45 * TICKS_PER_MINUTE;
+export const MAX_SUBS = 5;
+
+export type MatchEventType =
+  | 'kickoff' | 'goal' | 'penaltyGoal' | 'penaltyMiss' | 'save' | 'miss' | 'blocked' | 'bigChanceMiss'
+  | 'woodwork' | 'yellow' | 'secondYellow' | 'red' | 'injury' | 'sub' | 'halftime' | 'fulltime'
+  | 'offside' | 'pressBroken' | 'counter' | 'tactics' | 'corner';
+
+export interface MatchEvent {
+  tick: number;
+  minute: number;
+  type: MatchEventType;
+  side: 0 | 1;
+  playerId?: string;
+  otherId?: string;
+  xg?: number;
+  score?: [number, number];
+}
+
+export interface MatchTeamInput {
+  clubId: string;
+  name: string;
+  short: string;
+  colors: { primary: string; secondary: string };
+  squad: Player[];
+  lineup: Lineup;
+  /** Si es true, la IA toma decisiones durante el partido (cambios, mentalidad). */
+  aiControlled: boolean;
+}
+
+export interface SimPlayer {
+  p: Player;
+  side: 0 | 1;
+  slot: number;
+  onPitch: boolean;
+  /** posición actual (coordenadas absolutas, 0-1). Local ataca hacia x=1. */
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  cond: number;
+  yellow: number;
+  sentOff: boolean;
+  injured: boolean;
+  rating: number;
+  goals: number;
+  assists: number;
+  minutesIn: number;
+  minutesOut: number;
+  // cache de valores
+  attVal: number;
+  defVal: number;
+}
+
+export interface SimTeam {
+  side: 0 | 1;
+  input: MatchTeamInput;
+  tactics: Tactics;
+  /** jugador por puesto (índice de la formación); null si fue expulsado. */
+  slots: (SimPlayer | null)[];
+  bench: SimPlayer[];
+  all: SimPlayer[];
+  subsUsed: number;
+  goals: number;
+}
+
+interface PendingAction {
+  kind: 'pass' | 'long' | 'through' | 'cross' | 'dribble' | 'carry' | 'shot' | 'clear';
+  endTick: number;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  resolve: () => void;
+}
+
+const emptyPair = (): [number, number] => [0, 0];
+
+function newStats(): MatchStats {
+  return {
+    possession: emptyPair(), shots: emptyPair(), shotsOnTarget: emptyPair(), xg: emptyPair(), passes: emptyPair(),
+    passAcc: emptyPair(), tackles: emptyPair(), fouls: emptyPair(), corners: emptyPair(), yellow: emptyPair(),
+    red: emptyPair(), offsides: emptyPair(),
+  };
+}
+
+function clamp(v: number, a: number, b: number) {
+  return v < a ? a : v > b ? b : v;
+}
+
+/** Convierte coordenadas relativas de un equipo a absolutas (y viceversa: es simétrica). */
+function abs(side: 0 | 1, x: number, y: number): [number, number] {
+  return side === 0 ? [x, y] : [1 - x, 1 - y];
+}
+
+function attackValue(p: Player) {
+  const s = p.skills;
+  return s.finishing * 0.22 + s.dribbling * 0.25 + s.passing * 0.25 + s.crossing * 0.1 + s.pace * 0.18;
+}
+function defenceValue(p: Player) {
+  const s = p.skills;
+  return s.tackling * 0.3 + s.marking * 0.28 + s.positioning * 0.24 + s.heading * 0.06 + s.strength * 0.12;
+}
+
+export class MatchSim {
+  readonly rng: Rng;
+  readonly teams: [SimTeam, SimTeam];
+  tick = 0;
+  finished = false;
+  ballX = 0.5;
+  ballY = 0.5;
+  prevBallX = 0.5;
+  prevBallY = 0.5;
+  possession: 0 | 1 = 0;
+  holder: SimPlayer | null = null;
+  receiver: SimPlayer | null = null;
+  action: PendingAction | null = null;
+  events: MatchEvent[] = [];
+  stats: MatchStats = newStats();
+  /** ticks restantes en que el equipo que perdió la pelota está desordenado */
+  private counterTicks = 0;
+  private lastPasser: SimPlayer | null = null;
+  private pausedForHalf = false;
+  private firstKickoff: 0 | 1 = 0;
+
+  constructor(home: MatchTeamInput, away: MatchTeamInput, seed: number) {
+    this.rng = new Rng(seed);
+    this.teams = [this.buildTeam(home, 0), this.buildTeam(away, 1)];
+    this.firstKickoff = this.rng.chance(0.5) ? 0 : 1;
+    this.kickoff(this.firstKickoff, true);
+  }
+
+  // ------------------------------------------------------------------ setup
+
+  private buildTeam(input: MatchTeamInput, side: 0 | 1): SimTeam {
+    const byId = new Map(input.squad.map((p) => [p.id, p]));
+    let lineup = input.lineup;
+    // Si la alineación tiene jugadores no disponibles o incompletos, se autocompleta
+    const valid = lineup.starters.length === 11 && lineup.starters.every((id) => {
+      const p = byId.get(id);
+      return p && p.injuryDays <= 0 && p.suspensionMatches <= 0;
+    });
+    if (!valid) lineup = { ...autoLineup(input.squad, lineup.tactics), tactics: lineup.tactics };
+
+    const mk = (p: Player, slot: number, onPitch: boolean): SimPlayer => ({
+      p, side, slot, onPitch, x: 0.5, y: 0.5, px: 0.5, py: 0.5, cond: p.condition, yellow: 0, sentOff: false,
+      injured: false, rating: 6.0, goals: 0, assists: 0, minutesIn: onPitch ? 0 : -1, minutesOut: -1,
+      attVal: attackValue(p), defVal: defenceValue(p),
+    });
+    const slots = lineup.starters.map((id, i) => mk(byId.get(id)!, i, true));
+    const bench = lineup.subs
+      .map((id) => byId.get(id))
+      .filter((p): p is Player => !!p && p.injuryDays <= 0 && p.suspensionMatches <= 0 && !lineup.starters.includes(p.id))
+      .slice(0, 9)
+      .map((p) => mk(p, -1, false));
+    return {
+      side, input, tactics: { ...lineup.tactics, instructions: [...lineup.tactics.instructions] }, slots, bench,
+      all: [...slots, ...bench], subsUsed: 0, goals: 0,
+    };
+  }
+
+  get minute(): number {
+    return Math.min(90, Math.floor(this.tick / TICKS_PER_MINUTE));
+  }
+
+  get score(): [number, number] {
+    return [this.teams[0].goals, this.teams[1].goals];
+  }
+
+  /** Jugadores en cancha de un equipo. */
+  onPitch(side: 0 | 1): SimPlayer[] {
+    return this.teams[side].slots.filter((s): s is SimPlayer => !!s && s.onPitch);
+  }
+
+  private slotOf(team: SimTeam, sp: SimPlayer): Slot {
+    const f = FORMATIONS[team.tactics.formation] ?? FORMATIONS['4-4-2'];
+    return f[sp.slot] ?? f[0];
+  }
+
+  private kickoff(side: 0 | 1, first = false) {
+    // Todos a su posición base
+    for (const team of this.teams) {
+      for (const sp of this.onPitch(team.side)) {
+        const s = this.slotOf(team, sp);
+        const rx = Math.min(0.48, s.x * 0.85);
+        const [ax, ay] = abs(team.side, rx, s.y);
+        sp.x = sp.px = ax;
+        sp.y = sp.py = ay;
+      }
+    }
+    this.ballX = this.prevBallX = 0.5;
+    this.ballY = this.prevBallY = 0.5;
+    this.possession = side;
+    // saca el delantero más adelantado
+    const takers = this.onPitch(side).sort((a, b) => this.relX(b) - this.relX(a));
+    this.holder = takers[0] ?? null;
+    if (this.holder) {
+      this.holder.x = this.holder.px = 0.5;
+      this.holder.y = this.holder.py = 0.5;
+    }
+    this.action = null;
+    this.counterTicks = 0;
+    if (first) this.push('kickoff', side);
+  }
+
+  private relX(sp: SimPlayer) {
+    return sp.side === 0 ? sp.x : 1 - sp.x;
+  }
+  private relY(sp: SimPlayer) {
+    return sp.side === 0 ? sp.y : 1 - sp.y;
+  }
+  private ballRel(side: 0 | 1): [number, number] {
+    return abs(side, this.ballX, this.ballY);
+  }
+
+  private push(type: MatchEventType, side: 0 | 1, playerId?: string, otherId?: string, xg?: number) {
+    this.events.push({ tick: this.tick, minute: Math.min(90, Math.floor(this.tick / TICKS_PER_MINUTE) + 1), type, side, playerId, otherId, xg, score: this.score });
+  }
+
+  // ------------------------------------------------------------------ factores
+
+  /** Factor de rendimiento por condición, moral y familiaridad con el puesto. */
+  eff(sp: SimPlayer): number {
+    const team = this.teams[sp.side];
+    const pos: Position = this.slotOf(team, sp).pos;
+    const fam = positionFamiliarity(sp.p, pos);
+    const cond = 0.55 + 0.45 * (sp.cond / 100);
+    const morale = 0.92 + 0.16 * (sp.p.morale / 100);
+    const injured = sp.injured ? 0.6 : 1;
+    const home = sp.side === 0 ? 1.03 : 1;
+    return fam * cond * morale * injured * home;
+  }
+
+  private skill(sp: SimPlayer, k: keyof Player['skills']): number {
+    return sp.p.skills[k] * this.eff(sp);
+  }
+
+  /** Kernel de proximidad (gaussiano) entre un jugador y un punto absoluto. */
+  private near(sp: SimPlayer, x: number, y: number, sx = 0.085, sy = 0.13) {
+    const dx = (sp.x - x) / sx;
+    const dy = (sp.y - y) / sy;
+    return Math.exp(-0.5 * (dx * dx + dy * dy));
+  }
+
+  /**
+   * Presión defensiva del equipo `side` sobre un punto. Los defensores que
+   * quedaron "del otro lado" de la pelota (superados) cuentan mucho menos.
+   */
+  pressure(side: 0 | 1, x: number, y: number): number {
+    let total = 0;
+    const [bx] = abs(side, x, y); // x relativa del punto para el defensor
+    for (const sp of this.onPitch(side)) {
+      if (this.slotOf(this.teams[side], sp).pos === 'GK') continue;
+      if (this.isBeaten(sp)) continue;
+      const goalSide = this.relX(sp) <= bx + 0.03 ? 1 : 0.3;
+      total += this.near(sp, x, y) * goalSide * Math.pow((sp.defVal / 60) * this.eff(sp), 0.75);
+    }
+    return total;
+  }
+
+  /** Apoyo ofensivo (compañeros disponibles) cerca de un punto. */
+  support(side: 0 | 1, x: number, y: number, exclude?: SimPlayer): number {
+    let total = 0;
+    for (const sp of this.onPitch(side)) {
+      if (sp === exclude) continue;
+      total += this.near(sp, x, y, 0.12, 0.17) * Math.pow((sp.attVal / 60) * this.eff(sp), 0.75);
+    }
+    return total;
+  }
+
+  private nearestTo(list: SimPlayer[], x: number, y: number, exclude?: SimPlayer | null): SimPlayer | null {
+    let best: SimPlayer | null = null;
+    let bd = Infinity;
+    for (const sp of list) {
+      if (sp === exclude) continue;
+      const d = (sp.x - x) ** 2 + (sp.y - y) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = sp;
+      }
+    }
+    return best;
+  }
+
+  private gk(side: 0 | 1): SimPlayer | null {
+    const team = this.teams[side];
+    const gk = this.onPitch(side).find((sp) => this.slotOf(team, sp).pos === 'GK');
+    return gk ?? null;
+  }
+
+  // ------------------------------------------------------------------ movimiento
+
+  private targetFor(sp: SimPlayer): [number, number] {
+    const team = this.teams[sp.side];
+    const t = team.tactics;
+    const slot = this.slotOf(team, sp);
+    const instr = t.instructions[sp.slot] ?? 'normal';
+    const [brx, bry] = this.ballRel(sp.side);
+    const inPossession = this.possession === sp.side;
+    const line = positionLine(slot.pos);
+
+    if (sp === this.holder) return this.action ? [this.action.toX, this.action.toY] : [this.ballX, this.ballY];
+    if (sp === this.receiver && this.action) return [this.action.toX, this.action.toY];
+
+    let rx: number;
+    let ry: number;
+    if (line === 'GK') {
+      rx = 0.03 + Math.max(0, brx - 0.3) * 0.12 + (t.defensiveLine - 1) * 0.02;
+      ry = 0.5 + (bry - 0.5) * 0.25;
+      return abs(sp.side, rx, ry);
+    }
+
+    if (inPossession) {
+      const ment = t.mentality * (line === 'DEF' ? 0.025 : 0.045);
+      const instrX = instr === 'forward' ? 0.12 : instr === 'hold' ? -0.07 : instr === 'press' ? 0.03 : 0;
+      rx = slot.x + 0.04 + ment + instrX + (brx - 0.5) * 0.5;
+      // amplitud según foco de ataque
+      const width = t.focus === 'wings' ? 1.18 : t.focus === 'center' ? 0.85 : 1;
+      ry = 0.5 + (slot.y - 0.5) * width;
+      ry += (bry - ry) * 0.12;
+      if (line === 'DEF') rx = Math.min(rx, 0.62 + (instr === 'forward' ? 0.15 : 0));
+    } else {
+      const lineOff = (t.defensiveLine - 1) * 0.07;
+      const pressOff = t.pressing * 0.03;
+      const ment = t.mentality * 0.02;
+      rx = slot.x * 0.9 + lineOff + pressOff + ment + (brx - 0.45) * 0.38;
+      ry = 0.5 + (slot.y - 0.5) * 0.85;
+      ry += (bry - ry) * 0.3;
+      // los defensores nunca más atrás del área chica, y del lado del arco
+      if (line === 'DEF') rx = clamp(rx, 0.06, Math.max(0.1, brx - 0.02));
+      // presión: los designados van a la pelota
+      if (this.isPresser(sp)) {
+        return [this.ballX + (sp.x - this.ballX) * 0.15, this.ballY + (sp.y - this.ballY) * 0.15];
+      }
+    }
+    return abs(sp.side, clamp(rx, 0.02, 0.97), clamp(ry, 0.03, 0.97));
+  }
+
+  private pressers: Set<SimPlayer> = new Set();
+
+  private isPresser(sp: SimPlayer) {
+    return this.pressers.has(sp);
+  }
+
+  /** Decide qué jugadores del equipo sin pelota salen a presionar. */
+  private updatePressers() {
+    this.pressers.clear();
+    const def = (1 - this.possession) as 0 | 1;
+    const team = this.teams[def];
+    const t = team.tactics;
+    const [brx] = this.ballRel(def); // x relativa al defensor (0 = su arco)
+    const players = this.onPitch(def).filter((sp) => this.slotOf(team, sp).pos !== 'GK' && !this.isBeaten(sp));
+    if (!players.length) return;
+    const sorted = [...players].sort(
+      (a, b) => (a.x - this.ballX) ** 2 + (a.y - this.ballY) ** 2 - ((b.x - this.ballX) ** 2 + (b.y - this.ballY) ** 2),
+    );
+    // zona en la que el equipo presiona según intensidad
+    const zone = [0.42, 0.62, 1.01][t.pressing];
+    let count = brx < zone ? 1 : 0;
+    if (t.pressing === 2 && brx > 0.55) count = 2;
+    if (t.pressing === 0 && brx >= 0.42) count = 0;
+    for (let i = 0; i < count && i < sorted.length; i++) this.pressers.add(sorted[i]);
+    // instrucción individual "presionar": va siempre si está razonablemente cerca
+    players.forEach((sp) => {
+      if (t.instructions[sp.slot] === 'press') {
+        const d = Math.hypot(sp.x - this.ballX, sp.y - this.ballY);
+        if (d < 0.38) this.pressers.add(sp);
+      }
+    });
+  }
+
+  private movePlayers() {
+    this.updatePressers();
+    for (const team of this.teams) {
+      for (const sp of this.onPitch(team.side)) {
+        sp.px = sp.x;
+        sp.py = sp.y;
+        const [tx, ty] = this.targetFor(sp);
+        const dx = tx - sp.x;
+        const dy = (ty - sp.y) * 0.65; // la cancha es más ancha que larga en coordenadas
+        const dist = Math.hypot(dx, dy);
+        const pace = this.skill(sp, 'pace');
+        let speed = 0.028 + 0.045 * (pace / 100);
+        if (sp === this.receiver || this.isPresser(sp)) speed *= 1.25;
+        if (this.isBeaten(sp)) speed *= 0.6;
+        if (dist > 0.0005) {
+          const step = Math.min(dist, speed);
+          sp.x += (dx / dist) * step;
+          sp.y += ((dy / dist) * step) / 0.65;
+        }
+        sp.x = clamp(sp.x, 0.005, 0.995);
+        sp.y = clamp(sp.y, 0.01, 0.99);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ fatiga
+
+  private fatigue() {
+    for (const team of this.teams) {
+      const t = team.tactics;
+      for (const sp of this.onPitch(team.side)) {
+        const pos = this.slotOf(team, sp).pos;
+        if (pos === 'GK') {
+          sp.cond -= 0.0015;
+          continue;
+        }
+        const instr = t.instructions[sp.slot];
+        let load = 1 + 0.22 * t.pressing + 0.06 * Math.max(0, t.mentality);
+        if (instr === 'press') load += 0.3;
+        if (instr === 'forward') load += 0.12;
+        if (this.isPresser(sp)) load += 0.6;
+        const stam = sp.p.skills.stamina;
+        sp.cond = Math.max(5, sp.cond - 0.0062 * load * (1.35 - stam / 100));
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ ciclo
+
+  /** Avanza un tick (2 segundos de juego). */
+  step(): void {
+    if (this.finished) return;
+    if (this.tick === HALF_TICK && !this.pausedForHalf) {
+      this.pausedForHalf = true;
+      this.push('halftime', 0);
+      this.kickoff((1 - this.firstKickoff) as 0 | 1);
+    }
+    this.prevBallX = this.ballX;
+    this.prevBallY = this.ballY;
+
+    if (this.action) {
+      // pelota en tránsito
+      const a = this.action;
+      const remaining = a.endTick - this.tick;
+      const total = Math.max(1, remaining + 1);
+      this.ballX += (a.toX - this.ballX) / total;
+      this.ballY += (a.toY - this.ballY) / total;
+      if (this.tick >= a.endTick) {
+        this.action = null;
+        this.ballX = a.toX;
+        this.ballY = a.toY;
+        a.resolve();
+        this.receiver = null;
+      }
+    } else {
+      this.decide();
+    }
+
+    this.movePlayers();
+    if (this.holder && !this.action) {
+      this.ballX = this.holder.x;
+      this.ballY = this.holder.y;
+    }
+    this.fatigue();
+    this.stats.possession[this.possession]++;
+    if (this.counterTicks > 0) this.counterTicks--;
+
+    if (this.tick % TICKS_PER_MINUTE === 0) this.minuteTasks();
+
+    this.tick++;
+    if (this.tick >= MATCH_TICKS) this.finish();
+  }
+
+  runToEnd(): void {
+    while (!this.finished) this.step();
+  }
+
+  private minuteTasks() {
+    // lesiones
+    for (const team of this.teams) {
+      for (const sp of this.onPitch(team.side)) {
+        if (sp.injured) continue;
+        const risk = 0.00028 * (1.6 - sp.cond / 100) * (1 + 0.3 * this.teams[1 - team.side].tactics.tackling);
+        if (this.rng.chance(risk)) {
+          sp.injured = true;
+          this.push('injury', team.side, sp.p.id);
+          this.autoReplace(team, sp);
+        }
+      }
+      if (team.input.aiControlled) this.aiManage(team);
+    }
+  }
+
+  // ------------------------------------------------------------------ decisiones con pelota
+
+  private decide() {
+    const side = this.possession;
+    const opp = (1 - side) as 0 | 1;
+    let h = this.holder;
+    if (!h || !h.onPitch) {
+      h = this.nearestTo(this.onPitch(side), this.ballX, this.ballY);
+      this.holder = h;
+      if (!h) return;
+    }
+    const team = this.teams[side];
+    const t = team.tactics;
+    const [rx, ry] = this.ballRel(side);
+    const press = this.pressure(opp, this.ballX, this.ballY);
+    const isGK = this.slotOf(team, h).pos === 'GK';
+    // ¿El rival está mal parado? (pocos jugadores entre la pelota y su arco)
+    const exposed = this.exposure(opp);
+    const transition = this.counterTicks > 0 ? 1 : 0.35;
+    const direct = exposed * transition * (t.counterAttack ? 1.7 : 1);
+
+    // Opciones ponderadas
+    const opts: { k: PendingAction['kind']; w: number }[] = [];
+    const passBias = t.passing === 'short' ? 1.4 : t.passing === 'long' ? 0.7 : 1;
+    const longBias = t.passing === 'long' ? 2.2 : t.passing === 'short' ? 0.4 : 1;
+
+    if (isGK) {
+      opts.push({ k: 'pass', w: 3 * passBias }, { k: 'long', w: 2.2 * longBias });
+    } else {
+      opts.push({ k: 'pass', w: 5 * passBias });
+      opts.push({ k: 'carry', w: (press < 0.8 ? 3 : 0.8) + direct * 2.5 });
+      opts.push({ k: 'dribble', w: 0.3 + 1.0 * (h.p.skills.dribbling / 100) + (rx > 0.6 ? 0.6 : 0) });
+      if (rx < 0.62) opts.push({ k: 'long', w: 0.9 * longBias + direct * 1.2 });
+      if (rx > 0.3 && rx < 0.82) opts.push({ k: 'through', w: 0.3 + (h.p.skills.passing / 100) * 0.5 + direct * 3.2 + t.mentality * 0.1 });
+      const wide = ry < 0.24 || ry > 0.76;
+      if (wide && rx > 0.66) opts.push({ k: 'cross', w: 2.2 + (t.focus === 'wings' ? 1.8 : t.focus === 'center' ? -1 : 0) });
+      if (rx > 0.6) {
+        const xg = this.shotXg(h, false);
+        opts.push({ k: 'shot', w: xg * 6 + (rx > 0.7 ? 0.04 : 0.01) + t.mentality * 0.01 });
+      }
+      if (rx < 0.25 && press > 1.0) opts.push({ k: 'clear', w: 1.2 });
+    }
+    const k = opts[this.rng.weighted(opts.map((o) => o.w))].k;
+    this.startAction(k, h);
+  }
+
+  private startAction(kind: PendingAction['kind'], h: SimPlayer) {
+    const side = h.side;
+    const opp = (1 - side) as 0 | 1;
+    const team = this.teams[side];
+    const t = team.tactics;
+    const [rx, ry] = this.ballRel(side);
+    const mates = this.onPitch(side).filter((s) => s !== h);
+    const pressHolder = this.pressure(opp, this.ballX, this.ballY);
+    const oppTeam = this.teams[opp];
+
+    const begin = (dur: number, tx: number, ty: number, resolve: () => void, receiver: SimPlayer | null = null) => {
+      const [ax, ay] = abs(side, clamp(tx, 0.01, 0.99), clamp(ty, 0.02, 0.98));
+      this.action = { kind, endTick: this.tick + dur, fromX: this.ballX, fromY: this.ballY, toX: ax, toY: ay, resolve };
+      this.receiver = receiver;
+      this.holder = null;
+    };
+
+    const pickReceiver = (txr: number, tyr: number, preferAttack = false): SimPlayer | null => {
+      let best: SimPlayer | null = null;
+      let bw = -1;
+      for (const m of mates) {
+        if (this.slotOf(team, m).pos === 'GK') continue;
+        const d = Math.hypot(this.relX(m) - txr, (this.relY(m) - tyr) * 0.7);
+        let w = Math.exp(-d * 6) * (0.6 + this.rng.next() * 0.8);
+        if (preferAttack) w *= 0.5 + m.attVal / 80;
+        if (w > bw) {
+          bw = w;
+          best = m;
+        }
+      }
+      return best;
+    };
+
+    const turnover = (x: number, y: number, by: SimPlayer | null, tackle = false) => {
+      // (x,y) absolutas
+      this.ballX = x;
+      this.ballY = y;
+      if (by) {
+        if (tackle) {
+          this.stats.tackles[opp]++;
+          by.rating += 0.08;
+        } else by.rating += 0.04;
+      }
+      // ¿Rompió la presión? Si el equipo que pierde estaba muy adelantado, queda expuesto
+      this.possession = opp;
+      this.holder = by ?? this.nearestTo(this.onPitch(opp), x, y);
+      this.counterTicks = 6;
+      const [orx] = abs(opp, x, y);
+      if (oppTeam.tactics.counterAttack && orx < 0.55 && this.exposure(side) > 0.45) this.push('counter', opp, this.holder?.p.id);
+    };
+
+    switch (kind) {
+      case 'carry': {
+        const fwd = 0.035 + 0.03 * (this.skill(h, 'pace') / 100);
+        const ty = ry + (this.rng.next() - 0.5) * 0.08;
+        begin(1, rx + fwd, ty, () => {
+          this.holder = h;
+          // presión fuerte: puede perderla
+          const p = this.pressure(opp, this.ballX, this.ballY);
+          if (p > 0.7 && this.rng.chance(0.06 * p)) {
+            const tackler = this.nearestTo(this.onPitch(opp), this.ballX, this.ballY);
+            this.challenge(h, tackler, turnover);
+          }
+        }, h);
+        this.holder = h;
+        this.receiver = null;
+        break;
+      }
+      case 'pass':
+      case 'long':
+      case 'through': {
+        let txr: number;
+        let tyr: number;
+        let receiver: SimPlayer | null;
+        if (kind === 'pass') {
+          const fwdP = 0.5 + 0.04 * t.mentality + 0.3 * Math.min(1, this.exposure(opp) * (this.counterTicks > 0 ? 1 : 0.3)) + (t.counterAttack ? 0.05 : 0);
+          const fwd = this.rng.chance(fwdP) ? this.rng.range(0.06, 0.22) : this.rng.range(-0.12, 0.06);
+          txr = rx + fwd;
+          const lateral = t.focus === 'wings' ? (ry < 0.5 ? -0.12 : 0.12) : t.focus === 'center' ? (0.5 - ry) * 0.3 : 0;
+          tyr = ry + lateral + this.rng.range(-0.3, 0.3);
+          receiver = pickReceiver(txr, clamp(tyr, 0.05, 0.95));
+        } else if (kind === 'long') {
+          txr = rx + this.rng.range(0.25, 0.42);
+          tyr = this.rng.range(0.15, 0.85);
+          receiver = pickReceiver(txr, tyr, true);
+        } else {
+          // pase al hueco: a la espalda del último defensor
+          const lastLine = Math.max(...this.onPitch(opp).filter((s) => this.slotOf(oppTeam, s).pos !== 'GK').map((s) => 1 - this.relX(s)), 0.5);
+          txr = Math.min(0.95, lastLine + 0.09);
+          receiver = null;
+          let bw = -1;
+          for (const m of mates) {
+            const line = positionLine(this.slotOf(team, m).pos);
+            if (line === 'GK' || line === 'DEF') continue;
+            const ahead = this.relX(m) > rx - 0.05 ? 1 : 0.3;
+            const w = ahead * (m.p.skills.pace + this.relX(m) * 60) * (0.7 + this.rng.next() * 0.6);
+            if (w > bw) {
+              bw = w;
+              receiver = m;
+            }
+          }
+          tyr = receiver ? this.relY(receiver) : 0.5;
+        }
+        if (!receiver) {
+          this.holder = h;
+          return;
+        }
+        txr = clamp(txr, 0.02, 0.97);
+        tyr = clamp(tyr, 0.04, 0.96);
+        const [tax, tay] = abs(side, txr, tyr);
+        const pressTarget = this.pressure(opp, tax, tay);
+        const passing = this.skill(h, 'passing');
+        const dist = Math.hypot(txr - rx, (tyr - ry) * 0.65);
+        let p: number;
+        if (kind === 'pass') {
+          p = 1.0 + (passing - 60) / 450 - 0.035 * pressHolder - 0.06 * pressTarget - dist * 0.2 + (t.passing === 'short' ? 0.025 : t.passing === 'long' ? -0.02 : 0);
+        } else if (kind === 'long') {
+          p = 0.52 + (passing - 60) / 260 - 0.25 * pressTarget + (receiver.p.skills.heading - 55) / 400;
+        } else {
+          // velocidad del receptor vs. defensor más cercano + espacio a la espalda
+          const nearestDef = this.nearestTo(this.onPitch(opp).filter((s) => this.slotOf(oppTeam, s).pos !== 'GK'), tax, tay);
+          const paceDiff = this.skill(receiver, 'pace') - (nearestDef ? this.skill(nearestDef, 'pace') : 40);
+          const space = 1 - txr + 0.1;
+          const lineHigh = (oppTeam.tactics.defensiveLine - 1) * 0.06;
+          p = 0.05 + (passing - 60) / 300 + paceDiff / 200 + lineHigh + (space - 0.2) * 0.3 - 0.06 * pressTarget + 0.3 * this.exposure(opp) * (this.counterTicks > 0 ? 1 : 0.4);
+        }
+        p = clamp(p, 0.05, 0.97);
+        const success = this.rng.chance(p);
+        this.stats.passes[side]++;
+        const dur = kind === 'pass' ? (dist > 0.2 ? 3 : 2) : 3;
+        begin(dur, txr, tyr, () => {
+          if (success) {
+            // offside en pases al hueco
+            if (kind === 'through') {
+              const offP = 0.1 + (oppTeam.tactics.defensiveLine === 2 ? 0.15 : 0) - (receiver!.p.skills.positioning - 50) / 600;
+              if (this.rng.chance(offP)) {
+                this.stats.offsides[side]++;
+                this.push('offside', side, receiver!.p.id);
+                const gk = this.gk(opp);
+                this.possession = opp;
+                this.holder = this.nearestTo(this.onPitch(opp), this.ballX, this.ballY) ?? gk;
+                return;
+              }
+            }
+            this.stats.passAcc[side]++;
+            h.rating += 0.01;
+            this.lastPasser = h;
+            this.holder = receiver;
+            receiver!.x = this.ballX;
+            receiver!.y = this.ballY;
+            if (kind === 'through') {
+              // mano a mano
+              h.rating += 0.12;
+              this.shoot(receiver!, { oneOnOne: true });
+            } else if (this.beatPressers(h, side, rx)) {
+              this.push('pressBroken', side, receiver!.p.id);
+              this.counterTicks = 8;
+            }
+          } else {
+            h.rating -= 0.03;
+            const interceptor = this.nearestTo(this.onPitch(opp), this.ballX, this.ballY);
+            turnover(this.ballX, this.ballY, interceptor);
+          }
+        }, receiver);
+        break;
+      }
+      case 'dribble': {
+        const tackler = this.nearestTo(this.onPitch(opp), this.ballX, this.ballY);
+        const fwd = 0.07 + 0.05 * (this.skill(h, 'pace') / 100);
+        begin(2, rx + fwd, ry + this.rng.range(-0.06, 0.06), () => {
+          this.holder = h;
+          this.challenge(h, tackler, turnover, true);
+        }, h);
+        this.holder = h;
+        this.receiver = null;
+        break;
+      }
+      case 'cross': {
+        const target = this.rng.range(0.38, 0.62);
+        const box = mates.filter((m) => this.relX(m) > 0.72);
+        const receiver = box.length
+          ? box.reduce((a, b) => (this.skill(a, 'heading') + this.rng.next() * 20 > this.skill(b, 'heading') + this.rng.next() * 20 ? a : b))
+          : null;
+        this.stats.passes[side]++;
+        begin(3, 0.91, target, () => {
+          const cross = this.skill(h, 'crossing');
+          const defHead = this.pressure(opp, this.ballX, this.ballY);
+          const p = clamp(0.42 + (t.focus === 'wings' ? 0.05 : 0) + (cross - 60) / 180 - 0.08 * defHead + (receiver ? (receiver.p.skills.heading - 60) / 300 : -0.3), 0.04, 0.8);
+          // centro atrás (cutback) para un remate de pie
+          const cutback = mates.filter((m) => this.relX(m) > 0.66 && this.relX(m) < 0.86 && m !== receiver);
+          if (cutback.length && this.rng.chance(0.3 * clamp(cross / 70, 0.5, 1.3))) {
+            const r = cutback[Math.floor(this.rng.next() * cutback.length)];
+            const [cx, cy] = abs(side, 0.83, 0.5 + this.rng.range(-0.12, 0.12));
+            this.stats.passAcc[side]++;
+            this.lastPasser = h;
+            this.holder = r;
+            this.ballX = r.x = cx;
+            this.ballY = r.y = cy;
+            this.shoot(r, {});
+          } else if (receiver && this.rng.chance(p)) {
+            this.stats.passAcc[side]++;
+            this.lastPasser = h;
+            this.holder = receiver;
+            receiver.x = this.ballX;
+            receiver.y = this.ballY;
+            this.shoot(receiver, { header: true });
+          } else if (this.rng.chance(0.2)) {
+            this.corner(side);
+          } else {
+            const clearer = this.nearestTo(this.onPitch(opp), this.ballX, this.ballY);
+            turnover(this.ballX, this.ballY, clearer);
+          }
+        }, receiver);
+        break;
+      }
+      case 'clear': {
+        begin(3, rx + this.rng.range(0.3, 0.45), this.rng.range(0.1, 0.9), () => {
+          const recv = this.nearestTo([...this.onPitch(0), ...this.onPitch(1)], this.ballX, this.ballY);
+          if (recv && recv.side === side) {
+            this.holder = recv;
+          } else turnover(this.ballX, this.ballY, recv);
+        });
+        break;
+      }
+      case 'shot': {
+        this.holder = h;
+        this.shoot(h, {});
+        break;
+      }
+    }
+  }
+
+  /** ¿Cuán expuesto está un equipo? (0 = bien parado, 1 = muy expuesto). */
+  exposure(side: 0 | 1): number {
+    const [brx] = this.ballRel(side); // pelota relativa al equipo expuesto
+    const behind = this.onPitch(side).filter((sp) => this.relX(sp) < brx - 0.02 && !this.isBeaten(sp) && this.slotOf(this.teams[side], sp).pos !== 'GK').length;
+    return clamp(1 - behind / 5, 0, 1);
+  }
+
+  /** Jugadores que presionaron y fueron superados: quedan fuera de la jugada unos segundos. */
+  private beaten = new Map<SimPlayer, number>();
+
+  private isBeaten(sp: SimPlayer) {
+    const until = this.beaten.get(sp);
+    return until !== undefined && until > this.tick;
+  }
+
+  /**
+   * Si el poseedor juega la pelota mientras lo presionan, los que presionaban
+   * quedan superados (fuera de la jugada). Si el equipo que presionó queda
+   * expuesto, el ataque gana una ventana de contraataque.
+   */
+  private beatPressers(h: SimPlayer, side: 0 | 1, fromRx: number) {
+    const opp = (1 - side) as 0 | 1;
+    let any = false;
+    for (const sp of this.pressers) {
+      if (sp.side !== opp) continue;
+      const d = Math.hypot(sp.x - h.x, (sp.y - h.y) * 0.65);
+      if (d < 0.12) {
+        this.beaten.set(sp, this.tick + 6 + Math.round((100 - sp.p.skills.pace) / 20));
+        any = true;
+      }
+    }
+    if (!any || fromRx > 0.6) return false;
+    if (this.exposure(opp) > 0.45) {
+      this.counterTicks = 10;
+      return this.rng.chance(0.5);
+    }
+    return false;
+  }
+
+  /** Duelo 1 vs 1: conducción contra entrada. */
+  private challenge(
+    h: SimPlayer,
+    tackler: SimPlayer | null,
+    turnover: (x: number, y: number, by: SimPlayer | null, tackle?: boolean) => void,
+    dribble = false,
+  ) {
+    if (!tackler) return;
+    const opp = tackler.side;
+    const t = this.teams[opp].tactics;
+    const dist = Math.hypot(tackler.x - h.x, (tackler.y - h.y) * 0.65);
+    if (dist > 0.09) {
+      // nadie cerca: avanza libre
+      if (dribble) h.rating += 0.02;
+      return;
+    }
+    const drib = this.skill(h, 'dribbling') * 0.7 + this.skill(h, 'pace') * 0.3;
+    const tack = this.skill(tackler, 'tackling') * 0.65 + this.skill(tackler, 'positioning') * 0.35;
+    const hard = (t.tackling - 1) * 0.07;
+    const pWin = clamp(0.5 + (drib - tack) / 160 - hard, 0.15, 0.85);
+    if (this.rng.chance(pWin)) {
+      h.rating += 0.06;
+      tackler.rating -= 0.03;
+      return;
+    }
+    // ¿falta?
+    const foulP = [0.1, 0.16, 0.26][t.tackling];
+    if (this.rng.chance(foulP)) {
+      this.foul(h, tackler);
+      return;
+    }
+    h.rating -= 0.03;
+    turnover(h.x, h.y, tackler, true);
+  }
+
+  private foul(victim: SimPlayer, offender: SimPlayer) {
+    const side = victim.side;
+    const opp = offender.side;
+    const t = this.teams[opp].tactics;
+    this.stats.fouls[opp]++;
+    offender.rating -= 0.08;
+    const cardP = [0.1, 0.17, 0.28][t.tackling];
+    if (this.rng.chance(0.012 + 0.012 * t.tackling)) this.sendOff(offender, 'red');
+    else if (this.rng.chance(cardP)) {
+      offender.yellow++;
+      this.stats.yellow[opp]++;
+      offender.rating -= 0.25;
+      if (offender.yellow >= 2) this.sendOff(offender, 'secondYellow');
+      else this.push('yellow', opp, offender.p.id);
+    }
+    const [rx, ry] = this.ballRel(side);
+    this.possession = side;
+    this.holder = victim;
+    // penal
+    if (rx > 0.84 && ry > 0.2 && ry < 0.8 && this.rng.chance(0.6)) {
+      this.penalty(side);
+      return;
+    }
+    // tiro libre directo
+    if (rx > 0.7 && this.rng.chance(0.35)) {
+      const taker = [...this.onPitch(side)].sort((a, b) => b.p.skills.finishing + b.p.skills.passing - (a.p.skills.finishing + a.p.skills.passing))[0];
+      this.holder = taker;
+      this.shoot(taker, { freeKick: true });
+    }
+  }
+
+  private sendOff(sp: SimPlayer, type: 'red' | 'secondYellow') {
+    sp.sentOff = true;
+    sp.onPitch = false;
+    sp.rating -= 1.2;
+    sp.minutesOut = this.minute;
+    this.stats.red[sp.side]++;
+    const team = this.teams[sp.side];
+    team.slots[sp.slot] = null;
+    if (this.holder === sp) this.holder = null;
+    if (this.receiver === sp) this.receiver = null;
+    this.push(type, sp.side, sp.p.id);
+    // si era el arquero, alguien tiene que atajar
+    if (this.slotOf(team, sp).pos === 'GK') {
+      const benchGk = team.bench.find((b) => b.p.position === 'GK' && !b.onPitch && b.minutesOut < 0);
+      const victim = this.onPitch(sp.side).filter((s) => positionLine(this.slotOf(team, s).pos) === 'ATT')[0] ?? this.onPitch(sp.side)[0];
+      if (benchGk && victim && team.subsUsed < MAX_SUBS) {
+        this.substitute(sp.side, victim.p.id, benchGk.p.id);
+        // el arquero suplente va al arco
+        const gkNow = team.slots.find((s) => s?.p.id === benchGk.p.id);
+        if (gkNow) {
+          team.slots[gkNow.slot] = null;
+          gkNow.slot = sp.slot;
+          team.slots[sp.slot] = gkNow;
+        }
+      } else if (victim) {
+        team.slots[victim.slot] = null;
+        victim.slot = sp.slot;
+        team.slots[sp.slot] = victim;
+      }
+    }
+  }
+
+  private penalty(side: 0 | 1) {
+    const team = this.teams[side];
+    const opp = (1 - side) as 0 | 1;
+    const taker =
+      this.onPitch(side).find((s) => s.p.id === team.input.lineup.penaltyTakerId) ??
+      [...this.onPitch(side)].sort((a, b) => b.p.skills.finishing - a.p.skills.finishing)[0];
+    const gk = this.gk(opp);
+    const p = clamp(0.76 + (this.skill(taker, 'finishing') - 60) / 300 - (gk ? (this.skill(gk, 'reflexes') - 60) / 350 : -0.15), 0.5, 0.92);
+    this.stats.shots[side]++;
+    this.stats.xg[side] += 0.76;
+    if (this.rng.chance(p)) {
+      this.stats.shotsOnTarget[side]++;
+      this.goal(taker, null, 'penaltyGoal', 0.76);
+    } else {
+      if (this.rng.chance(0.6)) this.stats.shotsOnTarget[side]++;
+      taker.rating -= 0.5;
+      if (gk) gk.rating += 0.6;
+      this.push('penaltyMiss', side, taker.p.id, gk?.p.id);
+      this.goalKick(opp);
+    }
+  }
+
+  private corner(side: 0 | 1) {
+    this.stats.corners[side]++;
+    const [ax, ay] = abs(side, 0.99, this.rng.chance(0.5) ? 0.02 : 0.98);
+    this.ballX = ax;
+    this.ballY = ay;
+    const team = this.teams[side];
+    const taker = [...this.onPitch(side)].sort((a, b) => b.p.skills.crossing - a.p.skills.crossing)[0];
+    const heads = this.onPitch(side).filter((s) => this.slotOf(team, s).pos !== 'GK');
+    const target = heads.reduce((a, b) => (a.p.skills.heading + this.rng.next() * 25 > b.p.skills.heading + this.rng.next() * 25 ? a : b));
+    const oppHead = this.onPitch((1 - side) as 0 | 1).reduce((s, d) => s + d.p.skills.heading, 0) / 11;
+    const p = clamp(0.3 + (this.skill(taker, 'crossing') - 60) / 250 + (this.skill(target, 'heading') - oppHead) / 200, 0.1, 0.6);
+    if (this.rng.chance(p)) {
+      this.lastPasser = taker;
+      this.holder = target;
+      const [bx, by] = abs(side, 0.9, 0.5 + this.rng.range(-0.1, 0.1));
+      this.ballX = target.x = bx;
+      this.ballY = target.y = by;
+      this.shoot(target, { header: true });
+    } else {
+      const opp = (1 - side) as 0 | 1;
+      const [bx, by] = abs(side, 0.85, 0.5);
+      this.ballX = bx;
+      this.ballY = by;
+      this.possession = opp;
+      this.holder = this.nearestTo(this.onPitch(opp), bx, by);
+      this.counterTicks = 4;
+    }
+  }
+
+  // ------------------------------------------------------------------ remates
+
+  shotXg(sp: SimPlayer, header: boolean): number {
+    const [rx, ry] = this.ballRel(sp.side);
+    const dx = (1 - rx) * 105;
+    const dy = Math.abs(ry - 0.5) * 68;
+    const d = Math.hypot(dx, dy);
+    let xg = 0.92 * Math.exp(-d / 6.8) * clamp(1 - Math.max(0, dy - 4) / 32, 0.15, 1);
+    if (header) xg *= 0.7;
+    return clamp(xg, 0.005, 0.95);
+  }
+
+  private shoot(sp: SimPlayer, o: { oneOnOne?: boolean; header?: boolean; freeKick?: boolean }) {
+    const side = sp.side;
+    const opp = (1 - side) as 0 | 1;
+    const press = this.pressure(opp, this.ballX, this.ballY);
+    let xg: number;
+    if (o.oneOnOne) {
+      // se acerca al arco
+      const [bx, by] = abs(side, 0.88, 0.5 + this.rng.range(-0.08, 0.08));
+      this.ballX = sp.x = bx;
+      this.ballY = sp.y = by;
+      xg = this.rng.range(0.22, 0.38);
+    } else if (o.freeKick) {
+      xg = 0.065;
+    } else {
+      xg = this.shotXg(sp, !!o.header) * clamp(1 - 0.16 * press, 0.4, 1);
+    }
+    const finishing = o.header ? this.skill(sp, 'heading') : this.skill(sp, 'finishing');
+    const quality = clamp(0.7 + finishing / 200, 0.7, 1.2);
+    xg = clamp(xg * quality, 0.003, 0.9);
+    this.stats.shots[side]++;
+    this.stats.xg[side] += xg;
+
+    // bloqueos
+    if (!o.oneOnOne && !o.freeKick && this.rng.chance(clamp(0.1 + 0.1 * press, 0, 0.4))) {
+      this.push('blocked', side, sp.p.id);
+      if (this.rng.chance(0.3)) this.corner(side);
+      else this.looseBall(opp);
+      return;
+    }
+
+    const gk = this.gk(opp);
+    const gkQ = gk ? (this.skill(gk, 'reflexes') * 0.6 + this.skill(gk, 'handling') * 0.25 + this.skill(gk, 'positioning') * 0.15) : 20;
+    const gkFactor = clamp(1.08 - gkQ / 200, 0.6, 1.05);
+    const pGoal = clamp(xg * gkFactor, 0.002, 0.85);
+    const pOnTarget = clamp(0.32 + xg * 1.1 + finishing / 400, 0.2, 0.92);
+
+    if (this.rng.chance(pGoal)) {
+      this.stats.shotsOnTarget[side]++;
+      this.goal(sp, this.lastPasser && this.lastPasser !== sp && this.lastPasser.side === side ? this.lastPasser : null, 'goal', xg);
+      return;
+    }
+    if (this.rng.chance(clamp(pOnTarget - pGoal, 0.05, 0.9) / (1 - pGoal))) {
+      this.stats.shotsOnTarget[side]++;
+      sp.rating += 0.08;
+      if (gk) gk.rating += 0.12 + xg * 0.6;
+      this.push(xg > 0.25 ? 'bigChanceMiss' : 'save', side, sp.p.id, gk?.p.id, xg);
+      if (this.rng.chance(0.22)) this.corner(side);
+      else {
+        this.possession = opp;
+        this.holder = gk ?? this.nearestTo(this.onPitch(opp), this.ballX, this.ballY);
+      }
+      return;
+    }
+    sp.rating -= 0.04 + xg * 0.4;
+    if (this.rng.chance(0.04)) this.push('woodwork', side, sp.p.id, undefined, xg);
+    else this.push(xg > 0.25 ? 'bigChanceMiss' : 'miss', side, sp.p.id, undefined, xg);
+    this.goalKick(opp);
+  }
+
+  private looseBall(side: 0 | 1) {
+    this.possession = side;
+    this.holder = this.nearestTo(this.onPitch(side), this.ballX, this.ballY);
+    this.counterTicks = 4;
+  }
+
+  private goalKick(side: 0 | 1) {
+    const gk = this.gk(side);
+    this.possession = side;
+    const [bx, by] = abs(side, 0.06, 0.5);
+    this.ballX = bx;
+    this.ballY = by;
+    this.holder = gk ?? this.nearestTo(this.onPitch(side), bx, by);
+    if (this.holder) {
+      this.holder.x = bx;
+      this.holder.y = by;
+    }
+  }
+
+  private goal(scorer: SimPlayer, assist: SimPlayer | null, type: 'goal' | 'penaltyGoal', xg: number) {
+    const side = scorer.side;
+    const opp = (1 - side) as 0 | 1;
+    this.teams[side].goals++;
+    scorer.goals++;
+    scorer.rating += 1.0;
+    if (assist) {
+      assist.assists++;
+      assist.rating += 0.6;
+    }
+    const gk = this.gk(opp);
+    if (gk) gk.rating -= 0.25;
+    for (const d of this.onPitch(opp)) if (positionLine(this.slotOf(this.teams[opp], d).pos) === 'DEF') d.rating -= 0.1;
+    this.push(type, side, scorer.p.id, assist?.p.id, xg);
+    this.lastPasser = null;
+    this.kickoff(opp);
+  }
+
+  // ------------------------------------------------------------------ gestión
+
+  /** Cambio de jugador. Devuelve false si no se puede. */
+  substitute(side: 0 | 1, outId: string, inId: string): boolean {
+    const team = this.teams[side];
+    if (team.subsUsed >= MAX_SUBS) return false;
+    const out = team.slots.find((s) => s?.p.id === outId);
+    const inn = team.bench.find((b) => b.p.id === inId);
+    if (!out || !inn || inn.onPitch || inn.minutesOut >= 0) return false;
+    inn.slot = out.slot;
+    inn.onPitch = true;
+    inn.minutesIn = this.minute;
+    inn.x = inn.px = out.x;
+    inn.y = inn.py = out.y;
+    out.onPitch = false;
+    out.minutesOut = this.minute;
+    team.slots[out.slot] = inn;
+    team.subsUsed++;
+    if (this.holder === out) this.holder = inn;
+    if (this.receiver === out) this.receiver = inn;
+    this.push('sub', side, inId, outId);
+    return true;
+  }
+
+  setTactics(side: 0 | 1, tactics: Tactics) {
+    const team = this.teams[side];
+    const changed = JSON.stringify(team.tactics) !== JSON.stringify(tactics);
+    team.tactics = { ...tactics, instructions: [...tactics.instructions] };
+    if (changed && this.tick > 0) this.push('tactics', side);
+  }
+
+  /** Intercambia los puestos de dos jugadores en cancha. */
+  swapSlots(side: 0 | 1, a: number, b: number) {
+    const team = this.teams[side];
+    const pa = team.slots[a];
+    const pb = team.slots[b];
+    team.slots[a] = pb;
+    team.slots[b] = pa;
+    if (pa) pa.slot = b;
+    if (pb) pb.slot = a;
+  }
+
+  private autoReplace(team: SimTeam, sp: SimPlayer) {
+    if (team.subsUsed >= MAX_SUBS) return;
+    const pos = this.slotOf(team, sp).pos;
+    const cand = team.bench
+      .filter((b) => !b.onPitch && b.minutesOut < 0)
+      .sort((a, b) => positionFamiliarity(b.p, pos) * b.attVal - positionFamiliarity(a.p, pos) * a.attVal + (positionFamiliarity(b.p, pos) - positionFamiliarity(a.p, pos)) * 200)[0];
+    if (cand) this.substitute(team.side, sp.p.id, cand.p.id);
+  }
+
+  /** IA del entrenador durante el partido. */
+  private aiManage(team: SimTeam) {
+    const m = this.minute;
+    const diff = team.goals - this.teams[1 - team.side].goals;
+    if (m >= 58 && m % 5 === 0 && team.subsUsed < MAX_SUBS) {
+      const tired = this.onPitch(team.side)
+        .filter((s) => this.slotOf(team, s).pos !== 'GK')
+        .sort((a, b) => a.cond - b.cond)[0];
+      if (tired && tired.cond < 72) this.autoReplace(team, tired);
+    }
+    if (m === 70 || m === 80) {
+      const t = { ...team.tactics };
+      if (diff < 0) t.mentality = Math.min(2, t.mentality + 1) as Tactics['mentality'];
+      else if (diff > 0 && m === 80) t.mentality = Math.max(-1, t.mentality - 1) as Tactics['mentality'];
+      if (t.mentality !== team.tactics.mentality) this.setTactics(team.side, t);
+    }
+  }
+
+  // ------------------------------------------------------------------ fin
+
+  private finish() {
+    this.finished = true;
+    this.tick = MATCH_TICKS;
+    this.push('fulltime', 0);
+    const [h, a] = this.score;
+    for (const team of this.teams) {
+      const won = team.side === 0 ? h > a : a > h;
+      const lost = team.side === 0 ? h < a : a < h;
+      for (const sp of team.all) {
+        if (sp.minutesIn < 0) continue;
+        if (won) sp.rating += 0.3;
+        if (lost) sp.rating -= 0.2;
+        if (team.goals === 0) sp.rating -= 0.05;
+        const conceded = this.teams[1 - team.side].goals;
+        if (conceded === 0 && ['GK', 'DEF'].includes(positionLine(this.slotOf(team, sp).pos))) sp.rating += 0.4;
+        sp.rating = clamp(Math.round(sp.rating * 10) / 10, 3, 10);
+      }
+    }
+    const total = this.stats.possession[0] + this.stats.possession[1] || 1;
+    this.stats.possession = [Math.round((this.stats.possession[0] / total) * 100), 0];
+    this.stats.possession[1] = 100 - this.stats.possession[0];
+    this.stats.xg = [Math.round(this.stats.xg[0] * 100) / 100, Math.round(this.stats.xg[1] * 100) / 100];
+  }
+
+  /** Resultado final con datos por jugador para actualizar la carrera. */
+  result() {
+    return {
+      score: this.score,
+      stats: this.stats,
+      events: this.events,
+      players: this.teams.flatMap((t) =>
+        t.all
+          .filter((sp) => sp.minutesIn >= 0)
+          .map((sp) => ({
+            id: sp.p.id,
+            side: t.side,
+            rating: sp.rating,
+            goals: sp.goals,
+            assists: sp.assists,
+            condition: Math.round(sp.cond),
+            yellow: sp.yellow,
+            red: sp.sentOff,
+            injured: sp.injured,
+            minutes: (sp.minutesOut >= 0 ? sp.minutesOut : 90) - sp.minutesIn,
+          })),
+      ),
+    };
+  }
+}
+
+export type MatchResult = ReturnType<MatchSim['result']>;
+
+export function playerLabel(sp: SimPlayer): string {
+  return shortPlayerName(sp.p);
+}

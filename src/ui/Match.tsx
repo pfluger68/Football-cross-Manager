@@ -1,0 +1,392 @@
+import { useEffect, useRef, useState } from 'react';
+import { HALF_TICK, MATCH_TICKS, MAX_SUBS, TICKS_PER_MINUTE, type MatchEvent, type MatchSim, type SimPlayer } from '../engine/match';
+import { FORMATIONS } from '../engine/formations';
+import { shortPlayerName } from '../engine/player';
+import type { MatchStats } from '../engine/types';
+import { t } from '../i18n';
+import { useGame } from '../store/game';
+import { Bar, Crest, Pos, Seg, Tabs } from './common';
+import { TacticsControls } from './TacticsControls';
+
+const SPEEDS = [
+  { v: 1, tps: 5, label: '1x' },
+  { v: 2, tps: 10, label: '2x' },
+  { v: 4, tps: 24, label: '4x' },
+  { v: 8, tps: 60, label: '8x' },
+];
+
+// dimensiones del lienzo (1 px = 10 cm)
+const PAD = 26;
+const W = 1050;
+const H = 680;
+
+export function MatchScreen() {
+  const sim = useGame((s) => s.live);
+  const game = useGame((s) => s.game)!;
+  const finishLive = useGame((s) => s.finishLive);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [speed, setSpeed] = useState(2);
+  const [paused, setPaused] = useState(false);
+  const [halfShown, setHalfShown] = useState(false);
+  const [, setUi] = useState(0);
+  const [tab, setTab] = useState<'feed' | 'stats' | 'changes'>('feed');
+  const pausedRef = useRef(paused);
+  const speedRef = useRef(speed);
+  pausedRef.current = paused;
+  speedRef.current = speed;
+
+  const humanSide: 0 | 1 = sim && sim.teams[0].input.clubId === game.humanClubId ? 0 : 1;
+
+  useEffect(() => {
+    if (!sim) return;
+    let raf = 0;
+    let last = performance.now();
+    let acc = 0;
+    let lastUi = 0;
+    let halfDone = false;
+    const loop = (ts: number) => {
+      const dt = Math.min(0.25, (ts - last) / 1000);
+      last = ts;
+      if (!pausedRef.current && !sim.finished) {
+        const tps = SPEEDS.find((s) => s.v === speedRef.current)!.tps;
+        acc += dt * tps;
+        while (acc >= 1 && !sim.finished) {
+          if (sim.tick === HALF_TICK && !halfDone) {
+            halfDone = true;
+            acc = 0;
+            setPaused(true);
+            setHalfShown(true);
+            setTab('changes');
+            break;
+          }
+          sim.step();
+          acc -= 1;
+        }
+      }
+      const alpha = pausedRef.current || sim.finished ? 1 : Math.min(1, acc);
+      if (canvas.current) draw(canvas.current, sim, alpha, humanSide);
+      if (ts - lastUi > 150) {
+        lastUi = ts;
+        setUi((x) => x + 1);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [sim, humanSide]);
+
+  if (!sim) return null;
+  const [home, away] = sim.teams;
+  const minute = Math.min(90, Math.floor(sim.tick / TICKS_PER_MINUTE));
+  const isHalf = paused && halfShown && sim.tick === HALF_TICK;
+
+  return (
+    <div className="main" style={{ maxWidth: 1400 }}>
+      <div className="card scoreboard" style={{ marginBottom: 12 }}>
+        <div className="row" style={{ justifyContent: 'flex-end', minWidth: 0 }}>
+          <b className="ellipsis">{home.input.name}</b>
+          <Crest colors={home.input.colors} size={34} short={home.input.short} />
+        </div>
+        <div className="center">
+          <div className="score">{sim.score[0]} - {sim.score[1]}</div>
+          <span className="minute">{sim.finished ? t('match.fulltime') : isHalf ? t('match.halftime') : `${minute}'`}</span>
+        </div>
+        <div className="row" style={{ minWidth: 0 }}>
+          <Crest colors={away.input.colors} size={34} short={away.input.short} />
+          <b className="ellipsis">{away.input.name}</b>
+        </div>
+      </div>
+
+      <div className="match-wrap">
+        <div className="col">
+          <div className="canvas-box">
+            <canvas ref={canvas} width={W + PAD * 2} height={H + PAD * 2} />
+          </div>
+          <div className="bar" style={{ height: 4 }}>
+            <i style={{ width: `${(sim.tick / MATCH_TICKS) * 100}%`, background: 'var(--grad)' }} />
+          </div>
+          <div className="row wrap between">
+            <div className="row wrap">
+              <Seg value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ v: s.v, label: s.label }))} />
+              {!sim.finished && (
+                <button className="btn sm" onClick={() => setPaused(!paused)}>
+                  {paused ? `▶ ${isHalf ? t('match.continueAfter') : t('match.resume')}` : `⏸ ${t('match.pause')}`}
+                </button>
+              )}
+            </div>
+            {!sim.finished ? (
+              <button className="btn sm ghost" onClick={() => { sim.runToEnd(); setUi((x) => x + 1); }}>⏭ {t('match.skip')}</button>
+            ) : (
+              <button className="btn primary" onClick={finishLive}>📋 {t('match.report')}</button>
+            )}
+          </div>
+          {isHalf && <div className="card flat small" style={{ borderColor: 'var(--accent3)' }}>☕ {t('match.halftimeTip')}</div>}
+        </div>
+
+        <div className="card" style={{ padding: 12 }}>
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { v: 'feed', label: t('match.commentary') },
+              { v: 'stats', label: t('match.stats') },
+              { v: 'changes', label: t('match.changes') },
+            ]}
+          />
+          {tab === 'feed' && <Feed sim={sim} />}
+          {tab === 'stats' && <StatsView stats={liveStats(sim)} />}
+          {tab === 'changes' && <Changes sim={sim} side={humanSide} onChange={() => setUi((x) => x + 1)} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ relato
+
+export function eventText(sim: { teams: MatchSim['teams'] }, e: MatchEvent, allPlayers: Map<string, string>): string {
+  const team = sim.teams[e.side].input.name;
+  const player = e.playerId ? allPlayers.get(e.playerId) ?? '' : '';
+  const other = e.otherId ? allPlayers.get(e.otherId) ?? '' : '';
+  const score = e.score ? `(${e.score[0]}-${e.score[1]})` : '';
+  const key = e.type === 'goal' && e.otherId ? 'goalAssist' : e.type;
+  return t(`match.ev.${key}`, { player, other, team, score, m: e.minute });
+}
+
+function playerNames(sim: MatchSim): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const team of sim.teams) for (const sp of team.all) m.set(sp.p.id, shortPlayerName(sp.p));
+  return m;
+}
+
+const ICON: Partial<Record<MatchEvent['type'], string>> = {
+  goal: '⚽', penaltyGoal: '⚽', penaltyMiss: '❌', save: '🧤', miss: '↗️', blocked: '🛡️', bigChanceMiss: '😱', woodwork: '🪵',
+  yellow: '🟨', secondYellow: '🟥', red: '🟥', injury: '🩹', sub: '🔄', halftime: '⏸️', fulltime: '🏁', offside: '🚩',
+  pressBroken: '💨', counter: '⚡', tactics: '📋', kickoff: '🟢', corner: '⛳',
+};
+
+function Feed({ sim }: { sim: MatchSim }) {
+  const names = playerNames(sim);
+  const evs = [...sim.events].reverse();
+  return (
+    <div className="feed">
+      {evs.map((e, i) => (
+        <div
+          key={sim.events.length - i}
+          className={`feed-item ${e.type === 'goal' || e.type === 'penaltyGoal' ? 'goal' : e.type === 'yellow' ? 'card' : e.type === 'red' || e.type === 'secondYellow' ? 'red' : ''}`}
+        >
+          <span className="m">{e.minute}'</span>
+          <span>{ICON[e.type]}</span>
+          <span style={{ borderLeft: `3px solid ${sim.teams[e.side].input.colors.primary}`, paddingLeft: 8 }}>{eventText(sim, e, names)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ estadísticas
+
+function liveStats(sim: MatchSim): MatchStats {
+  const s = sim.stats;
+  if (sim.finished) return s;
+  const tot = s.possession[0] + s.possession[1] || 1;
+  const p0 = Math.round((s.possession[0] / tot) * 100);
+  return { ...s, possession: [p0, 100 - p0], xg: [Math.round(s.xg[0] * 100) / 100, Math.round(s.xg[1] * 100) / 100] };
+}
+
+export function StatsView({ stats }: { stats: MatchStats }) {
+  const keys: (keyof MatchStats)[] = ['possession', 'shots', 'shotsOnTarget', 'xg', 'passes', 'passAcc', 'tackles', 'fouls', 'corners', 'offsides', 'yellow', 'red'];
+  return (
+    <div>
+      {keys.map((k) => {
+        let [a, b] = stats[k];
+        let suffix = '';
+        if (k === 'passAcc') {
+          a = stats.passes[0] ? Math.round((stats.passAcc[0] / stats.passes[0]) * 100) : 0;
+          b = stats.passes[1] ? Math.round((stats.passAcc[1] / stats.passes[1]) * 100) : 0;
+          suffix = '%';
+        }
+        if (k === 'possession') suffix = '%';
+        const tot = a + b || 1;
+        return (
+          <div key={k}>
+            <div className="lbl tiny muted center">{t(`match.statNames.${k}`)}</div>
+            <div className="stat-row">
+              <b>{a}{suffix}</b>
+              <div className="dual">
+                <i style={{ width: `${(a / tot) * 100}%`, background: 'var(--accent)' }} />
+                <i style={{ width: `${(b / tot) * 100}%`, background: 'var(--accent2)' }} />
+              </div>
+              <b className="right">{b}{suffix}</b>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ cambios
+
+function Changes({ sim, side, onChange }: { sim: MatchSim; side: 0 | 1; onChange: () => void }) {
+  const team = sim.teams[side];
+  const [out, setOut] = useState<string | null>(null);
+  const toast = useGame((s) => s.toast);
+  const formation = FORMATIONS[team.tactics.formation];
+  const onPitch = team.slots.filter((s): s is SimPlayer => !!s);
+  const bench = team.bench.filter((b) => !b.onPitch && b.minutesOut < 0);
+  const disabled = sim.finished || team.subsUsed >= MAX_SUBS;
+
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <div className="tiny muted">{t('match.subsLeft', { n: MAX_SUBS - team.subsUsed })}</div>
+      <div>
+        <h3 style={{ marginBottom: 6 }}>{out ? t('match.selectIn') : t('match.selectOut')}</h3>
+        <div className="col" style={{ gap: 2, maxHeight: 260, overflowY: 'auto' }}>
+          {(out ? bench : onPitch).map((sp) => (
+            <div
+              key={sp.p.id}
+              className={`list-player ${out === sp.p.id ? 'sel' : ''}`}
+              style={{ opacity: disabled ? 0.5 : 1 }}
+              onClick={() => {
+                if (disabled) return;
+                if (!out) return setOut(sp.p.id);
+                if (sim.substitute(side, out, sp.p.id)) onChange();
+                else toast('✕', 'bad');
+                setOut(null);
+              }}
+            >
+              <Pos p={out ? sp.p.position : formation[sp.slot]?.pos ?? sp.p.position} />
+              <span className="grow ellipsis small" style={{ fontWeight: 600 }}>
+                {sp.p.shirt}. {shortPlayerName(sp.p)} {sp.yellow > 0 && '🟨'} {sp.injured && '🩹'}
+              </span>
+              {!out && <span className="tiny muted">{sp.rating.toFixed(1)}</span>}
+              <div style={{ width: 56 }}>
+                <Bar v={sp.cond} />
+              </div>
+            </div>
+          ))}
+        </div>
+        {out && <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={() => setOut(null)}>{t('common.cancel')}</button>}
+      </div>
+      <TacticsControls
+        compact
+        value={team.tactics}
+        onChange={(tc) => {
+          if (sim.finished) return;
+          sim.setTactics(side, tc);
+          onChange();
+        }}
+      />
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ dibujo de la cancha
+
+function draw(c: HTMLCanvasElement, sim: MatchSim, alpha: number, humanSide: 0 | 1) {
+  const ctx = c.getContext('2d');
+  if (!ctx) return;
+  const X = (x: number) => PAD + x * W;
+  const Y = (y: number) => PAD + y * H;
+  const m = W / 105; // px por metro
+  // en pantallas chicas los jugadores se dibujan más grandes para que se vean
+  const scale = c.clientWidth ? c.width / c.clientWidth : 1;
+  const R = Math.min(24, Math.max(12, 8 * scale));
+
+  // césped con franjas
+  ctx.fillStyle = '#1a6b36';
+  ctx.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < 12; i++) {
+    ctx.fillStyle = i % 2 ? '#1d7a3d' : '#1b7239';
+    ctx.fillRect(PAD + (i * W) / 12, PAD, W / 12 + 1, H);
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(PAD, PAD, W, H);
+  ctx.beginPath();
+  ctx.moveTo(X(0.5), PAD);
+  ctx.lineTo(X(0.5), PAD + H);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(X(0.5), Y(0.5), 9.15 * m, 0, Math.PI * 2);
+  ctx.stroke();
+  for (const side of [0, 1]) {
+    const x0 = side === 0 ? PAD : PAD + W;
+    const dir = side === 0 ? 1 : -1;
+    const box = (len: number, wid: number) => {
+      ctx.strokeRect(dir > 0 ? x0 : x0 - len * m, Y(0.5) - (wid / 2) * m, len * m, wid * m);
+    };
+    box(16.5, 40.3);
+    box(5.5, 18.3);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.beginPath();
+    ctx.arc(x0 + dir * 11 * m, Y(0.5), 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillRect(dir > 0 ? x0 - 2.2 * m : x0, Y(0.5) - 3.66 * m, 2.2 * m, 7.32 * m);
+  }
+
+  const lerp = (a: number, b: number) => a + (b - a) * alpha;
+
+  // jugadores
+  for (const team of sim.teams) {
+    const prim = team.input.colors.primary;
+    const sec = team.input.colors.secondary;
+    const formation = FORMATIONS[team.tactics.formation];
+    for (const sp of team.slots) {
+      if (!sp || !sp.onPitch) continue;
+      const x = X(lerp(sp.px, sp.x));
+      const y = Y(lerp(sp.py, sp.y));
+      const isGK = formation[sp.slot]?.pos === 'GK';
+      ctx.beginPath();
+      ctx.arc(x + 2, y + 3, R, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x, y, R, 0, Math.PI * 2);
+      ctx.fillStyle = isGK ? '#facc15' : prim;
+      ctx.fill();
+      ctx.lineWidth = sim.holder === sp ? 4 : 2.5;
+      ctx.strokeStyle = sim.holder === sp ? '#ffffff' : sec;
+      ctx.stroke();
+      ctx.fillStyle = isGK ? '#111' : sec;
+      ctx.font = `bold ${Math.round(R)}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(sp.p.shirt), x, y + 0.5);
+      // nombre del poseedor y de los nuestros con poca condición
+      if (sim.holder === sp) {
+        ctx.font = `bold ${Math.round(R * 1.1)}px Inter, sans-serif`;
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        const name = sp.p.lastName;
+        const w = ctx.measureText(name).width + 10;
+        ctx.fillRect(x - w / 2, y - R - 24, w, R * 1.5);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(name, x, y - R - 24 + R * 0.75);
+      }
+      if (team.side === humanSide && sp.cond < 55) {
+        ctx.fillStyle = '#ff4d6d';
+        ctx.beginPath();
+        ctx.arc(x + R * 0.8, y - R * 0.8, R / 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // pelota
+  const bx = X(lerp(sim.prevBallX, sim.ballX));
+  const by = Y(lerp(sim.prevBallY, sim.ballY));
+  ctx.beginPath();
+  const BR = R / 2;
+  ctx.arc(bx + 2, by + 3, BR, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(bx, by, BR, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#111';
+  ctx.stroke();
+}

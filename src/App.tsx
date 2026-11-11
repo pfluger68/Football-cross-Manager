@@ -1,0 +1,119 @@
+import { useEffect } from 'react';
+import { humanClub, sync } from './engine/career';
+import { money, t } from './i18n';
+import { useGame } from './store/game';
+import { Club } from './ui/Club';
+import { Crest, Icon, Toasts } from './ui/common';
+import { Home } from './ui/Home';
+import { League } from './ui/League';
+import { Market } from './ui/Market';
+import { MatchScreen } from './ui/Match';
+import { NewGame } from './ui/NewGame';
+import { Report } from './ui/Report';
+import { Settings } from './ui/Settings';
+import { Squad } from './ui/Squad';
+import { TacticsScreen } from './ui/Tactics';
+import { Training } from './ui/Training';
+import type { Screen } from './store/game';
+
+const NAV: Screen[] = ['home', 'squad', 'tactics', 'training', 'league', 'market', 'club', 'settings'];
+const MOBILE_NAV: Screen[] = ['home', 'squad', 'tactics', 'training', 'league', 'market', 'club'];
+
+export default function App() {
+  const game = useGame((s) => s.game);
+  const screen = useGame((s) => s.screen);
+  const go = useGame((s) => s.go);
+  useGame((s) => s.rev);
+
+  useEffect(() => {
+    useGame.getState().load();
+  }, []);
+
+  // reloj: cada 30 s sincroniza (recuperación, mejoras, partidos de hora fija)
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const st = useGame.getState();
+      if (st.game && !st.live) st.mutate((g) => sync(g));
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  if (!game) {
+    return (
+      <>
+        <NewGame />
+        <Toasts />
+      </>
+    );
+  }
+
+  if (screen === 'match') {
+    return (
+      <>
+        <MatchScreen />
+        <Toasts />
+      </>
+    );
+  }
+
+  const club = humanClub(game);
+  const body = (() => {
+    switch (screen) {
+      case 'squad': return <Squad />;
+      case 'tactics': return <TacticsScreen />;
+      case 'training': return <Training />;
+      case 'league': return <League />;
+      case 'market': return <Market />;
+      case 'club': return <Club />;
+      case 'settings': return <Settings />;
+      case 'report': return <Report />;
+      default: return <Home />;
+    }
+  })();
+
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-logo">FC</div>
+          <div className="brand-name">FOOTBALL CROSS<br />MANAGER</div>
+        </div>
+        {NAV.map((n) => (
+          <button key={n} className={`nav-btn ${screen === n ? 'active' : ''}`} onClick={() => go(n)}>
+            <Icon name={n} />
+            {t(`nav.${n}`)}
+          </button>
+        ))}
+      </aside>
+      <main className="main">
+        <div className="topbar">
+          <div className="row" style={{ minWidth: 0 }}>
+            <Crest colors={club.colors} size={30} short={club.short} />
+            <div style={{ minWidth: 0 }}>
+              <div className="ellipsis" style={{ fontWeight: 800 }}>{club.name}</div>
+              <div className="tiny muted">
+                {t('common.season', { n: game.season })} · {t('league.division', { n: game.leagueLevel })} · {t('common.day', { n: Math.min(game.day + 1, 28) })}
+              </div>
+            </div>
+          </div>
+          <div className="row">
+            <span className="chip money">💰 {money(club.money)}</span>
+            <button className="btn sm ghost" onClick={() => go('settings')} aria-label={t('nav.settings')}>
+              <Icon name="settings" className="nav-ico" />
+            </button>
+          </div>
+        </div>
+        {body}
+      </main>
+      <nav className="bottom-nav">
+        {MOBILE_NAV.map((n) => (
+          <button key={n} className={`nav-btn ${screen === n ? 'active' : ''}`} onClick={() => go(n)}>
+            <Icon name={n} />
+            {t(`nav.${n}`)}
+          </button>
+        ))}
+      </nav>
+      <Toasts />
+    </div>
+  );
+}
