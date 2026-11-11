@@ -109,6 +109,7 @@ export function Settings() {
       <div className="card">
         <h3>{t('settings.about')}</h3>
         <div className="small muted" style={{ marginTop: 6 }}>{t('settings.aboutText')}</div>
+        <a className="small" style={{ color: 'var(--accent)' }} href="./privacidad.html" target="_blank" rel="noopener">{t('auth.privacy')}</a>
       </div>
     </div>
   );

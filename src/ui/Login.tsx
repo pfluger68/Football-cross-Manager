@@ -80,6 +80,9 @@ export function Login() {
         <hr style={{ border: 0, borderTop: '1px solid var(--line)', width: '100%' }} />
         <button className="btn block" onClick={playOffline}>{t('auth.offline')}</button>
         <div className="tiny muted center">{t('auth.offlineNote')}</div>
+        <a className="tiny center" style={{ color: 'var(--muted)' }} href="./privacidad.html" target="_blank" rel="noopener">
+          {t('auth.privacy')}
+        </a>
       </div>
     </div>
   );

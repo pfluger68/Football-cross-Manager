@@ -79,6 +79,7 @@ export const es = {
     offlineMode: 'Estás jugando sin cuenta: la partida sólo está en este dispositivo.',
     signInNow: 'Iniciar sesión y guardar en la nube',
     loading: 'Conectando…',
+    privacy: 'Política de privacidad',
   },
   newGame: {
     title: 'Nueva carrera',

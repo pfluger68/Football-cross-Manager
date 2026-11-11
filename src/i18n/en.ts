@@ -81,6 +81,7 @@ export const en: Dict = {
     offlineMode: 'You are playing without an account: the save is only on this device.',
     signInNow: 'Sign in and save to the cloud',
     loading: 'Connecting…',
+    privacy: 'Privacy policy',
   },
   newGame: {
     title: 'New career',
