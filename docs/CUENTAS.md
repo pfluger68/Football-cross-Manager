@@ -12,7 +12,7 @@ Mientras no se configure, el juego funciona igual que siempre, guardando sólo e
 
 El juego está publicado en Vercel (plan Hobby, gratis) y se vuelve a publicar solo con cada cambio.
 En los pasos de abajo, donde dice **TU-DIRECCION**, usá la dirección del proyecto en Vercel
-(por ejemplo `https://football-cross-manager.vercel.app/`).
+: `https://football-cross-manager.vercel.app/`.
 
 ## Paso 2: crear el proyecto en Supabase
 

@@ -43,7 +43,7 @@ npm run dev
 3. Abrí el enlace que aparece (por ejemplo `http://localhost:5173`).
 
 ### Online (Vercel)
-El juego está publicado en **Vercel** y se vuelve a publicar solo cada vez que se suben cambios al repositorio.
+El juego está publicado en **Vercel** (https://football-cross-manager.vercel.app/) y se vuelve a publicar solo cada vez que se suben cambios al repositorio.
 
 Desde Chrome o Edge se puede **instalar como aplicación** en Windows (ícono de instalar en la barra de direcciones).
 
