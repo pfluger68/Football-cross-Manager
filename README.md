@@ -74,4 +74,5 @@ tests/        Pruebas automáticas
 docs/         Arquitectura y hoja de ruta
 ```
 
-Más detalles en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y [docs/ROADMAP.md](docs/ROADMAP.md).
+Más detalles en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md), [docs/ROADMAP.md](docs/ROADMAP.md),
+[docs/TACTICAS.md](docs/TACTICAS.md) y [docs/JUEGO_BALANCEADO.md](docs/JUEGO_BALANCEADO.md).

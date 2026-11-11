@@ -27,6 +27,8 @@
 ## Fase 4: Windows y Android
 - Instalador para Windows con Tauri.
 - App Android con Capacitor, anuncios con recompensa reales (AdMob) y publicación en Google Play.
+- Tienda de **cosméticos** (camisetas, escudos, estadio, celebraciones): solo estética, sin ventaja deportiva.
+  Ver [JUEGO_BALANCEADO.md](JUEGO_BALANCEADO.md).
 - Notificaciones (empieza tu partido, subasta por terminar, mejora lista).
 
 ## Fase 5: gráficos
