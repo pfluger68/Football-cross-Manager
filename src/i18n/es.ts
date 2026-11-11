@@ -1,7 +1,7 @@
 export const es = {
   app: {
     name: 'Football Cross Manager',
-    tagline: 'Dirigí tu club. Competí en igualdad.',
+    tagline: 'Dirigí tu club. Competí en una liga balanceada.',
     loading: 'Cargando…',
   },
   nav: {

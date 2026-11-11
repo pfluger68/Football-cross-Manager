@@ -1,7 +1,7 @@
 {
   "name": "Football Cross Manager",
   "short_name": "FC Manager",
-  "description": "Juego de gestión de fútbol competitivo y justo.",
+  "description": "Juego de gestión de fútbol competitivo y balanceado.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

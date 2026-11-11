@@ -1,6 +1,6 @@
 # ⚽ Football Cross Manager
 
-Juego de gestión de fútbol **competitivo y justo**, del estilo de los managers online por temporadas.
+Juego de gestión de fútbol **competitivo y balanceado**, del estilo de los managers online por temporadas.
 Dirigí tu club desde la última división: tácticas con peso real, entrenamiento, mercado de subastas,
 instalaciones que se mejoran con el tiempo y partidos en 2D en vivo.
 

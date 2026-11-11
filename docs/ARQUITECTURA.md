@@ -3,7 +3,7 @@
 ## Requisitos
 - Jugar en **web**, descargar en **Windows** y publicar en **Android** (Google Play).
 - A futuro: **multijugador online** con miles de jugadores, partidos a **hora fija**, subastas en vivo y desafíos entre amigos.
-- Juego **justo**: el servidor debe ser la única fuente de verdad (anti trampas).
+- Juego **balanceado**: el servidor debe ser la única fuente de verdad (anti trampas).
 
 ## Decisión: TypeScript + React (una sola base de código)
 
@@ -41,7 +41,7 @@ repartibles en varios procesos.
 
 Alternativa evaluada: Firebase (similar a Supabase, pero con base no relacional; las ligas, tablas y subastas encajan mejor en SQL).
 
-## Juego justo (diseño)
+## Juego balanceado (diseño)
 - Sin moneda premium comprable. Los recursos (descanso, moral, médico) se ganan jugando o viendo videos, con **tope diario igual para todos**.
 - Las mejoras de instalaciones **tardan tiempo real** y no se pueden acelerar pagando.
 - En el online, el servidor valida todo (dinero, pujas, alineaciones) para evitar trampas.

@@ -3,7 +3,7 @@ import type { Dict } from './index';
 export const en: Dict = {
   app: {
     name: 'Football Cross Manager',
-    tagline: 'Manage your club. Compete on equal terms.',
+    tagline: 'Manage your club. Compete in a balanced league.',
     loading: 'Loading…',
   },
   nav: {
