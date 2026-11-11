@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { humanClub, sync } from './engine/career';
 import { money, t } from './i18n';
 import { useGame } from './store/game';
+import { cloudEnabled } from './cloud/client';
+import { Login } from './ui/Login';
 import { Club } from './ui/Club';
 import { Crest, Icon, Toasts } from './ui/common';
 import { Home } from './ui/Home';
@@ -25,8 +27,13 @@ export default function App() {
   const go = useGame((s) => s.go);
   useGame((s) => s.rev);
 
+  const user = useGame((s) => s.user);
+  const authReady = useGame((s) => s.authReady);
+  const offline = useGame((s) => s.offline);
+
   useEffect(() => {
     useGame.getState().load();
+    useGame.getState().initAuth();
   }, []);
 
   // reloj: cada 30 s sincroniza (recuperación, mejoras, partidos de hora fija)
@@ -37,6 +44,19 @@ export default function App() {
     }, 30_000);
     return () => window.clearInterval(id);
   }, []);
+
+  if (cloudEnabled && !authReady) {
+    return <div className="newgame muted">{t('auth.loading')}</div>;
+  }
+
+  if (cloudEnabled && !user && !offline) {
+    return (
+      <>
+        <Login />
+        <Toasts />
+      </>
+    );
+  }
 
   if (!game) {
     return (

@@ -16,8 +16,10 @@
 - Amistosos y partidos de práctica.
 - Más estadísticas: mapa de calor, mapa de remates, historial de jugadores.
 
+## ✅ Adelantado: cuentas
+- Inicio de sesión con Google o email (Supabase) y guardado en la nube. Ver [CUENTAS.md](CUENTAS.md).
+
 ## Fase 3: online
-- Cuentas de usuario (Supabase), guardado en la nube.
 - Ligas con managers reales y la IA completando los lugares vacíos.
 - Partidos a hora fija simulados en el servidor y vistos en vivo por ambos managers.
 - Subastas en tiempo real entre managers reales.

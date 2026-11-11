@@ -80,6 +80,10 @@ export interface GameState {
   lastMatch?: LastMatchInfo;
   /** Táctica que usó el humano en su último partido (la IA la estudia). */
   lastHumanTactics?: Tactics;
+  /** Última vez que se guardó (para elegir la copia más nueva entre dispositivos). */
+  savedAt?: number;
+  /** Usuario dueño de la partida (si inició sesión). */
+  ownerId?: string;
   /** Partido que se está jugando en vivo (para no simularlo dos veces). */
   liveFixtureId?: string;
 }

@@ -7,8 +7,36 @@ import type { MatchSim } from '../engine/match';
 import { legacyHeight } from '../engine/player';
 import type { Player } from '../engine/types';
 import { setLang } from '../i18n';
+import { cloudEnabled, supabase } from '../cloud/client';
+import { deleteCloudSave, fetchCloudSave, uploadSave } from '../cloud/saves';
 
 const SAVE_KEY = 'fcm-save-v1';
+const OFFLINE_KEY = 'fcm-offline';
+
+export interface Account {
+  id: string;
+  email: string;
+  name: string;
+  avatar?: string;
+}
+
+export type CloudStatus = 'off' | 'syncing' | 'synced' | 'error';
+
+function lsGet(k: string): string | null {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+}
+function lsSet(k: string, v: string | null) {
+  try {
+    if (v === null) localStorage.removeItem(k);
+    else localStorage.setItem(k, v);
+  } catch {
+    /* almacenamiento bloqueado */
+  }
+}
 
 export type Screen = 'home' | 'squad' | 'tactics' | 'training' | 'league' | 'market' | 'club' | 'settings' | 'match' | 'report';
 
@@ -36,18 +64,92 @@ interface Store {
   toast: (text: string, kind?: Toast['kind']) => void;
   reset: () => void;
   importSave: (json: string) => boolean;
+  // ---- cuentas
+  user: Account | null;
+  authReady: boolean;
+  offline: boolean;
+  cloudStatus: CloudStatus;
+  lastCloudSync: number | null;
+  initAuth: () => void;
+  signInGoogle: () => Promise<string | null>;
+  signInEmail: (email: string, password: string) => Promise<string | null>;
+  signUpEmail: (email: string, password: string) => Promise<string | null>;
+  signOut: () => Promise<void>;
+  playOffline: () => void;
+  goOnline: () => void;
 }
 
 let saveTimer: number | undefined;
+let cloudTimer: number | undefined;
 function persist(g: GameState) {
+  g.savedAt = Date.now();
   window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(g));
-    } catch (e) {
-      console.error('No se pudo guardar', e);
+  saveTimer = window.setTimeout(() => lsSet(SAVE_KEY, JSON.stringify(g)), 150);
+  // con sesión iniciada, se sube a la nube unos segundos después del último cambio
+  const user = useGame.getState().user;
+  if (user) {
+    g.ownerId = user.id;
+    window.clearTimeout(cloudTimer);
+    cloudTimer = window.setTimeout(() => void pushCloud(), 4000);
+  }
+}
+
+async function pushCloud() {
+  const { user, game } = useGame.getState();
+  if (!user || !game) return;
+  useGame.setState({ cloudStatus: 'syncing' });
+  try {
+    await uploadSave(user.id, game);
+    useGame.setState({ cloudStatus: 'synced', lastCloudSync: Date.now() });
+  } catch (e) {
+    console.error('Error al sincronizar', e);
+    useGame.setState({ cloudStatus: 'error' });
+  }
+}
+
+function prepare(g: GameState) {
+  g.liveFixtureId = undefined;
+  migrate(g);
+  setLang(g.lang);
+  sync(g);
+  ensureValidLineup(g);
+}
+
+function accountFrom(u: { id: string; email?: string; user_metadata?: Record<string, unknown> }): Account {
+  const m = u.user_metadata ?? {};
+  return {
+    id: u.id,
+    email: u.email ?? '',
+    name: String(m.full_name ?? m.name ?? (u.email ?? '').split('@')[0]),
+    avatar: (m.avatar_url as string) ?? undefined,
+  };
+}
+
+/** Al iniciar sesión: se queda con la copia más nueva entre la nube y el dispositivo. */
+async function onSignedIn(user: Account) {
+  const st = useGame.getState();
+  useGame.setState({ cloudStatus: 'syncing' });
+  try {
+    const cloud = await fetchCloudSave(user.id);
+    let local = st.game;
+    // una partida local de OTRO usuario no se mezcla
+    if (local?.ownerId && local.ownerId !== user.id) local = null;
+    if (cloud && cloud.version === SAVE_VERSION && (!local || (cloud.savedAt ?? 0) >= (local.savedAt ?? 0))) {
+      prepare(cloud);
+      cloud.ownerId = user.id;
+      lsSet(SAVE_KEY, JSON.stringify(cloud));
+      useGame.setState({ game: cloud, rev: useGame.getState().rev + 1, cloudStatus: 'synced', lastCloudSync: Date.now() });
+    } else if (local) {
+      local.ownerId = user.id;
+      useGame.setState({ game: local, rev: useGame.getState().rev + 1 });
+      await pushCloud();
+    } else {
+      useGame.setState({ game: null, cloudStatus: 'synced', lastCloudSync: Date.now() });
     }
-  }, 150);
+  } catch (e) {
+    console.error('No se pudo leer la partida de la nube', e);
+    useGame.setState({ cloudStatus: 'error' });
+  }
 }
 
 /** Completa datos que no existían en partidas guardadas con versiones anteriores. */
@@ -70,23 +172,89 @@ export const useGame = create<Store>((set, get) => ({
   live: null,
   liveFixtureId: null,
   toasts: [],
+  user: null,
+  authReady: !cloudEnabled,
+  offline: lsGet(OFFLINE_KEY) === '1',
+  cloudStatus: 'off',
+  lastCloudSync: null,
 
   load() {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = lsGet(SAVE_KEY);
       if (!raw) return;
       const g = JSON.parse(raw) as GameState;
       if (g.version !== SAVE_VERSION) return;
-      g.liveFixtureId = undefined;
-      migrate(g);
-      setLang(g.lang);
-      sync(g);
-      ensureValidLineup(g);
-      persist(g);
+      prepare(g);
+      lsSet(SAVE_KEY, JSON.stringify(g));
       set({ game: g, rev: get().rev + 1 });
     } catch (e) {
       console.error('Partida dañada', e);
     }
+  },
+
+  initAuth() {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      const u = data.session?.user;
+      if (u) {
+        const acc = accountFrom(u);
+        set({ user: acc, authReady: true });
+        void onSignedIn(acc);
+      } else set({ authReady: true });
+    });
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session?.user && get().user?.id !== session.user.id) {
+        const acc = accountFrom(session.user);
+        lsSet(OFFLINE_KEY, null);
+        set({ user: acc, authReady: true, offline: false });
+        void onSignedIn(acc);
+      }
+      if (event === 'SIGNED_OUT') set({ user: null, cloudStatus: 'off' });
+    });
+  },
+
+  async signInGoogle() {
+    if (!supabase) return 'disabled';
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin + window.location.pathname },
+    });
+    return error?.message ?? null;
+  },
+
+  async signInEmail(email, password) {
+    if (!supabase) return 'disabled';
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    return error?.message ?? null;
+  },
+
+  async signUpEmail(email, password) {
+    if (!supabase) return 'disabled';
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: window.location.origin + window.location.pathname },
+    });
+    return error?.message ?? null;
+  },
+
+  async signOut() {
+    window.clearTimeout(cloudTimer);
+    await pushCloud();
+    await supabase?.auth.signOut();
+    // la partida queda en la nube; en este dispositivo se cierra
+    lsSet(SAVE_KEY, null);
+    set({ user: null, game: null, cloudStatus: 'off', screen: 'home', live: null, liveFixtureId: null, rev: get().rev + 1 });
+  },
+
+  playOffline() {
+    lsSet(OFFLINE_KEY, '1');
+    set({ offline: true });
+  },
+
+  goOnline() {
+    lsSet(OFFLINE_KEY, null);
+    set({ offline: false });
   },
 
   start(o) {
@@ -155,11 +323,9 @@ export const useGame = create<Store>((set, get) => ({
   },
 
   reset() {
-    try {
-      localStorage.removeItem(SAVE_KEY);
-    } catch {
-      /* almacenamiento bloqueado: no hay nada que borrar */
-    }
+    lsSet(SAVE_KEY, null);
+    const user = get().user;
+    if (user) deleteCloudSave(user.id).catch((e) => console.error(e));
     set({ game: null, screen: 'home', live: null, liveFixtureId: null, rev: get().rev + 1 });
   },
 
@@ -167,9 +333,7 @@ export const useGame = create<Store>((set, get) => ({
     try {
       const g = JSON.parse(json) as GameState;
       if (g.version !== SAVE_VERSION || !g.clubs || !g.humanClubId) return false;
-      migrate(g);
-      setLang(g.lang);
-      sync(g);
+      prepare(g);
       persist(g);
       set({ game: g, rev: get().rev + 1, screen: 'home' });
       return true;

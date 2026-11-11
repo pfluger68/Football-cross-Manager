@@ -22,6 +22,7 @@ instalaciones que se mejoran con el tiempo y partidos en 2D en vivo.
 - Rareza: con una probabilidad muy baja aparece un **"fenómeno"** (nivel leyenda) en la cantera o en el mercado.
 - Instalaciones (estadio, entrenamiento, médico, cantera, ojeadores, tienda) con **mejoras que tardan horas reales** (ej.: estadio nivel 2 = 24 h).
 - Recursos (descanso, charla, médico) que se ganan jugando o viendo videos (máx. 5 por día).
+- **Cuentas**: inicio de sesión con Google o email y guardado en la nube (configuración en [docs/CUENTAS.md](docs/CUENTAS.md)).
 - Español e inglés. Todos los nombres son inventados.
 - Dos modos de calendario: **Libre** (para practicar) y **Hora fija 20:00** (como será el modo online).
 

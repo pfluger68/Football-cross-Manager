@@ -1,12 +1,16 @@
 import { useRef, useState } from 'react';
 import type { Lang, ScheduleMode } from '../engine/career';
+import { cloudEnabled } from '../cloud/client';
 import { setLang, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { Seg } from './common';
 
 export function Settings() {
   const g = useGameState();
-  const { mutate, reset, importSave, toast } = useGame.getState();
+  const { mutate, reset, importSave, toast, signOut, goOnline } = useGame.getState();
+  const user = useGame((s) => s.user);
+  const cloudStatus = useGame((s) => s.cloudStatus);
+  const lastSync = useGame((s) => s.lastCloudSync);
   const [confirm, setConfirm] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
@@ -22,6 +26,38 @@ export function Settings() {
   return (
     <div className="col" style={{ gap: 16, maxWidth: 640 }}>
       <h1>{t('settings.title')}</h1>
+      {cloudEnabled && (
+        <div className="card col">
+          <h3>{t('auth.account')}</h3>
+          {user ? (
+            <>
+              <div className="row">
+                {user.avatar && <img src={user.avatar} alt="" width={36} height={36} style={{ borderRadius: '50%' }} referrerPolicy="no-referrer" />}
+                <div>
+                  <div style={{ fontWeight: 700 }}>{t('auth.signedInAs', { name: user.name })}</div>
+                  <div className="tiny muted">{user.email}</div>
+                </div>
+              </div>
+              <div className={`small ${cloudStatus === 'error' ? 'bad' : cloudStatus === 'synced' ? 'good' : 'muted'}`}>
+                ☁️ {t(`auth.status.${cloudStatus}`)}
+                {lastSync && cloudStatus === 'synced' && (
+                  <span className="muted"> · {t('auth.lastSync', { time: new Date(lastSync).toLocaleTimeString(g.lang, { hour: '2-digit', minute: '2-digit' }) })}</span>
+                )}
+              </div>
+              <div>
+                <button className="btn" onClick={() => void signOut()}>{t('auth.signOut')}</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="small muted">{t('auth.offlineMode')}</div>
+              <div>
+                <button className="btn primary" onClick={goOnline}>{t('auth.signInNow')}</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
       <div className="card col">
         <div className="field">
           <b className="small">{t('settings.language')}</b>
