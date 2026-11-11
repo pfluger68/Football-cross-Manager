@@ -6,7 +6,7 @@
 import type { GameState } from './career';
 import { FORMATIONS } from './formations';
 import { positionLine } from './player';
-import { autoLineup } from './tactics';
+import { adaptChance, autoLineup } from './tactics';
 import type { Player, Tactics } from './types';
 
 export type Advice =
@@ -25,6 +25,8 @@ export interface ScoutReport {
   oppDefPace: number;
   /** true si tus delanteros pierden claramente de arriba */
   aerialDisadvantage: boolean;
+  /** Probabilidad de que su técnico se adapte a tu estilo. */
+  adaptChance: number;
   /** true si tus delanteros son claramente más rápidos que sus defensores */
   paceAdvantage: boolean;
 }
@@ -64,6 +66,7 @@ export function scoutReport(s: GameState, oppId: string, myId: string): ScoutRep
     oppDefPace: pace(o, 'DEF'),
     aerialDisadvantage: false,
     paceAdvantage: false,
+    adaptChance: opp.isHuman ? 0 : adaptChance(s.leagueLevel),
   };
   r.aerialDisadvantage = r.myFwdHeight < r.oppDefHeight - 5;
   r.paceAdvantage = r.myFwdPace > r.oppDefPace + 4;

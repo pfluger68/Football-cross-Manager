@@ -85,3 +85,28 @@ export function teamStrength(players: Player[], lineup: Lineup): number {
   });
   return Math.round(sum / 11);
 }
+
+/**
+ * Contra-táctica: dada la táctica de un rival, devuelve una variante de `base`
+ * que la contrarresta (según el ciclo de docs/TACTICAS.md), o null si no hay
+ * una respuesta clara. `canAir` indica si los delanteros propios ganan de arriba.
+ */
+export function counterTactics(base: Tactics, vs: Tactics, pick: (n: number) => number, canAir = true): Tactics | null {
+  const options: ((t: Tactics) => void)[] = [];
+  if (vs.pressing === 2 && canAir) options.push((t) => { t.passing = 'long'; });
+  if (vs.passing === 'short') options.push((t) => { t.pressing = 2; });
+  if (vs.passing === 'long') options.push((t) => { t.passing = 'short'; });
+  if (vs.mentality >= 1 || vs.defensiveLine === 2) options.push((t) => { t.counterAttack = true; t.mentality = -1; t.defensiveLine = 0; });
+  if ((vs.defWidth ?? 1) === 0 && canAir) options.push((t) => { t.focus = 'wings'; });
+  if (vs.focus === 'center') options.push((t) => { t.defWidth = 0; });
+  if (vs.focus === 'wings') options.push((t) => { t.defWidth = 2; });
+  if (!options.length) return null;
+  const t: Tactics = { ...base, instructions: [...base.instructions] };
+  options[pick(options.length)](t);
+  return t;
+}
+
+/** Probabilidad de que un técnico de la IA se adapte al rival, según la división. */
+export function adaptChance(leagueLevel: number): number {
+  return Math.min(0.85, 0.3 + 0.08 * (leagueLevel - 1));
+}

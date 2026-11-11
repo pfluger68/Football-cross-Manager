@@ -3,7 +3,7 @@ name: Deploy a GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, claude/tender-gates-bvgsd6]
   workflow_dispatch:
 
 permissions:

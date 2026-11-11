@@ -97,7 +97,7 @@ h3 { font-size: 0.95rem; font-weight: 700; }
 
 @media (max-width: 860px) {
   .sidebar { display: none; }
-  .main { padding: 14px 14px calc(var(--nav-h) + 24px); }
+  .main { padding: 14px 16px calc(var(--nav-h) + 24px); }
   .bottom-nav {
     display: flex; position: fixed; bottom: 0; left: 0; right: 0; height: var(--nav-h); z-index: 40;
     background: rgba(12, 17, 38, 0.95); backdrop-filter: blur(14px); border-top: 1px solid var(--line);

@@ -10,9 +10,10 @@ import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
 import { CLUB_COLORS, randomClubName, shortName } from './names';
 import { emptyStats, generatePlayer, generateYouth, overall, playerValue } from './player';
 import { Rng } from './rng';
-import { autoLineup, defaultTactics } from './tactics';
+import { adaptChance, autoLineup, counterTactics, defaultTactics } from './tactics';
+import { scoutReport } from './scouting';
 import { DRILLS, train, type TrainingGain } from './training';
-import type { Club, Fixture, Lineup, Player, Position, TableRow } from './types';
+import type { Club, Fixture, Lineup, Player, Position, TableRow, Tactics } from './types';
 
 export const HOUR = 3600_000;
 export const DAY = 24 * HOUR;
@@ -77,6 +78,8 @@ export interface GameState {
   news: NewsItem[];
   history: SeasonHistory[];
   lastMatch?: LastMatchInfo;
+  /** Táctica que usó el humano en su último partido (la IA la estudia). */
+  lastHumanTactics?: Tactics;
   /** Partido que se está jugando en vivo (para no simularlo dos veces). */
   liveFixtureId?: string;
 }
@@ -360,22 +363,41 @@ export function table(s: GameState): TableRow[] {
 
 // ------------------------------------------------------------------ partidos
 
-export function matchInput(s: GameState, clubId: string, aiControlled: boolean): MatchTeamInput {
+export function matchInput(s: GameState, clubId: string, aiControlled: boolean, vsHuman = false): MatchTeamInput {
   const c = s.clubs[clubId];
   const squad = squadOf(s, clubId);
   let lineup = c.lineup;
+  let adapt = 0;
   if (!c.isHuman) {
     // la IA elige el mejor once según condición
     lineup = autoLineup(squad, c.lineup.tactics);
     c.lineup = lineup;
+    if (vsHuman) {
+      adapt = adaptChance(s.leagueLevel);
+      // estudió tu último partido: a veces cambia el plan para contrarrestarte
+      const rng = rngOf(s);
+      if (s.lastHumanTactics && rng.chance(adapt)) {
+        const canAir = aerialEdge(s, clubId, s.humanClubId) > -5;
+        const ct = counterTactics(c.lineup.tactics, s.lastHumanTactics, (n) => rng.int(0, n - 1), canAir);
+        if (ct) lineup = { ...lineup, tactics: ct };
+      }
+      saveRng(s, rng);
+    }
   }
-  return { clubId, name: c.name, short: c.short, colors: c.colors, squad, lineup, aiControlled };
+  return { clubId, name: c.name, short: c.short, colors: c.colors, squad, lineup, aiControlled, adaptChance: adapt };
+}
+
+/** Diferencia de altura (cm) entre los delanteros de un club y los defensores del otro. */
+export function aerialEdge(s: GameState, attId: string, defId: string): number {
+  const r = scoutReport(s, defId, attId);
+  return r.myFwdHeight - r.oppDefHeight;
 }
 
 export function createMatch(s: GameState, f: Fixture, humanWatching: boolean): MatchSim {
   const seed = hashSeed(`${f.id}:${s.rngState}`);
-  const home = matchInput(s, f.homeId, !(humanWatching && f.homeId === s.humanClubId));
-  const away = matchInput(s, f.awayId, !(humanWatching && f.awayId === s.humanClubId));
+  const h = s.humanClubId;
+  const home = matchInput(s, f.homeId, !(humanWatching && f.homeId === h), f.awayId === h);
+  const away = matchInput(s, f.awayId, !(humanWatching && f.awayId === h), f.homeId === h);
   return new MatchSim(home, away, seed);
 }
 
@@ -470,6 +492,8 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult) {
 
   if (f.homeId === human || f.awayId === human) {
     s.lastMatch = { fixtureId: f.id, result: r, homeId: f.homeId, awayId: f.awayId };
+    const ht = s.clubs[human].lineup.tactics;
+    s.lastHumanTactics = { ...ht, instructions: [...ht.instructions] };
   }
   saveRng(s, rng);
 }

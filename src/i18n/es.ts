@@ -284,6 +284,7 @@ export const es = {
       balanced: 'Juega equilibrado: no tiene un punto débil claro, la calidad y la condición física van a decidir.',
     },
     aerialWarn: '⚠️ Tus delanteros son más bajos que sus defensores: los pelotazos y centros te van a costar.',
+    adapts: '🧠 Su técnico estudia tu último partido: el {n}% de las veces cambia su plan para contrarrestarte. ¡Variá tu táctica!',
     paceGood: '⚡ Tus delanteros son más rápidos que sus defensores: el contraataque y los pases al hueco te favorecen.',
   },
   match: {

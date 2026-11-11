@@ -286,6 +286,7 @@ export const en: Dict = {
       balanced: 'They play balanced: no clear weakness, quality and fitness will decide.',
     },
     aerialWarn: '⚠️ Your forwards are shorter than their defenders: long balls and crosses will be hard.',
+    adapts: '🧠 Their coach studies your last match: {n}% of the time he changes his plan to counter you. Mix up your tactics!',
     paceGood: '⚡ Your forwards are faster than their defenders: counters and through balls favour you.',
   },
   match: {

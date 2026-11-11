@@ -53,6 +53,7 @@ export function OpponentReport({ oppId }: { oppId: string }) {
             ))}
             {r.aerialDisadvantage && <div className="small warn">{t('scout.aerialWarn')}</div>}
             {r.paceAdvantage && <div className="small good">{t('scout.paceGood')}</div>}
+            {r.adaptChance > 0 && <div className="small" style={{ color: 'var(--accent2)' }}>{t('scout.adapts', { n: Math.round(r.adaptChance * 100) })}</div>}
           </div>
         </div>
       </div>

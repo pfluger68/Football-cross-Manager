@@ -155,7 +155,11 @@ export const useGame = create<Store>((set, get) => ({
   },
 
   reset() {
-    localStorage.removeItem(SAVE_KEY);
+    try {
+      localStorage.removeItem(SAVE_KEY);
+    } catch {
+      /* almacenamiento bloqueado: no hay nada que borrar */
+    }
     set({ game: null, screen: 'home', live: null, liveFixtureId: null, rev: get().rev + 1 });
   },
 

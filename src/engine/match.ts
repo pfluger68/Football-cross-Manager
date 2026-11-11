@@ -22,7 +22,7 @@
 import { FORMATIONS, type Slot } from './formations';
 import { aerialRating, positionFamiliarity, positionLine, shortPlayerName } from './player';
 import { Rng } from './rng';
-import { autoLineup } from './tactics';
+import { autoLineup, counterTactics } from './tactics';
 import type { Lineup, MatchStats, Player, Position, Tactics } from './types';
 
 export const TICKS_PER_MINUTE = 30;
@@ -57,6 +57,8 @@ export interface MatchTeamInput {
   lineup: Lineup;
   /** Si es true, la IA toma decisiones durante el partido (cambios, mentalidad). */
   aiControlled: boolean;
+  /** Probabilidad (0-1) de que el técnico de la IA ajuste su plan contra el rival. */
+  adaptChance?: number;
 }
 
 export interface SimPlayer {
@@ -1223,6 +1225,11 @@ export class MatchSim {
   private aiManage(team: SimTeam) {
     const m = this.minute;
     const diff = team.goals - this.teams[1 - team.side].goals;
+    // entretiempo: si va perdiendo, un técnico atento busca contrarrestar al rival
+    if (m === 45 && diff < 0 && this.rng.chance(team.input.adaptChance ?? 0)) {
+      const ct = counterTactics(team.tactics, this.teams[1 - team.side].tactics, (n) => this.rng.int(0, n - 1));
+      if (ct) this.setTactics(team.side, ct);
+    }
     if (m >= 58 && m % 5 === 0 && team.subsUsed < MAX_SUBS) {
       const tired = this.onPitch(team.side)
         .filter((s) => this.slotOf(team, s).pos !== 'GK')
