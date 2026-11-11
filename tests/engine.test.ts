@@ -109,3 +109,21 @@ describe('carrera', () => {
     expect(s.history.length).toBe(1);
   }, 60_000);
 });
+
+describe('ciclo táctico y cualidades', () => {
+  it('la presión alta le gana a la salida en corto', async () => {
+    const { duel, STYLES } = await import('../scripts/matrix');
+    const r = duel(200, STYLES.presion, STYLES.corto, 77);
+    expect(r.w).toBeGreaterThan(r.l);
+  }, 60_000);
+
+  it('el pelotazo depende de la altura de los delanteros', async () => {
+    const { duel, STYLES } = await import('../scripts/matrix');
+    const short = (p: string) => (['ST', 'AML', 'AMR', 'AMC'].includes(p) ? 165 : undefined);
+    const tall = (p: string) => (['DC', 'DL', 'DR'].includes(p) ? 190 : undefined);
+    const tallSt = (p: string) => (p === 'ST' ? 192 : undefined);
+    const bad = duel(150, STYLES.largo, STYLES.presion, 5, 60, 60, short as never, tall as never);
+    const good = duel(150, STYLES.largo, STYLES.presion, 5, 60, 60, tallSt as never);
+    expect(good.pct).toBeGreaterThan(bad.pct + 15);
+  }, 60_000);
+});

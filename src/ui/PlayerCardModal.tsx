@@ -2,6 +2,7 @@ import { overall, playerValue } from '../engine/player';
 import { SKILL_GROUPS, type Player } from '../engine/types';
 import { money, t } from '../i18n';
 import { Bar, flag, Modal, Ovr, Pos, Rarity, Stars } from './common';
+import { cm } from './OpponentReport';
 
 /** Ficha de solo lectura (jugadores de mercado o rivales). */
 export function PlayerCardModal({ p, onClose }: { p: Player; onClose: () => void }) {
@@ -14,7 +15,7 @@ export function PlayerCardModal({ p, onClose }: { p: Player; onClose: () => void
           <div>
             <h2>{flag(p.nationality)} {p.firstName} {p.lastName}</h2>
             <div className="row small muted" style={{ gap: 6 }}>
-              <Pos p={p.position} /> <span>{t('common.age')} {p.age}</span> <Stars ovr={ovr} /> <Rarity p={p} />
+              <Pos p={p.position} /> <span>{t('common.age')} {p.age}</span> <span>{cm(p.height)}</span> <Stars ovr={ovr} /> <Rarity p={p} />
             </div>
           </div>
         </div>

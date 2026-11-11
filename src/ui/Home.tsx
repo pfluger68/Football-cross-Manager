@@ -6,6 +6,7 @@ import { duration, money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { Crest } from './common';
 import { useTicker } from './hooks';
+import { OpponentReport } from './OpponentReport';
 import { Resources } from './Resources';
 
 export function newsText(n: NewsItem): string {
@@ -58,6 +59,7 @@ export function Home() {
               </div>
               <TeamBlock name={isHome ? opp.name : club.name} c={isHome ? opp : club} ovr={squadOverall(g, isHome ? opp.id : club.id)} />
             </div>
+            {opp && <OpponentReport oppId={opp.id} />}
             <div className="row wrap" style={{ justifyContent: 'center', marginTop: 16 }}>
               {avail === 'ready' && (
                 <>

@@ -6,6 +6,7 @@ import { SKILL_GROUPS, type Skill } from '../engine/types';
 import { money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { Bar, flag, Modal, Ovr, Pos, Rarity, Stars } from './common';
+import { cm } from './OpponentReport';
 
 function hash(s: string) {
   let h = 0;
@@ -41,6 +42,7 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
               <Pos p={p.position} />
               {p.altPositions.length > 0 && <span>{t('squad.altPositions')}: {p.altPositions.map((x) => t(`positions.${x}`)).join(', ')}</span>}
               <span>· {t('common.age')} {p.age}</span>
+              <span>· {cm(p.height)}</span>
               <Rarity p={p} />
             </div>
           </div>

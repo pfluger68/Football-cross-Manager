@@ -13,6 +13,9 @@ instalaciones que se mejoran con el tiempo y partidos en 2D en vivo.
 - **Motor de partido 2D** con jugadores que se mueven, relato de las jugadas importantes y estadísticas en vivo.
 - **Tácticas que importan**: formación, mentalidad, presión, línea defensiva, estilo de pase, juego por bandas o por el centro,
   contraataque, entradas e instrucciones individuales. Ejemplo: si mandás a un central a presionar y lo superan, queda un hueco.
+- **Ciclo de contra-tácticas** (presión, pelotazo, toque, contraataque, bandas, defensa cerrada) que depende de las
+  **cualidades** de los jugadores, incluida la **altura** en el juego aéreo. Ver [docs/TACTICAS.md](docs/TACTICAS.md).
+- **Informe del rival** antes de cada partido, con comparación física y consejo táctico.
 - Cambios y ajustes tácticos durante el partido (y en el entretiempo).
 - Entrenamiento por ejercicios: los jóvenes con potencial progresan más rápido.
 - Mercado: **subastas** contra otros clubes (con extensión anti "último segundo") y **jugadores libres** con negociación de sueldo.
@@ -52,7 +55,7 @@ Desde Chrome o Edge se puede **instalar como aplicación** en Windows (ícono de
 | `npm run dev` | Inicia el juego en modo desarrollo |
 | `npm test` | Corre las pruebas del motor (balance, determinismo, temporada completa) |
 | `npm run build` | Genera la versión final en `dist/` |
-| `npm run calibrate -- tactics 200` | Simula cientos de partidos para medir el balance táctico |
+| `scripts/cycle.sh 400` | Mide el ciclo de contra-tácticas con cientos de partidos por cruce |
 
 ## Estructura
 

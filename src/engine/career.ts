@@ -156,6 +156,9 @@ function makeClub(rng: Rng, id: string, name: string, colors: [string, string], 
     tactics.pressing = rng.pick([0, 1, 1, 2]) as 0 | 1 | 2;
     tactics.passing = rng.pick(['short', 'mixed', 'mixed', 'long']);
     tactics.counterAttack = rng.chance(0.3);
+    tactics.focus = rng.pick(['center', 'mixed', 'mixed', 'wings']);
+    tactics.defWidth = rng.pick([0, 1, 1, 2]) as 0 | 1 | 2;
+    if (rng.chance(0.25)) tactics.defensiveLine = rng.pick([0, 2]) as 0 | 2;
   }
   return {
     id,

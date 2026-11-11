@@ -153,12 +153,14 @@ export function generatePlayer(rng: Rng, opt: GenerateOptions): Player {
   if (pos !== 'GK' && rng.chance(0.45)) alt.push(rng.pick(NEIGHBOURS[pos]));
 
   genCounter++;
+  const height = randomHeight(rng, pos);
   const p: Player = {
     id: `${opt.idPrefix ?? 'p'}${rng.int(0, 1e9).toString(36)}${genCounter.toString(36)}`,
     firstName,
     lastName,
     nationality: nation,
     age,
+    height,
     position: pos,
     altPositions: alt,
     skills,
@@ -177,6 +179,30 @@ export function generatePlayer(rng: Rng, opt: GenerateOptions): Player {
   };
   p.wage = fairWage(p);
   return p;
+}
+
+const HEIGHT_BASE: Record<Position, number> = {
+  GK: 188, DC: 186, DL: 177, DR: 177, DM: 181, MC: 178, ML: 175, MR: 175, AMC: 175, AML: 173, AMR: 173, ST: 181,
+};
+
+export function randomHeight(rng: Rng, pos: Position): number {
+  return Math.round(Math.max(160, Math.min(203, HEIGHT_BASE[pos] + rng.gauss() * (pos === 'ST' ? 7 : 5))));
+}
+
+/** Altura para partidas guardadas antes de que existiera el dato (estable por id). */
+export function legacyHeight(p: Pick<Player, 'id' | 'position'>): number {
+  let h = 0;
+  for (let i = 0; i < p.id.length; i++) h = (h * 31 + p.id.charCodeAt(i)) | 0;
+  return HEIGHT_BASE[p.position] + ((Math.abs(h) % 13) - 6);
+}
+
+/**
+ * Juego aéreo: cabezazo, fuerza, ubicación y ALTURA.
+ * Cada 10 cm de diferencia equivalen a ~15 puntos de habilidad.
+ */
+export function aerialRating(p: Player): number {
+  const s = p.skills;
+  return s.heading * 0.55 + s.strength * 0.25 + s.positioning * 0.2 + (p.height - 180) * 1.5;
 }
 
 export function emptyStats() {

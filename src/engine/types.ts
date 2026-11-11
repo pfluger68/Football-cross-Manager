@@ -37,6 +37,8 @@ export interface Player {
   lastName: string;
   nationality: string; // código de país (ISO-2)
   age: number;
+  /** Altura en cm: pesa en el juego aéreo (pelotazos, centros, córners). */
+  height: number;
   position: Position;
   /** Posiciones donde también rinde bien. */
   altPositions: Position[];
@@ -88,6 +90,8 @@ export interface Tactics {
   defensiveLine: Level3;
   /** 0 = prudente, 1 = normal, 2 = fuerte */
   tackling: Level3;
+  /** Ancho defensivo: 0 = cerrado (tapa el centro), 1 = normal, 2 = abierto (cubre bandas) */
+  defWidth: Level3;
   counterAttack: boolean;
   /** Instrucción individual por índice de puesto en la formación (0-10). */
   instructions: PlayerInstruction[];

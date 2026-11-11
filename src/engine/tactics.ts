@@ -11,6 +11,7 @@ export function defaultTactics(formation = '4-4-2'): Tactics {
     pressing: 1,
     defensiveLine: 1,
     tackling: 1,
+    defWidth: 1,
     counterAttack: false,
     instructions: Array(11).fill('normal'),
   };

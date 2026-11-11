@@ -5,6 +5,7 @@ import type { Player } from '../engine/types';
 import { money, t } from '../i18n';
 import { useGameState } from '../store/game';
 import { Bar, flag, Ovr, Pos, Rarity, Stars, StatusIcons, Tabs } from './common';
+import { cm } from './OpponentReport';
 import { PlayerModal } from './PlayerModal';
 
 type Filter = 'all' | 'GK' | 'DEF' | 'MID' | 'ATT';
@@ -47,6 +48,7 @@ export function Squad() {
               <th>#</th>
               <th></th>
               <th className="num">{t('common.age')}</th>
+              <th className="num">{t('common.height')}</th>
               <th className="num">{t('common.ovr')}</th>
               <th>★</th>
               <th style={{ minWidth: 80 }}>{t('common.cond')}</th>
@@ -83,6 +85,7 @@ function Row({ p, starter, listed, onClick }: { p: Player; starter: boolean; lis
         </div>
       </td>
       <td className="num">{p.age}</td>
+      <td className="num muted small" style={{ whiteSpace: 'nowrap' }}>{cm(p.height)}</td>
       <td className="num"><Ovr v={ovr} /></td>
       <td><Stars ovr={ovr} /></td>
       <td><Bar v={p.condition} /></td>

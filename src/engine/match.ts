@@ -20,7 +20,7 @@
  * Es determinista: misma semilla + mismas decisiones = mismo partido.
  */
 import { FORMATIONS, type Slot } from './formations';
-import { positionFamiliarity, positionLine, shortPlayerName } from './player';
+import { aerialRating, positionFamiliarity, positionLine, shortPlayerName } from './player';
 import { Rng } from './rng';
 import { autoLineup } from './tactics';
 import type { Lineup, MatchStats, Player, Position, Tactics } from './types';
@@ -29,6 +29,8 @@ export const TICKS_PER_MINUTE = 30;
 export const MATCH_TICKS = 90 * TICKS_PER_MINUTE;
 export const HALF_TICK = 45 * TICKS_PER_MINUTE;
 export const MAX_SUBS = 5;
+/** Cuánto pesa la diferencia de calidad (1 = todo, 0 = nada). */
+export const SKILL_COMPRESSION = 0.5;
 
 export type MatchEventType =
   | 'kickoff' | 'goal' | 'penaltyGoal' | 'penaltyMiss' | 'save' | 'miss' | 'blocked' | 'bigChanceMiss'
@@ -183,7 +185,7 @@ export class MatchSim {
       .slice(0, 9)
       .map((p) => mk(p, -1, false));
     return {
-      side, input, tactics: { ...lineup.tactics, instructions: [...lineup.tactics.instructions] }, slots, bench,
+      side, input, tactics: { ...lineup.tactics, defWidth: lineup.tactics.defWidth ?? 1, instructions: [...lineup.tactics.instructions] }, slots, bench,
       all: [...slots, ...bench], subsUsed: 0, goals: 0,
     };
   }
@@ -260,8 +262,35 @@ export class MatchSim {
     return fam * cond * morale * injured * home;
   }
 
+  /**
+   * Habilidad efectiva. Se "comprime" alrededor de 60 para que la calidad
+   * importe pero no anule a la táctica: un equipo algo inferior con la táctica
+   * correcta puede ganarle a uno algo mejor.
+   */
   private skill(sp: SimPlayer, k: keyof Player['skills']): number {
-    return sp.p.skills[k] * this.eff(sp);
+    return 60 + (sp.p.skills[k] * this.eff(sp) - 60) * SKILL_COMPRESSION;
+  }
+
+  /** Juego aéreo efectivo (incluye altura) afectado por condición y moral. */
+  aerial(sp: SimPlayer): number {
+    return 60 + (aerialRating(sp.p) * this.eff(sp) - 60) * 0.85;
+  }
+
+  /** Mejor cabeceador rival cerca de un punto (el que va a disputar la pelota). */
+  private aerialDefender(side: 0 | 1, x: number, y: number, radius = 0.16): SimPlayer | null {
+    let best: SimPlayer | null = null;
+    let bv = -Infinity;
+    for (const sp of this.onPitch(side)) {
+      if (this.slotOf(this.teams[side], sp).pos === 'GK' || this.isBeaten(sp)) continue;
+      const d = Math.hypot(sp.x - x, (sp.y - y) * 0.65);
+      if (d > radius) continue;
+      const v = this.aerial(sp) - d * 120;
+      if (v > bv) {
+        bv = v;
+        best = sp;
+      }
+    }
+    return best;
   }
 
   /** Kernel de proximidad (gaussiano) entre un jugador y un punto absoluto. */
@@ -278,11 +307,22 @@ export class MatchSim {
   pressure(side: 0 | 1, x: number, y: number): number {
     let total = 0;
     const [bx] = abs(side, x, y); // x relativa del punto para el defensor
+    // bloque compacto: con línea alta el mediocampo queda apretado
+    let compact = this.teams[side].tactics.defensiveLine === 2 && bx > 0.35 && bx < 0.75 ? 1.15 : 1;
+    // defensa cerrada: protege el centro pero deja libres las bandas
+    const wd = this.teams[side].tactics.defWidth ?? 1;
+    const wide = Math.abs(y - 0.5) > 0.25;
+    // el hueco en las bandas lo aprovecha sobre todo quien ataca por las bandas
+    const attWings = this.teams[1 - side].tactics.focus === 'wings';
+    if (wd === 0) compact *= wide ? (attWings ? 0.65 : 0.88) : 1.12;
+    else if (wd === 2) compact *= wide ? 1.1 : 0.92;
     for (const sp of this.onPitch(side)) {
       if (this.slotOf(this.teams[side], sp).pos === 'GK') continue;
       if (this.isBeaten(sp)) continue;
       const goalSide = this.relX(sp) <= bx + 0.03 ? 1 : 0.3;
-      total += this.near(sp, x, y) * goalSide * Math.pow((sp.defVal / 60) * this.eff(sp), 0.75);
+      // el que presiona rinde según su velocidad y resistencia
+      const pressQ = this.pressers.has(sp) ? 0.7 + (sp.p.skills.pace + sp.p.skills.stamina) / 400 : 1;
+      total += this.near(sp, x, y) * goalSide * pressQ * compact * Math.pow((sp.defVal / 60) * this.eff(sp), 0.4);
     }
     return total;
   }
@@ -292,7 +332,7 @@ export class MatchSim {
     let total = 0;
     for (const sp of this.onPitch(side)) {
       if (sp === exclude) continue;
-      total += this.near(sp, x, y, 0.12, 0.17) * Math.pow((sp.attVal / 60) * this.eff(sp), 0.75);
+      total += this.near(sp, x, y, 0.12, 0.17) * Math.pow((sp.attVal / 60) * this.eff(sp), 0.4);
     }
     return total;
   }
@@ -353,8 +393,8 @@ export class MatchSim {
       const pressOff = t.pressing * 0.03;
       const ment = t.mentality * 0.02;
       rx = slot.x * 0.9 + lineOff + pressOff + ment + (brx - 0.45) * 0.38;
-      ry = 0.5 + (slot.y - 0.5) * 0.85;
-      ry += (bry - ry) * 0.3;
+      ry = 0.5 + (slot.y - 0.5) * [0.6, 0.85, 1.0][t.defWidth ?? 1];
+      ry += (bry - ry) * (t.defWidth === 0 ? 0.2 : 0.3);
       // los defensores nunca más atrás del área chica, y del lado del arco
       if (line === 'DEF') rx = clamp(rx, 0.06, Math.max(0.1, brx - 0.02));
       // presión: los designados van a la pelota
@@ -386,7 +426,8 @@ export class MatchSim {
     // zona en la que el equipo presiona según intensidad
     const zone = [0.42, 0.62, 1.01][t.pressing];
     let count = brx < zone ? 1 : 0;
-    if (t.pressing === 2 && brx > 0.55) count = 2;
+    if (t.pressing === 2 && brx > 0.45) count = 2;
+    if (t.pressing === 2 && brx > 0.75) count = 3;
     if (t.pressing === 0 && brx >= 0.42) count = 0;
     for (let i = 0; i < count && i < sorted.length; i++) this.pressers.add(sorted[i]);
     // instrucción individual "presionar": va siempre si está razonablemente cerca
@@ -435,10 +476,11 @@ export class MatchSim {
           continue;
         }
         const instr = t.instructions[sp.slot];
-        let load = 1 + 0.22 * t.pressing + 0.06 * Math.max(0, t.mentality);
+        // correr detrás de la pelota cansa más: tener la posesión es descansar
+        let load = 1 + 0.14 * t.pressing + 0.06 * Math.max(0, t.mentality) + (this.possession !== team.side ? 0.2 : 0);
         if (instr === 'press') load += 0.3;
         if (instr === 'forward') load += 0.12;
-        if (this.isPresser(sp)) load += 0.6;
+        if (this.isPresser(sp)) load += 0.35;
         const stam = sp.p.skills.stamina;
         sp.cond = Math.max(5, sp.cond - 0.0062 * load * (1.35 - stam / 100));
       }
@@ -546,10 +588,10 @@ export class MatchSim {
       if (rx < 0.62) opts.push({ k: 'long', w: 0.9 * longBias + direct * 1.2 });
       if (rx > 0.3 && rx < 0.82) opts.push({ k: 'through', w: 0.3 + (h.p.skills.passing / 100) * 0.5 + direct * 3.2 + t.mentality * 0.1 });
       const wide = ry < 0.24 || ry > 0.76;
-      if (wide && rx > 0.66) opts.push({ k: 'cross', w: 2.2 + (t.focus === 'wings' ? 1.8 : t.focus === 'center' ? -1 : 0) });
+      if (wide && rx > 0.66) opts.push({ k: 'cross', w: 2.2 + (t.focus === 'wings' ? 1.8 : t.focus === 'center' ? -1 : 0) + 1.5 * Math.max(0, 1 - press) });
       if (rx > 0.6) {
         const xg = this.shotXg(h, false);
-        opts.push({ k: 'shot', w: xg * 6 + (rx > 0.7 ? 0.04 : 0.01) + t.mentality * 0.01 });
+        opts.push({ k: 'shot', w: xg * 6 + (rx > 0.7 ? 0.04 : 0.01) + t.mentality * 0.025 });
       }
       if (rx < 0.25 && press > 1.0) opts.push({ k: 'clear', w: 1.2 });
     }
@@ -610,7 +652,8 @@ export class MatchSim {
 
     switch (kind) {
       case 'carry': {
-        const fwd = 0.035 + 0.03 * (this.skill(h, 'pace') / 100);
+        // en un contraataque se conduce a toda velocidad hacia el arco
+        const fwd = (0.035 + 0.03 * (this.skill(h, 'pace') / 100)) * (this.counterTicks > 0 && t.counterAttack ? 1.7 : 1);
         const ty = ry + (this.rng.next() - 0.5) * 0.08;
         begin(1, rx + fwd, ty, () => {
           this.holder = h;
@@ -635,13 +678,16 @@ export class MatchSim {
           const fwdP = 0.5 + 0.04 * t.mentality + 0.3 * Math.min(1, this.exposure(opp) * (this.counterTicks > 0 ? 1 : 0.3)) + (t.counterAttack ? 0.05 : 0);
           const fwd = this.rng.chance(fwdP) ? this.rng.range(0.06, 0.22) : this.rng.range(-0.12, 0.06);
           txr = rx + fwd;
-          const lateral = t.focus === 'wings' ? (ry < 0.5 ? -0.12 : 0.12) : t.focus === 'center' ? (0.5 - ry) * 0.3 : 0;
+          const lateral = t.focus === 'wings' && rx > 0.35 ? (ry < 0.5 ? -0.12 : 0.12) : t.focus === 'center' ? (0.5 - ry) * 0.3 : 0;
           tyr = ry + lateral + this.rng.range(-0.3, 0.3);
           receiver = pickReceiver(txr, clamp(tyr, 0.05, 0.95));
         } else if (kind === 'long') {
           txr = rx + this.rng.range(0.25, 0.42);
           tyr = this.rng.range(0.15, 0.85);
           receiver = pickReceiver(txr, tyr, true);
+          // el pelotazo busca al mejor cabeceador cercano
+          const near = mates.filter((m) => Math.abs(this.relX(m) - txr) < 0.18 && positionLine(this.slotOf(team, m).pos) !== 'GK');
+          if (near.length) receiver = near.reduce((a, b) => (this.aerial(a) + this.rng.next() * 15 > this.aerial(b) + this.rng.next() * 15 ? a : b));
         } else {
           // pase al hueco: a la espalda del último defensor
           const lastLine = Math.max(...this.onPitch(opp).filter((s) => this.slotOf(oppTeam, s).pos !== 'GK').map((s) => 1 - this.relX(s)), 0.5);
@@ -672,16 +718,38 @@ export class MatchSim {
         const dist = Math.hypot(txr - rx, (tyr - ry) * 0.65);
         let p: number;
         if (kind === 'pass') {
-          p = 1.0 + (passing - 60) / 450 - 0.035 * pressHolder - 0.06 * pressTarget - dist * 0.2 + (t.passing === 'short' ? 0.025 : t.passing === 'long' ? -0.02 : 0);
+          p = 1.0 + (passing - 60) / 450 - 0.05 * pressHolder * (1.5 - passing / 100) - 0.06 * pressTarget - dist * 0.2;
+          // cada rival encima presionando de verdad complica el pase (más si el pasador es flojo)
+          for (const pr of this.pressers) {
+            if (pr.side !== opp || Math.hypot(pr.x - h.x, (pr.y - h.y) * 0.65) > 0.07) continue;
+            p -= 0.035 * (0.7 + (pr.p.skills.pace + pr.p.skills.stamina) / 400) * (1.4 - passing / 100);
+          }
+          // salir jugando en corto es más seguro... salvo contra una presión alta
+          if (t.passing === 'short') p += rx < 0.45 && oppTeam.tactics.pressing === 2 ? 0.03 - 0.07 * (1.3 - passing / 100) : 0.03;
+          else if (t.passing === 'long') p -= 0.02;
+          // jugar por el centro contra una defensa cerrada es chocar contra una pared
+          if (t.focus === 'center' && rx > 0.55) p -= [0.12, 0, -0.02][oppTeam.tactics.defWidth ?? 1];
         } else if (kind === 'long') {
-          p = 0.52 + (passing - 60) / 260 - 0.25 * pressTarget + (receiver.p.skills.heading - 55) / 400;
+          // duelo aéreo contra el defensor que disputa; si no hay nadie cerca, carrera por velocidad
+          const duelist = this.aerialDefender(opp, tax, tay);
+          if (duelist) {
+            const duel = this.aerial(receiver) - this.aerial(duelist);
+            // contra una defensa ordenada el pelotazo es más fácil de defender; contra una que presiona arriba, no
+            p = 0.37 + 0.06 * oppTeam.tactics.pressing + (passing - 60) / 260 - 0.1 * pressTarget + duel / 70;
+            // un rival que juega corto tiene el mediocampo junto y gana las segundas pelotas
+            if (oppTeam.tactics.passing === 'short') p -= 0.07;
+          } else {
+            const chaser = this.nearestTo(this.onPitch(opp).filter((s) => this.slotOf(oppTeam, s).pos !== 'GK'), tax, tay);
+            const race = this.skill(receiver, 'pace') - (chaser ? this.skill(chaser, 'pace') : 30);
+            p = 0.62 + (passing - 60) / 260 + race / 150;
+          }
         } else {
           // velocidad del receptor vs. defensor más cercano + espacio a la espalda
           const nearestDef = this.nearestTo(this.onPitch(opp).filter((s) => this.slotOf(oppTeam, s).pos !== 'GK'), tax, tay);
           const paceDiff = this.skill(receiver, 'pace') - (nearestDef ? this.skill(nearestDef, 'pace') : 40);
           const space = 1 - txr + 0.1;
-          const lineHigh = (oppTeam.tactics.defensiveLine - 1) * 0.06;
-          p = 0.05 + (passing - 60) / 300 + paceDiff / 200 + lineHigh + (space - 0.2) * 0.3 - 0.06 * pressTarget + 0.3 * this.exposure(opp) * (this.counterTicks > 0 ? 1 : 0.4);
+          const lineHigh = (oppTeam.tactics.defensiveLine - 1) * 0.03;
+          p = 0.05 - (t.focus === 'center' && oppTeam.tactics.defWidth === 0 ? 0.05 : 0) + (passing - 60) / 300 + paceDiff / 200 + lineHigh + (space - 0.2) * 0.3 - 0.06 * pressTarget + (t.counterAttack ? 0.5 : 0.3) * this.exposure(opp) * (this.counterTicks > 0 ? 1 : 0.4);
         }
         p = clamp(p, 0.05, 0.97);
         const success = this.rng.chance(p);
@@ -691,7 +759,7 @@ export class MatchSim {
           if (success) {
             // offside en pases al hueco
             if (kind === 'through') {
-              const offP = 0.1 + (oppTeam.tactics.defensiveLine === 2 ? 0.15 : 0) - (receiver!.p.skills.positioning - 50) / 600;
+              const offP = 0.1 + (oppTeam.tactics.defensiveLine === 2 ? 0.26 : 0) - (receiver!.p.skills.positioning - 50) / 600;
               if (this.rng.chance(offP)) {
                 this.stats.offsides[side]++;
                 this.push('offside', side, receiver!.p.id);
@@ -738,31 +806,35 @@ export class MatchSim {
         const target = this.rng.range(0.38, 0.62);
         const box = mates.filter((m) => this.relX(m) > 0.72);
         const receiver = box.length
-          ? box.reduce((a, b) => (this.skill(a, 'heading') + this.rng.next() * 20 > this.skill(b, 'heading') + this.rng.next() * 20 ? a : b))
+          ? box.reduce((a, b) => (this.aerial(a) + this.rng.next() * 20 > this.aerial(b) + this.rng.next() * 20 ? a : b))
           : null;
         this.stats.passes[side]++;
         begin(3, 0.91, target, () => {
           const cross = this.skill(h, 'crossing');
-          const defHead = this.pressure(opp, this.ballX, this.ballY);
-          const p = clamp(0.42 + (t.focus === 'wings' ? 0.05 : 0) + (cross - 60) / 180 - 0.08 * defHead + (receiver ? (receiver.p.skills.heading - 60) / 300 : -0.3), 0.04, 0.8);
+          // duelo aéreo en el área: altura + cabezazo + fuerza
+          const marker = this.aerialDefender(opp, this.ballX, this.ballY, 0.2);
+          const duel = receiver ? this.aerial(receiver) - (marker ? this.aerial(marker) : 20) : -60;
+          // contra una defensa cerrada el lateral centra sin marca
+          const widthBonus = [t.focus === 'wings' ? 0.24 : 0.08, 0, -0.04][oppTeam.tactics.defWidth ?? 1];
+          const p = clamp(0.4 + (t.focus === 'wings' ? 0.15 : 0) + widthBonus + (cross - 60) / 180 + duel / 80, 0.04, 0.85);
           // centro atrás (cutback) para un remate de pie
           const cutback = mates.filter((m) => this.relX(m) > 0.66 && this.relX(m) < 0.86 && m !== receiver);
-          if (cutback.length && this.rng.chance(0.3 * clamp(cross / 70, 0.5, 1.3))) {
+          if (cutback.length && this.rng.chance((oppTeam.tactics.defWidth === 0 ? (t.focus === 'wings' ? 0.58 : 0.38) : 0.3) * clamp(cross / 70, 0.5, 1.3))) {
             const r = cutback[Math.floor(this.rng.next() * cutback.length)];
-            const [cx, cy] = abs(side, 0.83, 0.5 + this.rng.range(-0.12, 0.12));
+            const [cx, cy] = abs(side, 0.875, 0.5 + this.rng.range(-0.1, 0.1));
             this.stats.passAcc[side]++;
             this.lastPasser = h;
             this.holder = r;
             this.ballX = r.x = cx;
             this.ballY = r.y = cy;
-            this.shoot(r, {});
+            this.shoot(r, { cutback: true });
           } else if (receiver && this.rng.chance(p)) {
             this.stats.passAcc[side]++;
             this.lastPasser = h;
             this.holder = receiver;
             receiver.x = this.ballX;
             receiver.y = this.ballY;
-            this.shoot(receiver, { header: true });
+            this.shoot(receiver, { header: true, aerialEdge: duel });
           } else if (this.rng.chance(0.2)) {
             this.corner(side);
           } else {
@@ -847,7 +919,12 @@ export class MatchSim {
     const drib = this.skill(h, 'dribbling') * 0.7 + this.skill(h, 'pace') * 0.3;
     const tack = this.skill(tackler, 'tackling') * 0.65 + this.skill(tackler, 'positioning') * 0.35;
     const hard = (t.tackling - 1) * 0.07;
-    const pWin = clamp(0.5 + (drib - tack) / 160 - hard, 0.15, 0.85);
+    // extremos encarando en la banda (si el equipo juega por las bandas)
+    const [, hry] = this.ballRel(h.side);
+    const ht = this.teams[h.side].tactics;
+    const wingPlay = ht.focus === 'wings' && Math.abs(hry - 0.5) > 0.25 ? 0.07 : 0;
+    const counterRun = ht.counterAttack && this.counterTicks > 0 ? 0.06 : 0;
+    const pWin = clamp(0.5 + (drib - tack) / 160 - hard + wingPlay + counterRun, 0.15, 0.85);
     if (this.rng.chance(pWin)) {
       h.rating += 0.06;
       tackler.rating -= 0.03;
@@ -956,16 +1033,19 @@ export class MatchSim {
     const team = this.teams[side];
     const taker = [...this.onPitch(side)].sort((a, b) => b.p.skills.crossing - a.p.skills.crossing)[0];
     const heads = this.onPitch(side).filter((s) => this.slotOf(team, s).pos !== 'GK');
-    const target = heads.reduce((a, b) => (a.p.skills.heading + this.rng.next() * 25 > b.p.skills.heading + this.rng.next() * 25 ? a : b));
-    const oppHead = this.onPitch((1 - side) as 0 | 1).reduce((s, d) => s + d.p.skills.heading, 0) / 11;
-    const p = clamp(0.3 + (this.skill(taker, 'crossing') - 60) / 250 + (this.skill(target, 'heading') - oppHead) / 200, 0.1, 0.6);
+    const target = heads.reduce((a, b) => (this.aerial(a) + this.rng.next() * 25 > this.aerial(b) + this.rng.next() * 25 ? a : b));
+    // los 3 mejores cabeceadores rivales defienden el área
+    const defs = this.onPitch((1 - side) as 0 | 1).map((d) => this.aerial(d)).sort((a, b) => b - a).slice(0, 3);
+    const oppHead = defs.reduce((a, b) => a + b, 0) / Math.max(1, defs.length);
+    const duel = this.aerial(target) - oppHead;
+    const p = clamp(0.3 + (this.skill(taker, 'crossing') - 60) / 250 + duel / 110, 0.08, 0.65);
     if (this.rng.chance(p)) {
       this.lastPasser = taker;
       this.holder = target;
       const [bx, by] = abs(side, 0.9, 0.5 + this.rng.range(-0.1, 0.1));
       this.ballX = target.x = bx;
       this.ballY = target.y = by;
-      this.shoot(target, { header: true });
+      this.shoot(target, { header: true, aerialEdge: duel });
     } else {
       const opp = (1 - side) as 0 | 1;
       const [bx, by] = abs(side, 0.85, 0.5);
@@ -985,11 +1065,11 @@ export class MatchSim {
     const dy = Math.abs(ry - 0.5) * 68;
     const d = Math.hypot(dx, dy);
     let xg = 0.92 * Math.exp(-d / 6.8) * clamp(1 - Math.max(0, dy - 4) / 32, 0.15, 1);
-    if (header) xg *= 0.7;
+    if (header) xg *= 0.8;
     return clamp(xg, 0.005, 0.95);
   }
 
-  private shoot(sp: SimPlayer, o: { oneOnOne?: boolean; header?: boolean; freeKick?: boolean }) {
+  private shoot(sp: SimPlayer, o: { oneOnOne?: boolean; header?: boolean; freeKick?: boolean; aerialEdge?: number; cutback?: boolean }) {
     const side = sp.side;
     const opp = (1 - side) as 0 | 1;
     const press = this.pressure(opp, this.ballX, this.ballY);
@@ -1003,7 +1083,10 @@ export class MatchSim {
     } else if (o.freeKick) {
       xg = 0.065;
     } else {
-      xg = this.shotXg(sp, !!o.header) * clamp(1 - 0.16 * press, 0.4, 1);
+      // el pase atrás encuentra al rematador de frente y con la defensa mirando la pelota
+      xg = this.shotXg(sp, !!o.header) * clamp(1 - (o.cutback ? 0.07 : 0.16) * press, 0.4, 1);
+      // un cabezazo ganado con ventaja física es más peligroso
+      if (o.header && o.aerialEdge !== undefined) xg *= clamp(1 + o.aerialEdge / 90, 0.55, 1.45);
     }
     const finishing = o.header ? this.skill(sp, 'heading') : this.skill(sp, 'finishing');
     const quality = clamp(0.7 + finishing / 200, 0.7, 1.2);

@@ -4,6 +4,8 @@ import {
   type GameState, type NewGameOptions,
 } from '../engine/career';
 import type { MatchSim } from '../engine/match';
+import { legacyHeight } from '../engine/player';
+import type { Player } from '../engine/types';
 import { setLang } from '../i18n';
 
 const SAVE_KEY = 'fcm-save-v1';
@@ -48,6 +50,17 @@ function persist(g: GameState) {
   }, 150);
 }
 
+/** Completa datos que no existían en partidas guardadas con versiones anteriores. */
+function migrate(g: GameState) {
+  const fix = (p: Player) => {
+    if (!p.height) p.height = legacyHeight(p);
+  };
+  Object.values(g.players).forEach(fix);
+  g.auctions.forEach((a) => fix(a.player));
+  g.freeAgents.forEach((f) => fix(f.player));
+  for (const c of Object.values(g.clubs)) if (c.lineup.tactics.defWidth === undefined) c.lineup.tactics.defWidth = 1;
+}
+
 let toastId = 0;
 
 export const useGame = create<Store>((set, get) => ({
@@ -65,6 +78,7 @@ export const useGame = create<Store>((set, get) => ({
       const g = JSON.parse(raw) as GameState;
       if (g.version !== SAVE_VERSION) return;
       g.liveFixtureId = undefined;
+      migrate(g);
       setLang(g.lang);
       sync(g);
       ensureValidLineup(g);
@@ -149,6 +163,7 @@ export const useGame = create<Store>((set, get) => ({
     try {
       const g = JSON.parse(json) as GameState;
       if (g.version !== SAVE_VERSION || !g.clubs || !g.humanClubId) return false;
+      migrate(g);
       setLang(g.lang);
       sync(g);
       persist(g);

@@ -46,6 +46,9 @@ export function TacticsControls({ value, onChange, compact }: { value: Tactics; 
       <Field label={t('tactics.tackling')} hint={compact ? undefined : t('tactics.hints.tackling')}>
         <Seg value={value.tackling} onChange={(v) => set('tackling', v)} options={levels(tl('tactics.tacklingOpts'))} />
       </Field>
+      <Field label={t('tactics.width')} hint={compact ? undefined : t('tactics.hints.width')}>
+        <Seg value={value.defWidth ?? 1} onChange={(v) => set('defWidth', v)} options={levels(tl('tactics.widthOpts'))} />
+      </Field>
       <div className="row between">
         <div>
           <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>{t('tactics.counter')}</div>
