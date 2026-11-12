@@ -689,6 +689,8 @@ export const en: Dict = {
   },
   match: {
     replay: 'Replay',
+    highlights: 'Key chances',
+    hlShort: 'Highlights',
     goalBanner: 'GOAL!',
     danger: 'Dangerous attack',
     loading3d: 'Loading 3D stadium…',

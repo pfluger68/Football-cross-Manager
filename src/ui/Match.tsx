@@ -9,16 +9,17 @@ import { t, tl } from '../i18n';
 import { useGame } from '../store/game';
 import { Bar, Crest, Pos, Seg, Tabs } from './common';
 import { TacticsControls } from './TacticsControls';
-import { Broadcast, type PitchView } from './broadcast';
+import { Broadcast, type Pace, type PitchView } from './broadcast';
 
 type Renderer3D = { render: (v: PitchView, humanSide: 0 | 1) => void; dispose: () => void };
 
-// 0 = modo TV (5 minutos como máximo, con jugadas destacadas y repeticiones)
-const SPEEDS = [
-  { v: 0, tps: 10, label: '📺 TV' },
-  { v: 2, tps: 10, label: '2x' },
-  { v: 4, tps: 24, label: '4x' },
-  { v: 8, tps: 60, label: '8x' },
+// ⭐ Jugadas: sólo las de peligro · 📺 TV: todo el partido en 5 min como máximo
+const SPEEDS: { v: Pace; label: string }[] = [
+  { v: 'hl', label: '⭐' },
+  { v: 'tv', label: '📺 TV' },
+  { v: 2, label: '2x' },
+  { v: 4, label: '4x' },
+  { v: 8, label: '8x' },
 ];
 
 // dimensiones del lienzo (1 px = 10 cm)
@@ -37,14 +38,19 @@ export function MatchScreen() {
   const [cheers, setCheers] = useState(0);
   const [step, setStep] = useState(0);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [speed, setSpeed] = useState(0);
-  const [mode, setMode] = useState<'2d' | '3d'>(() => {
+  const [mode, setModeRaw] = useState<'2d' | '3d'>(() => {
     try {
       return localStorage.getItem('fcm-view') === '3d' ? '3d' : '2d';
     } catch {
       return '2d';
     }
   });
+  // en 3D, por defecto sólo las jugadas de peligro (se ve más fluido)
+  const [speed, setSpeed] = useState<Pace>(() => (mode === '3d' ? 'hl' : 'tv'));
+  const setMode = (m: '2d' | '3d') => {
+    setModeRaw(m);
+    setSpeed(m === '3d' ? 'hl' : 'tv');
+  };
   const box3d = useRef<HTMLDivElement>(null);
   const r3d = useRef<Renderer3D | null>(null);
   const [loading3d, setLoading3d] = useState(false);
@@ -76,43 +82,18 @@ export function MatchScreen() {
     if (!sim) return;
     let raf = 0;
     let last = performance.now();
-    let acc = 0;
     let lastUi = 0;
-    let halfDone = false;
     const loop = (ts: number) => {
-      // tiempo real transcurrido (si la pantalla se traba, el reloj del modo TV igual avanza)
+      // tiempo real transcurrido (si la pantalla se traba, el reloj de la transmisión igual avanza)
       const real = Math.min(1, (ts - last) / 1000);
-      const dt = Math.min(0.25, real);
       last = ts;
       const b = tv.current!;
-      const isTv = speedRef.current === 0;
-      if (b.replay && !pausedRef.current) {
-        // repetición del gol (no avanza el partido)
-        b.elapsed += real * 1000;
-        b.stepReplay(dt);
-      } else if (!pausedRef.current && !sim.finished) {
-        b.elapsed += real * 1000;
-        const tps = isTv ? b.tvTps(dt) : SPEEDS.find((s) => s.v === speedRef.current)!.tps;
-        acc += real * tps;
-        while (acc >= 1 && !sim.finished) {
-          if (sim.tick === HALF_TICK && !halfDone) {
-            halfDone = true;
-            acc = 0;
-            setPaused(true);
-            setHalfShown(true);
-            setTab('changes');
-            break;
-          }
-          sim.step();
-          acc -= 1;
-          if (b.afterStep(ts, isTv)) {
-            acc = 0;
-            break;
-          }
-        }
+      if (!pausedRef.current && b.update(real, speedRef.current, ts) === 'half') {
+        setPaused(true);
+        setHalfShown(true);
+        setTab('changes');
       }
-      const alpha = pausedRef.current || sim.finished ? 1 : Math.min(1, acc);
-      const view = b.view(alpha);
+      const view = b.view();
       if (r3d.current) r3d.current.render(view, humanSide);
       else if (canvas.current) draw(canvas.current, view, humanSide);
       if (ts - lastUi > 150) {
@@ -155,8 +136,9 @@ export function MatchScreen() {
   const [home, away] = sim.teams;
   const b = tv.current!;
   const now = performance.now();
-  const minute = Math.min(90, Math.floor(sim.tick / TICKS_PER_MINUTE));
-  const isHalf = paused && halfShown && sim.tick === HALF_TICK;
+  const shown = b.shown();
+  const minute = shown.minute;
+  const isHalf = paused && halfShown && sim.tick === HALF_TICK && !sim.finished;
 
   return (
     <div className="main" style={{ maxWidth: 1400 }}>
@@ -184,8 +166,8 @@ export function MatchScreen() {
           <Crest c={home.input} size={34} />
         </div>
         <div className="center">
-          <div className="score">{sim.score[0]} - {sim.score[1]}</div>
-          <span className="minute">{sim.finished ? t('match.fulltime') : isHalf ? t('match.halftime') : `${minute}'`}</span>
+          <div className="score">{shown.score[0]} - {shown.score[1]}</div>
+          <span className="minute">{shown.done ? t('match.fulltime') : isHalf ? t('match.halftime') : `${minute}'`}</span>
         </div>
         <div className="row" style={{ minWidth: 0 }}>
           <Crest c={away.input} size={34} />
@@ -205,23 +187,31 @@ export function MatchScreen() {
                 <small>{sim.teams[b.banner.side].input.name}</small>
               </div>
             )}
-            {speed === 0 && !b.replay && !sim.finished && b.danger() && <div className="tv-badge danger">🔥 {t('match.danger')}</div>}
+            {speed === 'tv' && !b.replay && !shown.done && shown.danger && <div className="tv-badge danger">🔥 {t('match.danger')}</div>}
+            {speed === 'hl' && !b.replay && !shown.done && <div className="tv-badge danger">⭐ {t('match.highlights')}</div>}
+            {b.jump && b.jump.until > now && <div className="tv-jump">⏩ {b.jump.minute}'</div>}
           </div>
           <div className="bar" style={{ height: 4 }}>
-            <i style={{ width: `${(sim.tick / MATCH_TICKS) * 100}%`, background: 'var(--grad)' }} />
+            <i style={{ width: `${(shown.tick / MATCH_TICKS) * 100}%`, background: 'var(--grad)' }} />
           </div>
           <div className="row wrap between">
             <div className="row wrap">
               <Seg value={mode} onChange={setMode} options={[{ v: '2d' as const, label: '2D' }, { v: '3d' as const, label: '3D' }]} />
-              <Seg value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ v: s.v, label: s.label }))} />
-              {!sim.finished && (
-                <button className="btn sm" onClick={() => setPaused(!paused)}>
+              <Seg value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ v: s.v, label: s.v === 'hl' ? `⭐ ${t('match.hlShort')}` : s.label }))} />
+              {!shown.done && (
+                <button
+                  className="btn sm"
+                  onClick={() => {
+                    if (isHalf) b.resumeHalf();
+                    setPaused(!paused);
+                  }}
+                >
                   {paused ? `▶ ${isHalf ? t('match.continueAfter') : t('match.resume')}` : `⏸ ${t('match.pause')}`}
                 </button>
               )}
             </div>
-            {!sim.finished ? (
-              <button className="btn sm ghost" onClick={() => { sim.runToEnd(); setUi((x) => x + 1); }}>⏭ {t('match.skip')}</button>
+            {!shown.done ? (
+              <button className="btn sm ghost" onClick={() => { b.skipToEnd(); setPaused(false); setUi((x) => x + 1); }}>⏭ {t('match.skip')}</button>
             ) : (
               <button className="btn primary" onClick={finishLive}>{practice ? `🏠 ${t('tutorial.backHome')}` : intlLive ? `🌍 ${t('match.continueAfter')}` : `📋 ${t('match.report')}`}</button>
             )}
@@ -252,7 +242,7 @@ export function MatchScreen() {
               intlLive ? { v: 'changes' as const, label: t('intl.yourPlayers') } : { v: 'changes' as const, label: t('match.changes') },
             ]}
           />
-          {tab === 'feed' && <Feed sim={sim} />}
+          {tab === 'feed' && <Feed sim={sim} count={shown.events} />}
           {tab === 'stats' && <StatsView stats={liveStats(sim)} />}
           {tab === 'changes' && !intlLive && <Changes sim={sim} side={humanSide} onChange={() => setUi((x) => x + 1)} />}
           {tab === 'changes' && intlLive && <MyCalledUp sim={sim} mine={mineIds} />}
@@ -285,14 +275,15 @@ const ICON: Partial<Record<MatchEvent['type'], string>> = {
   pressBroken: '💨', counter: '⚡', tactics: '📋', kickoff: '🟢', corner: '⛳',
 };
 
-function Feed({ sim }: { sim: MatchSim }) {
+function Feed({ sim, count }: { sim: MatchSim; count: number }) {
   const names = playerNames(sim);
-  const evs = [...sim.events].reverse();
+  // el relato acompaña lo que se está mostrando (no adelanta goles)
+  const evs = sim.events.slice(0, count).reverse();
   return (
     <div className="feed">
       {evs.map((e, i) => (
         <div
-          key={sim.events.length - i}
+          key={count - i}
           className={`feed-item ${e.type === 'goal' || e.type === 'penaltyGoal' ? 'goal' : e.type === 'yellow' ? 'card' : e.type === 'red' || e.type === 'secondYellow' ? 'red' : ''}`}
         >
           <span className="m">{e.minute}'</span>

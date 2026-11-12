@@ -218,8 +218,9 @@ describe('cantera', () => {
     // pasan 4 días sin decidir: el otro candidato se va
     for (let d = 0; d < 4; d++) advanceDay(s);
     expect(s.youth!.candidates.length).toBe(0);
-    // a los 7 días llega una nueva camada
-    for (let d = 0; d < 3; d++) advanceDay(s);
+    // a los 7 días llega una nueva camada (a la hora en que se creó la partida: según la hora en que
+    // corre la prueba, el reloj del juego —que salta a las 08:00— la ve el día 7 u 8)
+    for (let d = 0; d < 4; d++) advanceDay(s);
     expect(s.youth!.candidates.length).toBe(2);
     expect(s.youth!.nextAt).toBeGreaterThan(Date.now() + s.timeOffset + YOUTH_INTERVAL - 2 * 24 * 3600_000);
   }, 60_000);
@@ -510,4 +511,49 @@ describe('estrellas relativas', () => {
     expect(stars(56, 2)).toBeLessThan(stars(56, 1));
     expect(stars(64, 5)).toBe(2.5);
   });
+});
+
+describe('transmisión del partido', () => {
+  async function watch(pace: 'hl' | 'tv', fps = 60) {
+    const { Broadcast } = await import('../src/ui/broadcast');
+    const rng = new Rng(77);
+    const sim = new MatchSim(team(rng, 60, 'A'), team(rng, 60, 'B'), 4242);
+    const b = new Broadcast(sim);
+    let ms = 0;
+    let jumps = 0;
+    let lastJump: unknown = null;
+    for (let i = 0; i < 60 * 600 && !b.shown().done; i++) {
+      ms += 1000 / fps;
+      if (b.update(1 / fps, pace, ms) === 'half') b.resumeHalf();
+      if (b.jump && b.jump !== lastJump) {
+        jumps++;
+        lastJump = b.jump;
+      }
+      // el marcador mostrado nunca adelanta al real
+      const sh = b.shown();
+      expect(sh.score[0]).toBeLessThanOrEqual(sim.score[0]);
+      b.view();
+    }
+    expect(b.shown().done).toBe(true);
+    expect(b.shown().score).toEqual(sim.score);
+    return { seconds: ms / 1000, jumps };
+  }
+
+  it('modo TV: el partido completo en 5 minutos como máximo', async () => {
+    const r = await watch('tv');
+    expect(r.seconds).toBeLessThanOrEqual(300);
+    expect(r.seconds).toBeGreaterThan(200);
+  }, 60_000);
+
+  it('modo TV con pantalla lenta (20 cuadros por segundo) también entra en 5 minutos', async () => {
+    const r = await watch('tv', 20);
+    expect(r.seconds).toBeLessThanOrEqual(300);
+  }, 60_000);
+
+  it('modo Jugadas: sólo las de peligro, mucho más corto', async () => {
+    const r = await watch('hl');
+    expect(r.seconds).toBeLessThanOrEqual(240);
+    expect(r.jumps).toBeGreaterThan(5);
+    console.log('jugadas', r);
+  }, 60_000);
 });

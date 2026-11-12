@@ -1,26 +1,41 @@
 /**
- * TRANSMISIÓN ("modo TV")
- * Un director de TV automático para ver el partido en vivo en 5 minutos como máximo:
- *  - las jugadas de peligro (cerca del arco, centros, remates) se ven más lentas;
- *  - la pelota dando vueltas en el medio pasa rápido;
- *  - cada gol tiene su repetición;
- *  - un control de tiempo asegura que los 90 minutos entren en el presupuesto.
- * La simulación es exactamente la misma: sólo cambia la velocidad con la que se muestra.
+ * TRANSMISIÓN DEL PARTIDO
+ * El partido se simula igual que siempre; esto sólo decide CÓMO se muestra.
+ *
+ * Cada instante de la simulación (1 tick = 2 s de juego) se guarda como un "cuadro".
+ * Se muestra con un pequeño margen de anticipación, y eso permite:
+ *  - movimiento suave (curvas entre cuadros, no líneas quebradas);
+ *  - modo ⭐ JUGADAS: mostrar sólo las jugadas de peligro (con los segundos previos)
+ *    y saltar lo que no tiene peligro;
+ *  - modo 📺 TV: el partido entero en 5 minutos como máximo, lento en el peligro;
+ *  - repetición de cada gol.
+ * El marcador, el minuto y el relato siguen lo que se está MOSTRANDO (no adelantan nada).
  */
-import { MATCH_TICKS, type MatchSim, type SimPlayer } from '../engine/match';
+import { HALF_TICK, MATCH_TICKS, TICKS_PER_MINUTE, type MatchEventType, type MatchSim, type SimPlayer } from '../engine/match';
 
-/** Presupuesto de tiempo real para los 90 minutos (sin contar el entretiempo). */
+export type Pace = 'hl' | 'tv' | 2 | 4 | 8;
+
+/** Cuadros por segundo de cada velocidad fija. */
+const FIXED: Record<2 | 4 | 8, number> = { 2: 5, 4: 10, 8: 22 };
+/** Presupuesto del modo TV para los 90 minutos (sin entretiempo). */
 export const TV_BUDGET_MS = 265_000;
-/** Tope total: si nos acercamos, se saltean las repeticiones. */
 const HARD_CAP_MS = 290_000;
-const REPLAY_TICKS = 14;
-const REPLAY_TPS = 5;
-const BANNER_MS = 1400;
+/** Modo Jugadas: segundos previos (en cuadros) y velocidad. */
+const PRE = 5;
+const POST = 1;
+const MERGE_GAP = 3;
+const HL_FPS = 1.7;
+const REPLAY_FRAMES = 6;
+const REPLAY_FPS = 1.6;
+const BANNER_MS = 1500;
+const JUMP_MS = 650;
 
-/** Altura de la pelota (metros) según la acción en curso: los pelotazos y centros van por arriba. */
+const CHANCE: MatchEventType[] = ['goal', 'penaltyGoal', 'penaltyMiss', 'save', 'miss', 'blocked', 'bigChanceMiss', 'woodwork'];
+
+/** Altura de la pelota (metros) según la acción en curso: pelotazos y centros van por arriba. */
 const ARC: Record<string, number> = { long: 9, cross: 6, clear: 13, shot: 1.4, through: 0.6, pass: 0.2 };
 
-export function ballHeight(sim: MatchSim): number {
+function ballHeight(sim: MatchSim): number {
   const a = sim.action;
   if (!a) return 0;
   const peak = ARC[a.kind] ?? 0;
@@ -31,154 +46,297 @@ export function ballHeight(sim: MatchSim): number {
   return 4 * peak * f * (1 - f);
 }
 
-export interface Frame {
+function isDanger(sim: MatchSim): boolean {
+  const relX = sim.possession === 0 ? sim.ballX : 1 - sim.ballX;
+  if (relX > 0.7) return true;
+  const a = sim.action;
+  if (a?.kind === 'shot' || a?.kind === 'cross') return true;
+  if (a?.kind === 'through') return (sim.possession === 0 ? a.toX : 1 - a.toX) > 0.68;
+  return false;
+}
+
+interface Frame {
   tick: number;
   pos: Map<SimPlayer, [number, number]>;
   ball: [number, number, number];
   holder: SimPlayer | null;
+  /** cantidad de eventos del relato hasta este cuadro */
+  ev: number;
+  danger: boolean;
+  /** hubo una ocasión (remate, atajada, gol...) */
+  chance: boolean;
+  /** cuadro de la pelota entrando al arco */
+  goal?: 0 | 1;
+  /** no interpolar hacia este cuadro (saque del medio después de un gol o del entretiempo) */
+  cut?: boolean;
 }
 
-/** Lo que necesita un dibujante (2D o 3D) para mostrar un instante del partido. */
+/** Lo que necesita un dibujante (2D o 3D) para mostrar un instante. */
 export interface PitchView {
   sim: MatchSim;
-  /** posición interpolada de un jugador (coordenadas 0-1; null si no está en la cancha) */
   pos(sp: SimPlayer): [number, number] | null;
-  /** posición anterior (para orientar y animar al jugador) */
+  /** posición un tick antes (para orientar y animar al jugador) */
   prev(sp: SimPlayer): [number, number] | null;
   ball: [number, number, number];
   holder: SimPlayer | null;
   replay: boolean;
+  /** cambia cuando hay un corte de cámara (salto a otra jugada) */
+  cut: number;
 }
 
-function snapshot(sim: MatchSim, h: number): Frame {
-  const pos = new Map<SimPlayer, [number, number]>();
-  for (const tm of sim.teams) for (const sp of tm.slots) if (sp?.onPitch) pos.set(sp, [sp.x, sp.y]);
-  return { tick: sim.tick, pos, ball: [sim.ballX, sim.ballY, h], holder: sim.holder };
+export interface Shown {
+  tick: number;
+  minute: number;
+  score: [number, number];
+  events: number;
+  danger: boolean;
+  done: boolean;
 }
 
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Interpolación Catmull-Rom: curva suave que pasa por los puntos. */
+function cr(p0: number, p1: number, p2: number, p3: number, t: number) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+}
 
 export class Broadcast {
-  private history: Frame[] = [];
-  private prevH = 0;
-  private curH = 0;
-  /** ms de juego mostrados (sin pausas) */
-  elapsed = 0;
-  private tps = 10;
-  replay: { frames: Frame[]; i: number; acc: number } | null = null;
-  banner: { side: 0 | 1; until: number } | null = null;
-  private seenEvents = 0;
-
   readonly sim: MatchSim;
+  private frames: Frame[] = [];
+  /** cuadro que se está mostrando (con decimales) */
+  private head = 0;
+  /** ms de transmisión (sin pausas) */
+  elapsed = 0;
+  private rate = 8;
+  replay: { from: number; to: number; pos: number } | null = null;
+  banner: { side: 0 | 1; until: number } | null = null;
+  jump: { minute: number; until: number } | null = null;
+  private replayed = new Set<number>();
+  private halfResumed = false;
+  private cutId = 0;
+  private window: { start: number; end: number } | null = null;
 
   constructor(sim: MatchSim) {
     this.sim = sim;
-    this.seenEvents = sim.events.length;
-    this.history.push(snapshot(sim, 0));
+    this.frames.push(this.snapshot(0, false, false));
   }
 
-  /** ¿La jugada es de peligro? (pelota cerca del arco rival o un remate/centro en camino) */
-  danger(): boolean {
+  private snapshot(ev: number, chance: boolean, cut: boolean): Frame {
     const s = this.sim;
-    const relX = s.possession === 0 ? s.ballX : 1 - s.ballX;
-    if (relX > 0.7) return true;
-    const k = s.action?.kind;
-    if (k === 'shot' || k === 'cross') return true;
-    if (k === 'through' && s.action) {
-      const toRel = s.possession === 0 ? s.action.toX : 1 - s.action.toX;
-      return toRel > 0.68;
-    }
-    return false;
+    const pos = new Map<SimPlayer, [number, number]>();
+    for (const tm of s.teams) for (const sp of tm.slots) if (sp?.onPitch) pos.set(sp, [sp.x, sp.y]);
+    return { tick: s.tick, pos, ball: [s.ballX, s.ballY, ballHeight(s)], holder: s.holder, ev, danger: isDanger(s), chance, cut };
   }
 
-  /** Ticks por segundo para el modo TV, con control de presupuesto. */
-  tvTps(dt: number): number {
-    const remaining = MATCH_TICKS - this.sim.tick;
-    const left = Math.max(1, (TV_BUDGET_MS - this.elapsed) / 1000);
-    const required = remaining / left;
-    let target: number;
-    if (left < 15) target = required * 1.1;
-    else if (this.danger()) target = Math.min(Math.max(required * 0.55, 4), 14);
-    else target = Math.min(Math.max(required * 1.7, 10), 60);
-    // suavizar el cambio de velocidad (como una cámara lenta que entra y sale)
-    this.tps += (target - this.tps) * Math.min(1, dt * 4);
-    return this.tps;
-  }
-
-  /** Llamar después de cada `sim.step()`. Devuelve true si empezó una repetición. */
-  afterStep(now: number, replays: boolean): boolean {
+  private canStep() {
     const s = this.sim;
-    this.prevH = this.curH;
-    this.curH = ballHeight(s);
-    const fresh = s.events.slice(this.seenEvents);
-    this.seenEvents = s.events.length;
+    return !s.finished && !(s.tick === HALF_TICK && !this.halfResumed);
+  }
+
+  /** Simula un tick y guarda su cuadro (y el de la pelota entrando al arco si hubo gol). */
+  private produce() {
+    const s = this.sim;
+    const before = s.events.length;
+    s.step();
+    const fresh = s.events.slice(before);
     const goal = fresh.find((e) => e.type === 'goal' || e.type === 'penaltyGoal');
+    const chance = fresh.some((e) => CHANCE.includes(e.type));
     if (goal) {
-      // la jugada del gol: los últimos instantes antes del saque del medio + la pelota entrando al arco
-      const frames = this.history.slice(-REPLAY_TICKS);
-      const last = frames[frames.length - 1];
-      if (last) {
-        const gx = goal.side === 0 ? 1.005 : -0.005;
-        const gy = 0.5 + (last.ball[1] - 0.5) * 0.15;
-        frames.push({ ...last, tick: last.tick + 1, ball: [gx, gy, 1.2], holder: null });
-      }
-      this.history = [snapshot(s, 0)];
-      this.banner = { side: goal.side, until: now + BANNER_MS };
-      if (replays && this.elapsed < HARD_CAP_MS - 20_000 && frames.length > 3) {
-        this.replay = { frames, i: 1, acc: 0 };
-        return true;
-      }
-      return false;
+      const last = this.frames[this.frames.length - 1];
+      const gx = goal.side === 0 ? 1.008 : -0.008;
+      const gy = 0.5 + (last.ball[1] - 0.5) * 0.12;
+      this.frames.push({ ...last, tick: last.tick + 1, ball: [gx, gy, 1.1], holder: null, ev: s.events.length, danger: true, chance: true, goal: goal.side, cut: false });
+      this.frames.push(this.snapshot(s.events.length, false, true));
+      return;
     }
-    this.history.push(snapshot(s, this.curH));
-    if (this.history.length > REPLAY_TICKS + 2) this.history.shift();
-    return false;
+    const cut = fresh.some((e) => e.type === 'halftime');
+    this.frames.push(this.snapshot(s.events.length, chance, cut));
   }
 
-  /** Avanza la repetición; devuelve false cuando terminó. */
-  stepReplay(dt: number): boolean {
-    const r = this.replay;
-    if (!r) return false;
-    r.acc += dt * REPLAY_TPS;
-    while (r.acc >= 1) {
-      r.acc -= 1;
-      r.i++;
-      if (r.i >= r.frames.length) {
-        this.replay = null;
-        return false;
-      }
-    }
-    return true;
+  private ensure(index: number, max = 600) {
+    let n = 0;
+    while (this.frames.length - 1 < index && this.canStep() && n++ < max) this.produce();
   }
 
-  /** Vista del instante actual (en vivo o repetición). */
-  view(alpha: number): PitchView {
-    const s = this.sim;
-    const r = this.replay;
-    if (r) {
-      const a = r.frames[r.i - 1];
-      const b = r.frames[r.i];
-      const t = r.acc;
-      return {
-        sim: s,
-        pos: (sp) => {
-          const p1 = b.pos.get(sp);
-          const p0 = a.pos.get(sp) ?? p1;
-          return p1 && p0 ? [lerp(p0[0], p1[0], t), lerp(p0[1], p1[1], t)] : null;
-        },
-        prev: (sp) => a.pos.get(sp) ?? null,
-        ball: [lerp(a.ball[0], b.ball[0], t), lerp(a.ball[1], b.ball[1], t), lerp(a.ball[2], b.ball[2], t)],
-        holder: b.holder,
-        replay: true,
-      };
+  private get last() {
+    return this.frames.length - 1;
+  }
+
+  private current(): Frame {
+    return this.frames[Math.min(this.last, Math.floor(this.head))];
+  }
+
+  /** Próxima ocasión desde un cuadro (simulando lo que haga falta). */
+  private nextChance(from: number): number {
+    for (let i = Math.max(0, from); ; i++) {
+      if (i > this.last) {
+        if (!this.canStep()) return -1;
+        this.ensure(i, 900);
+        if (i > this.last) return -1;
+      }
+      if (this.frames[i].chance) return i;
     }
+  }
+
+  resumeHalf() {
+    this.halfResumed = true;
+  }
+
+  /**
+   * Avanza la transmisión. Devuelve 'half' cuando llega al entretiempo.
+   * `real` = segundos reales desde el último cuadro de pantalla.
+   */
+  update(real: number, pace: Pace, now: number): 'half' | null {
+    this.elapsed += real * 1000;
+    // repetición de un gol
+    if (this.replay) {
+      this.replay.pos += real * REPLAY_FPS;
+      if (this.replay.pos >= this.replay.to) this.replay = null;
+      return null;
+    }
+    if (this.jump && this.jump.until > now) return null;
+    this.jump = null;
+    const before = this.head;
+
+    if (pace === 'hl') {
+      this.updateHighlights(real, now);
+    } else {
+      let fps: number;
+      if (pace === 'tv') {
+        const f = this.current();
+        const left = Math.max(1, (TV_BUDGET_MS - this.elapsed) / 1000);
+        const required = (MATCH_TICKS - f.tick) / left;
+        let target: number;
+        if (left < 15) target = required * 1.1;
+        else if (f.danger) target = Math.min(Math.max(required * 0.55, 2.5), 8);
+        else target = Math.min(Math.max(required * 1.6, 7), 18);
+        this.rate += (target - this.rate) * Math.min(1, real * 3);
+        fps = this.rate;
+      } else fps = FIXED[pace];
+      this.head += real * fps;
+      this.ensure(Math.ceil(this.head) + 2);
+    }
+    if (this.head > this.last) this.head = this.last;
+
+    // ¿pasamos por un gol? cartel + repetición
+    for (let i = Math.floor(before) + 1; i <= Math.floor(this.head); i++) {
+      const f = this.frames[i];
+      if (f?.goal === undefined || this.replayed.has(i)) continue;
+      this.replayed.add(i);
+      this.banner = { side: f.goal, until: now + BANNER_MS };
+      const replays = pace === 'hl' || pace === 'tv';
+      if (replays && this.elapsed < HARD_CAP_MS - 20_000) {
+        this.head = i + 0.999; // quedarse en el gol durante la repetición
+        this.replay = { from: Math.max(0, i - REPLAY_FRAMES), to: i, pos: Math.max(0, i - REPLAY_FRAMES) };
+        this.cutId++;
+      }
+      break;
+    }
+
+    // entretiempo: la simulación espera al mánager
+    if (this.head >= this.last && !this.sim.finished && this.sim.tick === HALF_TICK && !this.halfResumed) return 'half';
+    return null;
+  }
+
+  private updateHighlights(real: number, now: number) {
+    // ¿estamos dentro de una jugada?
+    if (this.window && this.head <= this.window.end) {
+      const fps = this.elapsed > 220_000 ? 4 : this.elapsed > 150_000 ? 2.6 : HL_FPS;
+      this.head += real * fps;
+      this.ensure(Math.ceil(this.head) + 2);
+      // si hay otra ocasión enseguida, la jugada sigue
+      if (this.head > this.window.end - 0.5) {
+        const nxt = this.nextChance(this.window.end + 1);
+        if (nxt >= 0 && nxt - this.window.end <= MERGE_GAP + PRE) this.window.end = nxt + POST;
+      }
+      return;
+    }
+    // buscar la próxima jugada de peligro y saltar hasta ahí
+    const c = this.nextChance(Math.floor(this.head) + 1);
+    if (c < 0) {
+      // no hay más ocasiones (o llegamos al entretiempo): ir al final de lo simulado
+      if (this.head < this.last) this.cutTo(this.last, now);
+      this.window = null;
+      return;
+    }
+    const start = Math.max(Math.floor(this.head), c - PRE);
+    // no arrancar la jugada atravesando un saque del medio
+    let s0 = start;
+    for (let i = c; i > start; i--) if (this.frames[i].cut) {
+      s0 = i;
+      break;
+    }
+    this.ensure(c + POST + 2);
+    this.window = { start: s0, end: c + POST };
+    if (s0 - this.head > 2) this.cutTo(s0, now);
+  }
+
+  private cutTo(index: number, now: number) {
+    this.head = index;
+    this.cutId++;
+    this.jump = { minute: Math.min(90, Math.floor(this.frames[index].tick / TICKS_PER_MINUTE)), until: now + JUMP_MS };
+  }
+
+  /** Ir al final del partido. */
+  skipToEnd() {
+    this.halfResumed = true;
+    this.replay = null;
+    this.window = null;
+    while (this.canStep()) this.produce();
+    this.head = this.last;
+    this.cutId++;
+  }
+
+  /** Lo que se está mostrando (minuto, marcador y relato hasta acá). */
+  shown(): Shown {
+    const f = this.replay ? this.frames[this.replay.to] : this.current();
+    const evs = this.sim.events.slice(0, f.ev);
+    const score: [number, number] = [0, 0];
+    for (const e of evs) if (e.type === 'goal' || e.type === 'penaltyGoal') score[e.side]++;
     return {
-      sim: s,
-      pos: (sp) => (sp.onPitch ? [lerp(sp.px, sp.x, alpha), lerp(sp.py, sp.y, alpha)] : null),
-      prev: (sp) => (sp.onPitch ? [sp.px, sp.py] : null),
-      ball: [lerp(s.prevBallX, s.ballX, alpha), lerp(s.prevBallY, s.ballY, alpha), lerp(this.prevH, this.curH, alpha)],
-      holder: s.holder,
-      replay: false,
+      tick: f.tick,
+      minute: Math.min(90, Math.floor(f.tick / TICKS_PER_MINUTE)),
+      score,
+      events: f.ev,
+      danger: f.danger,
+      done: this.sim.finished && this.head >= this.last && !this.replay,
+    };
+  }
+
+  private interp(h: number) {
+    const fr = this.frames;
+    const i = Math.max(0, Math.min(this.last, Math.floor(h)));
+    const t = Math.min(1, Math.max(0, h - i));
+    const f1 = fr[i];
+    const f2 = i + 1 <= this.last && !fr[i + 1].cut ? fr[i + 1] : f1;
+    const f0 = i > 0 && !f1.cut ? fr[i - 1] : f1;
+    const f3 = f2 !== f1 && i + 2 <= this.last && !fr[i + 2].cut ? fr[i + 2] : f2;
+    return { f0, f1, f2, f3, t };
+  }
+
+  private posAt(h: number, sp: SimPlayer): [number, number] | null {
+    const { f0, f1, f2, f3, t } = this.interp(h);
+    const p1 = f1.pos.get(sp);
+    if (!p1) return null;
+    const p2 = f2.pos.get(sp) ?? p1;
+    const p0 = f0.pos.get(sp) ?? p1;
+    const p3 = f3.pos.get(sp) ?? p2;
+    return [cr(p0[0], p1[0], p2[0], p3[0], t), cr(p0[1], p1[1], p2[1], p3[1], t)];
+  }
+
+  view(): PitchView {
+    const h = this.replay ? this.replay.pos : this.head;
+    const { f0, f1, f2, f3, t } = this.interp(h);
+    const b = (k: 0 | 1) => cr(f0.ball[k], f1.ball[k], f2.ball[k], f3.ball[k], t);
+    const bh = Math.max(0, f1.ball[2] + (f2.ball[2] - f1.ball[2]) * t);
+    return {
+      sim: this.sim,
+      pos: (sp) => this.posAt(h, sp),
+      prev: (sp) => this.posAt(Math.max(0, h - 1), sp),
+      ball: [b(0), b(1), bh],
+      holder: t < 0.5 ? f1.holder : f2.holder,
+      replay: !!this.replay,
+      cut: this.cutId,
     };
   }
 }

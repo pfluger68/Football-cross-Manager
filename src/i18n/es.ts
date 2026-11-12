@@ -687,6 +687,8 @@ export const es = {
   },
   match: {
     replay: 'Repetición',
+    highlights: 'Jugadas de peligro',
+    hlShort: 'Jugadas',
     goalBanner: '¡GOOOL!',
     danger: 'Jugada de peligro',
     loading3d: 'Cargando estadio 3D…',

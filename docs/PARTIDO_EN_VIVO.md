@@ -4,14 +4,19 @@
 El partido se simula **una sola vez** con el mismo motor; 2D y 3D son sólo dos formas de mirarlo.
 Ver en 3D no da ninguna ventaja (balanceado), y en el modo online todos ven el mismo partido.
 
-## Duración: máximo 5 minutos (modo TV 📺, el que viene por defecto)
-- Presupuesto: 4 min 25 s para los 90 minutos + repeticiones de goles. Tope duro: 4 min 50 s
-  (si se acerca al tope, se saltean las repeticiones). El entretiempo no cuenta: lo decide el mánager.
-- **Jugadas destacadas**: cuando la pelota llega al último cuarto de cancha, hay un centro, un pase
-  filtrado al área o un remate, la transmisión **frena** (cámara lenta suave) y aparece "🔥 Jugada de peligro".
-  La pelota dando vueltas en el medio pasa **rápido**.
-- **Goles**: cartel "¡GOOOL!" y **repetición** de la jugada (en 3D, con la cámara detrás del arco).
-- Velocidades 2x / 4x / 8x para el que quiera ir más rápido (se sacó la 1x porque pasaba los 5 min).
+## Cómo se muestra (movimiento fluido)
+Cada instante de la simulación (2 s de juego) se guarda y se muestra con un pequeño margen de anticipación.
+Eso permite dibujar el movimiento con **curvas suaves** (no se traba ni cambia de dirección de golpe) y
+que el marcador, el minuto y el relato acompañen lo que se ve (nunca adelantan un gol).
+
+## Modos
+- **⭐ Jugadas** (por defecto en 3D): sólo las jugadas de peligro, con los ~10 segundos previos, a una
+  velocidad natural; lo que no tiene peligro se saltea con un corte ("⏩ 34'"). Dura ~2-3 minutos.
+- **📺 TV** (por defecto en 2D): el partido entero en 5 minutos como máximo; frena en el peligro y
+  acelera (sin pasar de 18 instantes por segundo, para que no salte) en el medio.
+- **2x / 4x / 8x**: velocidad fija.
+- En ⭐ y 📺: cartel "¡GOOOL!" y **repetición** de cada gol (en 3D, cámara detrás del arco).
+- El entretiempo no cuenta en el tiempo: lo decide el mánager.
 
 ## Vista 2D (la principal)
 - Se ve toda la cancha: es la mejor para entender la táctica (línea defensiva, presión, espacios).
@@ -37,8 +42,7 @@ Ver en 3D no da ninguna ventaja (balanceado), y en el modo online todos ven el m
    - más cámaras: TV, detrás del arco, **"cámara de mi equipo"** (sigue a tu jugador estrella);
    - festejos de gol, sonido de hinchada y relato;
    - calidad automática según el celular (para que no se trabe en equipos baratos).
-3. Un modo **"Sólo resumen"** (1-2 minutos, únicamente las jugadas de peligro) para el que no quiere
-   ver los 5 minutos. El resultado es el mismo; sólo se saltea lo intrascendente.
+3. Modo **⭐ Jugadas** (hecho): para ver sólo lo importante, fluido, en 2-3 minutos.
 
 ## Alargue y penales: máximo 6 minutos
 Hoy no hay alargue: en las llaves de ida y vuelta, si el global termina empatado se va directo a penales
@@ -49,6 +53,5 @@ Hoy no hay alargue: en las llaves de ida y vuelta, si el global termina empatado
 
 ## Para decidir
 - ¿Te gusta el modo TV como viene (lento en el peligro, rápido en el medio, repetición de goles)?
-- ¿Agregamos "Sólo resumen"?
 - ¿Alargue sólo en las finales, o en todas las llaves?
 - ¿Avanzamos con el 3D "pro" (animaciones y cámaras) o lo dejamos en beta por ahora?

@@ -350,6 +350,7 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   const camTarget = new THREE.Vector3(0, 0, 0);
   const camPos = new THREE.Vector3(0, 30, -70);
   let last = performance.now();
+  let lastCut = -1;
 
   function render(view: PitchView) {
     const now = performance.now();
@@ -433,6 +434,19 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
       const fx = THREE.MathUtils.clamp(bx, -40, 40);
       camPos.lerp(new THREE.Vector3(fx * 0.9, 19, -PH / 2 - 22 + Math.abs(bz) * 0.1), Math.min(1, dt * 1.6));
       camTarget.lerp(new THREE.Vector3(fx, 0, bz * 0.45), Math.min(1, dt * 2.2));
+    }
+    // corte de cámara: al saltar a otra jugada, la cámara no "vuela" por la cancha
+    if (view.cut !== lastCut) {
+      lastCut = view.cut;
+      if (view.replay) {
+        const gx = bx >= 0 ? PW / 2 : -PW / 2;
+        camPos.set(gx + Math.sign(gx) * 16, 9, bz * 0.5 + 12);
+        camTarget.set(bx - Math.sign(gx) * 6, 1, bz);
+      } else {
+        const fx = THREE.MathUtils.clamp(bx, -40, 40);
+        camPos.set(fx * 0.9, 19, -PH / 2 - 22 + Math.abs(bz) * 0.1);
+        camTarget.set(fx, 0, bz * 0.45);
+      }
     }
     camera.position.copy(camPos);
     camera.lookAt(camTarget);
