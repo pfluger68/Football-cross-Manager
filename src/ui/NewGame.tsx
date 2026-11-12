@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import type { Lang, ScheduleMode } from '../engine/career';
+import type { Lang } from '../engine/career';
+import { defaultCrest, defaultKits, initialsOf } from '../engine/design';
 import { CLUB_COLORS } from '../engine/names';
 import { randomSeed } from '../engine/rng';
 import { setLang, t } from '../i18n';
-import { useGame } from '../store/game';
-import { Crest, Seg } from './common';
+import { isDevMode, useGame } from '../store/game';
+import { Seg } from './common';
+import { ClubDesigner, type Identity } from './design';
 
 export function NewGame() {
   const start = useGame((s) => s.start);
@@ -12,9 +14,11 @@ export function NewGame() {
   setLang(lang);
   const [manager, setManager] = useState('');
   const [club, setClub] = useState(t('newGame.defaultClub'));
-  const [colors, setColors] = useState<[string, string]>(CLUB_COLORS[0]);
-  const [mode, setMode] = useState<ScheduleMode>('free');
-  const short = club.split(' ').filter(Boolean).map((w) => w[0]).join('').slice(0, 3).toUpperCase();
+  const [identity, setIdentity] = useState<Identity>(() => {
+    const [primary, secondary] = CLUB_COLORS[0];
+    return { crest: defaultCrest({ primary, secondary }, initialsOf(t('newGame.defaultClub'))), kits: defaultKits({ primary, secondary }) };
+  });
+  const [initialsTouched, setInitialsTouched] = useState(false);
 
   return (
     <div className="newgame">
@@ -30,42 +34,53 @@ export function NewGame() {
           <h2>{t('newGame.title')}</h2>
           <div className="muted small">{t('newGame.subtitle')}</div>
         </div>
-        <label className="field">
+        <div className="field">
           {t('newGame.language')}
           <Seg value={lang} options={[{ v: 'es', label: 'Español' }, { v: 'en', label: 'English' }]} onChange={setL} />
-        </label>
+        </div>
         <label className="field">
           {t('newGame.manager')}
-          <input type="text" value={manager} maxLength={24} onChange={(e) => setManager(e.target.value)} placeholder="Manager" />
+          <input id="ng-manager" type="text" value={manager} maxLength={24} onChange={(e) => setManager(e.target.value)} placeholder="Manager" />
         </label>
         <label className="field">
           {t('newGame.club')}
-          <input type="text" value={club} maxLength={28} onChange={(e) => setClub(e.target.value)} />
+          <input
+            id="ng-club"
+            type="text"
+            value={club}
+            maxLength={28}
+            onChange={(e) => {
+              setClub(e.target.value);
+              if (!initialsTouched) setIdentity((v) => ({ ...v, crest: { ...v.crest, initials: initialsOf(e.target.value) } }));
+            }}
+          />
         </label>
         <div className="field">
-          <span style={{ fontWeight: 600, fontSize: '0.85rem' }}>{t('newGame.colors')}</span>
-          <div className="row wrap">
-            <Crest colors={{ primary: colors[0], secondary: colors[1] }} size={44} short={short} />
-            {CLUB_COLORS.map((c) => (
-              <button
-                key={c.join()}
-                className={`color-opt ${c === colors ? 'on' : ''}`}
-                style={{ background: `linear-gradient(135deg, ${c[0]} 55%, ${c[1]} 55%)` }}
-                onClick={() => setColors(c)}
-              />
-            ))}
-          </div>
+          {t('design.title')}
+          <div className="tiny muted" style={{ fontWeight: 400 }}>{t('design.subtitle')}</div>
+          <ClubDesigner
+            value={identity}
+            onChange={(v) => {
+              if (v.crest.initials !== identity.crest.initials) setInitialsTouched(true);
+              setIdentity(v);
+            }}
+          />
         </div>
-        <div className="field">
-          <span style={{ fontWeight: 600, fontSize: '0.85rem' }}>{t('newGame.mode')}</span>
-          <Seg value={mode} options={[{ v: 'free', label: t('newGame.modeFree') }, { v: 'fixed', label: t('newGame.modeFixed') }]} onChange={setMode} />
-          <div className="muted small">{mode === 'free' ? t('newGame.modeFreeDesc') : t('newGame.modeFixedDesc')}</div>
-        </div>
+        <div className="tiny muted">🕗 {t('newGame.scheduleInfo')}</div>
         <button
           className="btn primary lg block"
           disabled={!club.trim()}
           onClick={() =>
-            start({ managerName: manager.trim() || 'Manager', clubName: club.trim(), colors, lang, scheduleMode: mode, seed: randomSeed() })
+            start({
+              managerName: manager.trim() || 'Manager',
+              clubName: club.trim(),
+              colors: [identity.kits.home.primary, identity.kits.home.secondary],
+              crest: identity.crest,
+              kits: identity.kits,
+              lang,
+              scheduleMode: isDevMode() ? 'free' : 'fixed',
+              seed: randomSeed(),
+            })
           }
         >
           {t('newGame.start')} ⚽

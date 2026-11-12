@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { HALF_TICK, MATCH_TICKS, MAX_SUBS, TICKS_PER_MINUTE, type MatchEvent, type MatchSim, type SimPlayer } from '../engine/match';
+import { defaultKits, matchKits, readableOn } from '../engine/design';
 import { FORMATIONS } from '../engine/formations';
+import { drawKitDisc } from './design';
 import { shortPlayerName } from '../engine/player';
 import type { MatchStats } from '../engine/types';
 import { t } from '../i18n';
@@ -85,14 +87,14 @@ export function MatchScreen() {
       <div className="card scoreboard" style={{ marginBottom: 12 }}>
         <div className="row" style={{ justifyContent: 'flex-end', minWidth: 0 }}>
           <b className="ellipsis">{home.input.name}</b>
-          <Crest colors={home.input.colors} size={34} short={home.input.short} />
+          <Crest c={home.input} size={34} />
         </div>
         <div className="center">
           <div className="score">{sim.score[0]} - {sim.score[1]}</div>
           <span className="minute">{sim.finished ? t('match.fulltime') : isHalf ? t('match.halftime') : `${minute}'`}</span>
         </div>
         <div className="row" style={{ minWidth: 0 }}>
-          <Crest colors={away.input.colors} size={34} short={away.input.short} />
+          <Crest c={away.input} size={34} />
           <b className="ellipsis">{away.input.name}</b>
         </div>
       </div>
@@ -177,7 +179,7 @@ function Feed({ sim }: { sim: MatchSim }) {
         >
           <span className="m">{e.minute}'</span>
           <span>{ICON[e.type]}</span>
-          <span style={{ borderLeft: `3px solid ${sim.teams[e.side].input.colors.primary}`, paddingLeft: 8 }}>{eventText(sim, e, names)}</span>
+          <span style={{ borderLeft: `3px solid ${e.side === 0 ? kitsFor(sim).home.primary : kitsFor(sim).away.primary}`, paddingLeft: 8 }}>{eventText(sim, e, names)}</span>
         </div>
       ))}
     </div>
@@ -284,6 +286,17 @@ function Changes({ sim, side, onChange }: { sim: MatchSim; side: 0 | 1; onChange
 
 // ------------------------------------------------------------------ dibujo de la cancha
 
+const kitCache = new WeakMap<MatchSim, ReturnType<typeof matchKits>>();
+function kitsFor(sim: MatchSim) {
+  let k = kitCache.get(sim);
+  if (!k) {
+    const [h, a] = sim.teams;
+    k = matchKits(h.input.kits ?? defaultKits(h.input.colors), a.input.kits ?? defaultKits(a.input.colors));
+    kitCache.set(sim, k);
+  }
+  return k;
+}
+
 function draw(c: HTMLCanvasElement, sim: MatchSim, alpha: number, humanSide: 0 | 1) {
   const ctx = c.getContext('2d');
   if (!ctx) return;
@@ -329,31 +342,30 @@ function draw(c: HTMLCanvasElement, sim: MatchSim, alpha: number, humanSide: 0 |
 
   const lerp = (a: number, b: number) => a + (b - a) * alpha;
 
-  // jugadores
+  // jugadores (con la camiseta que corresponde: titular o suplente según el rival)
+  const kits = kitsFor(sim);
   for (const team of sim.teams) {
-    const prim = team.input.colors.primary;
-    const sec = team.input.colors.secondary;
     const formation = FORMATIONS[team.tactics.formation];
     for (const sp of team.slots) {
       if (!sp || !sp.onPitch) continue;
       const x = X(lerp(sp.px, sp.x));
       const y = Y(lerp(sp.py, sp.y));
       const isGK = formation[sp.slot]?.pos === 'GK';
+      const kit = team.side === 0 ? (isGK ? kits.homeGk : kits.home) : isGK ? kits.awayGk : kits.away;
       ctx.beginPath();
       ctx.arc(x + 2, y + 3, R, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
       ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x, y, R, 0, Math.PI * 2);
-      ctx.fillStyle = isGK ? '#facc15' : prim;
-      ctx.fill();
-      ctx.lineWidth = sim.holder === sp ? 4 : 2.5;
-      ctx.strokeStyle = sim.holder === sp ? '#ffffff' : sec;
-      ctx.stroke();
-      ctx.fillStyle = isGK ? '#111' : sec;
+      drawKitDisc(ctx, x, y, R, kit, sim.holder === sp);
       ctx.font = `bold ${Math.round(R)}px Inter, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      // contorno para que el número se lea sobre rayas o colores parecidos
+      ctx.lineWidth = Math.max(2.5, R / (kit.pattern === 'plain' ? 5 : 3.2));
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = readableOn(kit.number) === '#111827' ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)';
+      ctx.strokeText(String(sp.p.shirt), x, y + 0.5);
+      ctx.fillStyle = kit.number;
       ctx.fillText(String(sp.p.shirt), x, y + 0.5);
       // nombre del poseedor y de los nuestros con poca condición
       if (sim.holder === sp) {

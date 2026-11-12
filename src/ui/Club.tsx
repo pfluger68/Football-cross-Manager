@@ -3,6 +3,10 @@ import { canUpgrade, FACILITY_KINDS, MAX_FACILITY_LEVEL, STADIUM_CAPACITY, start
 import type { FacilityKind } from '../engine/types';
 import { duration, money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
+import { useState } from 'react';
+import { crestOf, kitsOf } from '../engine/design';
+import { Modal } from './common';
+import { ClubDesigner, CrestSvg, KitSvg, type Identity } from './design';
 import { useTicker } from './hooks';
 import { Resources } from './Resources';
 
@@ -36,6 +40,7 @@ export function Club() {
           <Stat label={t('club.capacity')} value={STADIUM_CAPACITY[club.facilities.stadium.level].toLocaleString()} />
         </div>
       </div>
+      <IdentityCard />
       <div>
         <h2 className="section">{t('club.facilities')}</h2>
         <div className="grid3">
@@ -97,6 +102,58 @@ function Stat({ label, value, color }: { label: string; value: string; color?: s
     <div>
       <div className="tiny muted">{label}</div>
       <div className="display" style={{ fontSize: '1.5rem', color }}>{value}</div>
+    </div>
+  );
+}
+
+function IdentityCard() {
+  const g = useGameState();
+  const { mutate, toast } = useGame.getState();
+  const club = humanClub(g);
+  const [draft, setDraft] = useState<Identity | null>(null);
+  const kits = kitsOf(club);
+  return (
+    <div className="card">
+      <div className="card-title">
+        <h3>{t('design.title')}</h3>
+        <button className="btn sm" onClick={() => setDraft({ crest: crestOf(club), kits: kitsOf(club) })}>✏️ {t('design.edit')}</button>
+      </div>
+      <div className="row wrap" style={{ gap: 14, alignItems: 'flex-end' }}>
+        <CrestSvg d={crestOf(club)} size={56} />
+        {(['home', 'away', 'gkHome', 'gkAway'] as const).map((k) => (
+          <div key={k} className="col center" style={{ gap: 2, alignItems: 'center' }}>
+            <KitSvg kit={kits[k]} size={48} num={k.startsWith('gk') ? 1 : 10} />
+            <span className="tiny muted">{t(`design.${k}`)}</span>
+          </div>
+        ))}
+      </div>
+      {draft && (
+        <Modal onClose={() => setDraft(null)}>
+          <div className="card-title">
+            <h2>{t('design.title')}</h2>
+            <button className="btn sm" onClick={() => setDraft(null)}>✕</button>
+          </div>
+          <ClubDesigner value={draft} onChange={setDraft} />
+          <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
+            <button className="btn ghost" onClick={() => setDraft(null)}>{t('common.cancel')}</button>
+            <button
+              className="btn primary"
+              onClick={() => {
+                mutate((s) => {
+                  const c = humanClub(s);
+                  c.crest = draft.crest;
+                  c.kits = draft.kits;
+                  c.colors = { primary: draft.kits.home.primary, secondary: draft.kits.home.secondary };
+                });
+                setDraft(null);
+                toast(t('design.saved'), 'good');
+              }}
+            >
+              {t('common.save')}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

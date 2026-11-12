@@ -33,12 +33,12 @@ export function Report() {
       <div className="card hero">
         <div className="scoreboard" style={{ padding: 0 }}>
           <div className="col" style={{ alignItems: 'center' }}>
-            {home && <Crest colors={home.colors} size={48} short={home.short} />}
+            {home && <Crest c={home} size={48} />}
             <b className="center">{home?.name}</b>
           </div>
           <div className="score">{r.score[0]} - {r.score[1]}</div>
           <div className="col" style={{ alignItems: 'center' }}>
-            {away && <Crest colors={away.colors} size={48} short={away.short} />}
+            {away && <Crest c={away} size={48} />}
             <b className="center">{away?.name}</b>
           </div>
         </div>

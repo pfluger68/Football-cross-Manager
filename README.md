@@ -24,7 +24,9 @@ instalaciones que se mejoran con el tiempo y partidos en 2D en vivo.
 - Recursos (descanso, charla, médico) que se ganan jugando o viendo videos (máx. 5 por día).
 - **Cuentas**: inicio de sesión con Google o email y guardado en la nube (configuración en [docs/CUENTAS.md](docs/CUENTAS.md)).
 - Español e inglés. Todos los nombres son inventados.
-- Dos modos de calendario: **Libre** (para practicar) y **Hora fija 20:00** (como será el modo online).
+- **Horario fijo**: cada liga juega a una hora que se sortea en cada temporada; los horarios por competencia
+  se configuran en `src/engine/schedule.ts` (los define el juego, no los jugadores). Modo pruebas oculto: `?modo=pruebas`.
+- **Escudo y camisetas** a elección: forma, diseño, símbolo y colores del escudo; camiseta titular, suplente y de arquero.
 
 ## Cómo jugarlo
 

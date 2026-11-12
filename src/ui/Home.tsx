@@ -44,7 +44,10 @@ export function Home() {
       <div className="card hero">
         <div className="row between wrap" style={{ marginBottom: 12 }}>
           <h2>{t('home.nextMatch')}</h2>
-          {f && <span className="chip">{t('home.matchday', { n: f.round + 1, total: 26 })}</span>}
+          <div className="row wrap" style={{ gap: 6 }}>
+            <span className="chip">🕗 {t('home.leagueTime', { h: `${String(g.matchHour).padStart(2, '0')}:00` })}</span>
+            {f && <span className="chip">{t('home.matchday', { n: f.round + 1, total: 26 })}</span>}
+          </div>
         </div>
         {f && opp ? (
           <>
@@ -84,6 +87,7 @@ export function Home() {
               {avail === 'dayDone' && (
                 <div className="col center" style={{ alignItems: 'center' }}>
                   <div className="muted small">{t('home.dayDone')}</div>
+                  {g.scheduleMode === 'fixed' && <div className="chip">⏳ {t('home.waiting', { time: duration(f.scheduledAt - now(g)) })}</div>}
                   {g.scheduleMode === 'free' && (
                     <button className="btn primary" onClick={() => mutate((s) => advanceDay(s))}>{t('home.nextDay')} →</button>
                   )}
@@ -94,6 +98,9 @@ export function Home() {
         ) : (
           <div className="col center" style={{ alignItems: 'center' }}>
             <div>{t('home.seasonOver')}</div>
+            {g.scheduleMode === 'fixed' && (
+              <div className="chip">⏳ {t('home.newSeasonIn', { time: duration(g.seasonStart + 28 * 24 * 3600_000 - now(g)) })}</div>
+            )}
             {g.scheduleMode === 'free' && (
               <button className="btn primary" onClick={() => mutate((s) => advanceDay(s))}>{t('home.nextDay')} →</button>
             )}
@@ -119,7 +126,7 @@ export function Home() {
                 return (
                   <div key={r.clubId} className="row small" style={{ fontWeight: r.clubId === club.id ? 800 : 500 }}>
                     <span className="muted" style={{ width: 20 }}>{pos}</span>
-                    <Crest colors={c.colors} size={14} />
+                    <Crest c={c} size={14} />
                     <span className="grow ellipsis">{c.name}</span>
                     <b>{r.points}</b>
                   </div>
@@ -182,7 +189,7 @@ export function Home() {
 function TeamBlock({ name, c, ovr }: { name: string; c: { colors: { primary: string; secondary: string }; short: string }; ovr: number }) {
   return (
     <div className="col center" style={{ alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
-      <Crest colors={c.colors} size={56} short={c.short} />
+      <Crest c={c} size={56} />
       <div style={{ fontWeight: 800 }} className="ellipsis">{name}</div>
       <div className="tiny muted">{t('common.ovr')} {ovr}</div>
     </div>

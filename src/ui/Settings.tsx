@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { Lang, ScheduleMode } from '../engine/career';
+import type { Lang } from '../engine/career';
 import { cloudEnabled } from '../cloud/client';
 import { setLang, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
@@ -74,16 +74,8 @@ export function Settings() {
         </div>
         <div className="field">
           <b className="small">{t('settings.mode')}</b>
-          <Seg<ScheduleMode>
-            value={g.scheduleMode}
-            options={[{ v: 'free', label: t('newGame.modeFree') }, { v: 'fixed', label: t('newGame.modeFixed') }]}
-            onChange={(m) =>
-              mutate((s) => {
-                s.scheduleMode = m;
-              })
-            }
-          />
-          <div className="tiny muted">{g.scheduleMode === 'free' ? t('newGame.modeFreeDesc') : t('newGame.modeFixedDesc')}</div>
+          <div className="small muted">{t('settings.scheduleFixed', { h: `${String(g.matchHour).padStart(2, '0')}:00` })}</div>
+          {g.scheduleMode === 'free' && <span className="chip warn" style={{ alignSelf: 'flex-start' }}>🧪 {t('settings.devMode')}</span>}
         </div>
       </div>
       <div className="card row wrap">

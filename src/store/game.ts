@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import {
-  applyResult, createMatch, ensureValidLineup, newGame, nextHumanFixture, SAVE_VERSION, simulateRound, sync,
+  applyResult, createMatch, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, SAVE_VERSION, simulateRound, sync,
   type GameState, type NewGameOptions,
 } from '../engine/career';
 import type { MatchSim } from '../engine/match';
@@ -12,6 +12,22 @@ import { deleteCloudSave, fetchCloudSave, uploadSave } from '../cloud/saves';
 
 const SAVE_KEY = 'fcm-save-v1';
 const OFFLINE_KEY = 'fcm-offline';
+const DEV_KEY = 'fcm-dev';
+
+/**
+ * Modo pruebas (oculto): se activa abriendo el juego con ?modo=pruebas y se
+ * desactiva con ?modo=normal. Permite avanzar los días con un botón.
+ */
+export function isDevMode(): boolean {
+  try {
+    const q = new URLSearchParams(window.location.search).get('modo');
+    if (q === 'pruebas') localStorage.setItem(DEV_KEY, '1');
+    if (q === 'normal') localStorage.removeItem(DEV_KEY);
+    return localStorage.getItem(DEV_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 export interface Account {
   id: string;
@@ -110,6 +126,8 @@ async function pushCloud() {
 function prepare(g: GameState) {
   g.liveFixtureId = undefined;
   migrate(g);
+  // el horario lo define el juego: hora fija, salvo en modo pruebas
+  setScheduleMode(g, isDevMode() ? 'free' : 'fixed');
   setLang(g.lang);
   sync(g);
   ensureValidLineup(g);

@@ -23,7 +23,7 @@ import { FORMATIONS, type Slot } from './formations';
 import { aerialRating, positionFamiliarity, positionLine, shortPlayerName } from './player';
 import { Rng } from './rng';
 import { autoLineup, counterTactics } from './tactics';
-import type { Lineup, MatchStats, Player, Position, Tactics } from './types';
+import type { ClubKits, CrestDesign, Lineup, MatchStats, Player, Position, Tactics } from './types';
 
 export const TICKS_PER_MINUTE = 30;
 export const MATCH_TICKS = 90 * TICKS_PER_MINUTE;
@@ -58,7 +58,9 @@ export interface MatchTeamInput {
   /** Si es true, la IA toma decisiones durante el partido (cambios, mentalidad). */
   aiControlled: boolean;
   /** Probabilidad (0-1) de que el técnico de la IA ajuste su plan contra el rival. */
-  adaptChance?: number;
+  adaptChance?: number;  /** Estética (camisetas y escudo); no afecta la simulación. */
+  kits?: ClubKits;
+  crest?: CrestDesign;
 }
 
 export interface SimPlayer {

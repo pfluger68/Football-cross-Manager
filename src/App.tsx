@@ -108,7 +108,7 @@ export default function App() {
       <main className="main">
         <div className="topbar">
           <div className="row" style={{ minWidth: 0 }}>
-            <Crest colors={club.colors} size={30} short={club.short} />
+            <Crest c={club} size={30} />
             <div style={{ minWidth: 0 }}>
               <div className="ellipsis" style={{ fontWeight: 800 }}>{club.name}</div>
               <div className="tiny muted">

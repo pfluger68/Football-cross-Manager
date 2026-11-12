@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { positionLine, stars } from '../engine/player';
-import type { Player, Position } from '../engine/types';
+import { crestOf } from '../engine/design';
+import type { CrestDesign, Player, Position } from '../engine/types';
+import { CrestSvg } from './design';
 import { t } from '../i18n';
 import { useGame } from '../store/game';
 
@@ -68,18 +70,9 @@ export function StatusIcons({ p }: { p: Player }) {
   );
 }
 
-export function Crest({ colors, size = 32, short }: { colors: { primary: string; secondary: string }; size?: number; short?: string }) {
-  return (
-    <svg className="crest" width={size} height={size * 1.15} viewBox="0 0 40 46">
-      <path d="M20 1 L38 7 V22 C38 34 30 41 20 45 C10 41 2 34 2 22 V7 Z" fill={colors.primary} stroke={colors.secondary} strokeWidth="2.5" />
-      <path d="M20 1 L38 7 V22 C38 34 30 41 20 45 Z" fill={colors.secondary} opacity="0.18" />
-      {short && (
-        <text x="20" y="27" textAnchor="middle" fontSize="11" fontWeight="800" fill={colors.secondary} fontFamily="Rajdhani, sans-serif">
-          {short}
-        </text>
-      )}
-    </svg>
-  );
+/** Escudo de un club (usa su diseño o uno por defecto a partir de sus colores). */
+export function Crest({ c, size = 32 }: { c: { colors: { primary: string; secondary: string }; short: string; crest?: CrestDesign }; size?: number }) {
+  return <CrestSvg d={crestOf(c)} size={size} />;
 }
 
 export function Seg<T extends string | number>({ value, options, onChange }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void }) {

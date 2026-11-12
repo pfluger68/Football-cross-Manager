@@ -8,12 +8,14 @@ import { defaultFacilities, processUpgrades, recoveryPerHour, STADIUM_CAPACITY, 
 import { aiReact, generateAuctions, generateFreeAgents, settle, type Auction, type FreeAgent } from './market';
 import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
 import { CLUB_COLORS, randomClubName, shortName } from './names';
+import { crestOf, initialsOf, kitsOf, randomIdentity } from './design';
+import { pickMatchHour } from './schedule';
 import { emptyStats, generatePlayer, generateYouth, overall, playerValue } from './player';
 import { Rng } from './rng';
 import { adaptChance, autoLineup, counterTactics, defaultTactics } from './tactics';
 import { scoutReport } from './scouting';
 import { DRILLS, train, type TrainingGain } from './training';
-import type { Club, Fixture, Lineup, Player, Position, TableRow, Tactics } from './types';
+import type { Club, ClubKits, CrestDesign, Fixture, Lineup, Player, Position, TableRow, Tactics } from './types';
 
 export const HOUR = 3600_000;
 export const DAY = 24 * HOUR;
@@ -167,11 +169,14 @@ function makeClub(rng: Rng, id: string, name: string, colors: [string, string], 
     tactics.defWidth = rng.pick([0, 1, 1, 2]) as 0 | 1 | 2;
     if (rng.chance(0.25)) tactics.defensiveLine = rng.pick([0, 2]) as 0 | 2;
   }
+  const short = shortName(name);
+  const identity = isHuman ? {} : randomIdentity(rng, colors, initialsOf(name));
   return {
     id,
     name,
-    short: shortName(name),
+    short,
     colors: { primary: colors[0], secondary: colors[1] },
+    ...identity,
     isHuman,
     reputation: quality,
     playerIds: players.map((p) => p.id),
@@ -251,26 +256,40 @@ export interface NewGameOptions {
   clubName: string;
   colors: [string, string];
   lang: Lang;
-  scheduleMode: ScheduleMode;
+  /** Sólo para el modo pruebas: por defecto los partidos son a hora fija. */
+  scheduleMode?: ScheduleMode;
   seed: number;
   nation?: string;
+  crest?: CrestDesign;
+  kits?: ClubKits;
+}
+
+/**
+ * Inicio de temporada: hoy, salvo que ya haya pasado (o esté por pasar) la hora
+ * del partido; en ese caso la temporada arranca mañana, así nadie pierde la 1ª fecha.
+ */
+export function seasonStartFor(t: number, matchHour: number): number {
+  const today = startOfDay(t);
+  return t > today + matchHour * HOUR - HOUR ? today + DAY : today;
 }
 
 export function newGame(o: NewGameOptions): GameState {
   const rng = new Rng(o.seed);
   const t = Date.now();
+  const mode: ScheduleMode = o.scheduleMode ?? 'fixed';
+  const matchHour = pickMatchHour(rng);
   const s: GameState = {
     version: SAVE_VERSION,
     rngState: 0,
     managerName: o.managerName,
     humanClubId: 'human',
     lang: o.lang,
-    scheduleMode: o.scheduleMode,
-    matchHour: 20,
+    scheduleMode: mode,
+    matchHour,
     timeOffset: 0,
     lastSync: t,
     season: 1,
-    seasonStart: startOfDay(t),
+    seasonStart: mode === 'fixed' ? seasonStartFor(t, matchHour) : startOfDay(t),
     day: 0,
     leagueLevel: 1,
     clubs: {},
@@ -290,6 +309,8 @@ export function newGame(o: NewGameOptions): GameState {
   players.forEach((p) => (s.players[p.id] = p));
   const club = makeClub(rng, 'human', o.clubName, o.colors, true, q, players);
   club.lineup = autoLineup(players, defaultTactics('4-4-2'));
+  club.crest = o.crest;
+  club.kits = o.kits;
   s.clubs.human = club;
   populateLeague(s, rng, true);
   buildFixtures(s, rng);
@@ -388,7 +409,10 @@ export function matchInput(s: GameState, clubId: string, aiControlled: boolean, 
       saveRng(s, rng);
     }
   }
-  return { clubId, name: c.name, short: c.short, colors: c.colors, squad, lineup, aiControlled, adaptChance: adapt };
+  return {
+    clubId, name: c.name, short: c.short, colors: c.colors, squad, lineup, aiControlled, adaptChance: adapt,
+    kits: kitsOf(c), crest: crestOf(c),
+  };
 }
 
 /** Diferencia de altura (cm) entre los delanteros de un club y los defensores del otro. */
@@ -809,7 +833,9 @@ export function endSeason(s: GameState) {
   // nueva temporada
   s.season++;
   s.day = 0;
-  s.seasonStart = startOfDay(now(s));
+  // cada temporada la liga recibe una nueva hora al azar
+  s.matchHour = pickMatchHour(rng);
+  s.seasonStart = s.scheduleMode === 'fixed' ? seasonStartFor(now(s), s.matchHour) : startOfDay(now(s));
   populateLeague(s, rng, true);
   buildFixtures(s, rng);
   club.lineup = { ...autoLineup(squadOf(s, club.id), club.lineup.tactics), tactics: club.lineup.tactics };
@@ -850,4 +876,25 @@ export function quickSell(s: GameState, playerId: string): number {
   removeFromLineup(club, playerId);
   delete s.players[playerId];
   return price;
+}
+
+/**
+ * Cambia el modo de calendario de una partida existente sin perder la fecha actual.
+ * 'fixed': los partidos vuelven a la hora de la liga (real); 'free': modo pruebas.
+ */
+export function setScheduleMode(s: GameState, mode: ScheduleMode) {
+  if (s.scheduleMode === mode) return;
+  const rng = rngOf(s);
+  s.scheduleMode = mode;
+  if (mode === 'fixed') {
+    s.timeOffset = 0;
+    if (!s.matchHour) s.matchHour = pickMatchHour(rng);
+    // el día actual de la temporada pasa a ser hoy (o mañana si ya pasó la hora)
+    s.seasonStart = seasonStartFor(Date.now(), s.matchHour) - s.day * DAY;
+    s.lastSync = Date.now();
+  } else {
+    s.seasonStart = startOfDay(now(s)) - s.day * DAY;
+  }
+  for (const f of s.fixtures) f.scheduledAt = s.seasonStart + f.round * DAY + s.matchHour * HOUR;
+  saveRng(s, rng);
 }

@@ -127,3 +127,31 @@ describe('ciclo táctico y cualidades', () => {
     expect(good.pct).toBeGreaterThan(bad.pct + 15);
   }, 60_000);
 });
+
+describe('identidad y horarios', () => {
+  it('el visitante usa la camiseta suplente si se confunde con la del local', async () => {
+    const { defaultKits, matchKits } = await import('../src/engine/design');
+    const red = defaultKits({ primary: '#e63946', secondary: '#ffffff' });
+    const red2 = defaultKits({ primary: '#dc2626', secondary: '#1f2937' });
+    const blue = defaultKits({ primary: '#1d4ed8', secondary: '#ffffff' });
+    expect(matchKits(red, red2).away).toBe(red2.away);
+    expect(matchKits(red, blue).away).toBe(blue.home);
+  });
+
+  it('la temporada empieza mañana si ya pasó la hora del partido', async () => {
+    const { seasonStartFor, DAY } = await import('../src/engine/career');
+    const morning = new Date(2026, 10, 12, 9, 0).getTime();
+    const night = new Date(2026, 10, 12, 23, 0).getTime();
+    const today = new Date(2026, 10, 12).getTime();
+    expect(seasonStartFor(morning, 20)).toBe(today);
+    expect(seasonStartFor(night, 20)).toBe(today + DAY);
+  });
+
+  it('una partida nueva tiene hora de liga al azar y horario fijo', () => {
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', seed: 11 });
+    expect(s.scheduleMode).toBe('fixed');
+    expect(s.matchHour).toBeGreaterThanOrEqual(12);
+    expect(s.matchHour).toBeLessThanOrEqual(22);
+    expect(Object.values(s.clubs).filter((c) => !c.isHuman).every((c) => c.crest && c.kits)).toBe(true);
+  });
+});

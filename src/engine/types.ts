@@ -116,6 +116,35 @@ export interface Facility {
   upgradeEndsAt?: number;
 }
 
+// ------------------------------------------------------------------ Identidad visual
+
+export type KitPattern = 'plain' | 'vstripes' | 'hstripes' | 'sash' | 'halves' | 'vneck';
+export interface Kit {
+  pattern: KitPattern;
+  primary: string;
+  secondary: string;
+  /** color del número */
+  number: string;
+}
+export interface ClubKits {
+  home: Kit;
+  away: Kit;
+  gkHome: Kit;
+  gkAway: Kit;
+}
+
+export type CrestShape = 'classic' | 'round' | 'modern' | 'diamond' | 'square' | 'vintage';
+export type CrestPattern = 'plain' | 'stripes' | 'halves' | 'band' | 'cross';
+export type CrestSymbol = 'none' | 'star' | 'ball' | 'crown' | 'bolt' | 'tower';
+export interface CrestDesign {
+  shape: CrestShape;
+  pattern: CrestPattern;
+  symbol: CrestSymbol;
+  primary: string;
+  secondary: string;
+  initials: string;
+}
+
 export interface Club {
   id: string;
   name: string;
@@ -129,6 +158,9 @@ export interface Club {
   money: number;
   facilities: Record<FacilityKind, Facility>;
   fans: number;
+  /** Escudo y camisetas (si faltan, se derivan de `colors`). */
+  crest?: CrestDesign;
+  kits?: ClubKits;
 }
 
 // ------------------------------------------------------------------ Competición

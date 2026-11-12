@@ -60,7 +60,7 @@ export function League() {
                     <td style={{ borderLeft: `3px solid ${zone}` }}>{i + 1}</td>
                     <td style={{ minWidth: 160 }}>
                       <div className="row" style={{ gap: 8 }}>
-                        <Crest colors={c.colors} size={18} />
+                        <Crest c={c} size={18} />
                         <span className="ellipsis" style={{ fontWeight: c.isHuman ? 800 : 500 }}>{c.name}</span>
                       </div>
                     </td>
@@ -105,11 +105,11 @@ export function League() {
                 return (
                   <div key={f.id} className="row" style={{ padding: '8px 6px', borderRadius: 10, background: mine ? 'rgba(34,211,166,0.08)' : undefined }}>
                     <span className="grow ellipsis right small" style={{ fontWeight: h.isHuman ? 800 : 500 }}>{h.name}</span>
-                    <Crest colors={h.colors} size={16} />
+                    <Crest c={h} size={16} />
                     <b className="display" style={{ minWidth: 54, textAlign: 'center', fontSize: '1.1rem' }}>
                       {f.result ? `${f.result.homeGoals} - ${f.result.awayGoals}` : '-'}
                     </b>
-                    <Crest colors={a.colors} size={16} />
+                    <Crest c={a} size={16} />
                     <span className="grow ellipsis small" style={{ fontWeight: a.isHuman ? 800 : 500 }}>{a.name}</span>
                   </div>
                 );
@@ -136,7 +136,7 @@ export function League() {
                   <td>{p.firstName[0]}. {p.lastName}</td>
                   <td>
                     <div className="row small muted" style={{ gap: 6 }}>
-                      <Crest colors={club!.colors} size={14} />
+                      <Crest c={club!} size={14} />
                       <span className="ellipsis">{club!.name}</span>
                     </div>
                   </td>

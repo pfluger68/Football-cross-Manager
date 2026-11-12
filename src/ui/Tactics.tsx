@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { humanClub, squadOf } from '../engine/career';
+import { kitsOf } from '../engine/design';
 import { FORMATIONS } from '../engine/formations';
+import type { Kit } from '../engine/types';
 import { overall, overallAt, positionFamiliarity, POSITION_ORDER } from '../engine/player';
 import { autoLineup, isAvailable } from '../engine/tactics';
 import type { Lineup, Player, PlayerInstruction } from '../engine/types';
@@ -22,6 +24,7 @@ export function TacticsScreen() {
   const byId = new Map(squad.map((p) => [p.id, p]));
   const [sel, setSel] = useState<Sel>(null);
   const slots = FORMATIONS[lineup.tactics.formation];
+  const kits = kitsOf(club);
 
   const update = (fn: (l: Lineup) => void) =>
     mutate((s) => {
@@ -102,7 +105,7 @@ export function TacticsScreen() {
                     style={{ left: `${slot.y * 100}%`, top: `${Math.min(93, Math.max(7, (1 - slot.x) * 100))}%` }}
                     onClick={() => clickSlot(i)}
                   >
-                    <div className="disc" style={{ background: club.colors.primary, color: club.colors.secondary }}>
+                    <div className="disc" style={kitStyle(slot.pos === 'GK' ? kits.gkHome : kits.home)}>
                       {p?.shirt ?? '?'}
                       {INSTR_ICON[instr] && <span className="instr">{INSTR_ICON[instr]}</span>}
                       {fam < 1 && <span className="warn-pos" title={t('tactics.outOfPosition')}>⚠️</span>}
@@ -216,4 +219,15 @@ function PlayerList({ players, sel, onClick }: { players: Player[]; sel: Sel; on
       ))}
     </div>
   );
+}
+
+/** Estilo CSS de la ficha de un jugador según su camiseta. */
+function kitStyle(k: Kit): React.CSSProperties {
+  const bg =
+    k.pattern === 'vstripes' ? `repeating-linear-gradient(90deg, ${k.primary} 0 7px, ${k.secondary} 7px 12px)`
+    : k.pattern === 'hstripes' ? `repeating-linear-gradient(0deg, ${k.primary} 0 7px, ${k.secondary} 7px 12px)`
+    : k.pattern === 'halves' ? `linear-gradient(90deg, ${k.primary} 50%, ${k.secondary} 50%)`
+    : k.pattern === 'sash' ? `linear-gradient(135deg, ${k.primary} 38%, ${k.secondary} 38% 62%, ${k.primary} 62%)`
+    : k.primary;
+  return { background: bg, color: k.number, textShadow: '0 1px 2px rgba(0,0,0,0.6)' };
 }
