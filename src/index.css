@@ -334,3 +334,15 @@ input:focus, select:focus { border-color: var(--accent); }
 
 .comp-btn.intl.on { background: linear-gradient(135deg, #0ea5e955, #22d3a633); box-shadow: inset 0 0 0 1px #38bdf8; }
 .intl-match { padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); gap: 8px; }
+.tired-badge { font-size: 0.65rem; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: rgba(255, 77, 109, 0.18); color: var(--danger); margin-left: 4px; }
+.level-up { border-radius: 14px; padding: 12px 14px; background: linear-gradient(135deg, rgba(46, 229, 157, 0.18), rgba(124, 92, 255, 0.14)); border: 1px solid rgba(46, 229, 157, 0.45); }
+.level-up-title { font-family: Rajdhani, sans-serif; font-size: 1.4rem; font-weight: 700; color: var(--good); margin-bottom: 6px; animation: pop 0.35s ease; }
+.level-row { gap: 8px; padding: 4px 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); animation: rise 0.4s ease both; }
+.level-row.ovr-up { background: rgba(255, 176, 32, 0.16); color: var(--accent3); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .level-row, .level-up-title { animation: none; } }
+.train-row { padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
+.progress-dual { position: relative; height: 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.progress-dual i { position: absolute; top: 0; bottom: 0; border-radius: 99px; }
+.progress-dual i.old { left: 0; background: var(--accent2); opacity: 0.55; }
+.progress-dual i.new { background: var(--good); }

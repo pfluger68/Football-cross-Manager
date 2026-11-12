@@ -279,3 +279,27 @@ describe('selecciones', () => {
     expect(star.intl?.caps ?? 0).toBeGreaterThanOrEqual(1);
   }, 120_000);
 });
+
+describe('entrenamiento', () => {
+  it('reporta el progreso y entrenar agotado puede lesionar', async () => {
+    const { train, DRILLS, EXHAUSTED } = await import('../src/engine/training');
+    const rng = new Rng(5);
+    const drill = DRILLS.find((d) => d.id === 'attack')!;
+    let injuries = 0;
+    for (let i = 0; i < 200; i++) {
+      const p = generatePlayer(rng, { position: 'ST', quality: 50, age: 19 });
+      p.condition = EXHAUSTED - 10;
+      const reports: import('../src/engine/training').TrainingReport[] = [];
+      train(rng, [p], drill, 1, reports);
+      expect(reports[0].trained).toBe(true);
+      expect(reports[0].progress.length).toBe(2);
+      if (reports[0].injuredDays) injuries++;
+    }
+    expect(injuries).toBeGreaterThan(20);
+    // descansado: nunca se lesiona entrenando
+    const fresh = generatePlayer(rng, { position: 'ST', quality: 50 });
+    const reps: import('../src/engine/training').TrainingReport[] = [];
+    for (let i = 0; i < 3; i++) train(rng, [fresh], drill, 1, reps);
+    expect(reps.every((r) => !r.injuredDays)).toBe(true);
+  });
+});

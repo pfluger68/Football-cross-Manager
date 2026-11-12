@@ -20,7 +20,7 @@ import { afterCupResult, createCups, CUP_UNLOCK_LEVEL, cupsUnlocked, enforceCupL
 import { cupHour } from './schedule';
 import { processYouth, type YouthAcademy } from './youth';
 import { CALLUP_DAY, createIntl, INTL_HOUR, intlKindFor, playIntlDay, type IntlState } from './national';
-import { DRILLS, train, type TrainingGain } from './training';
+import { DRILLS, train, type TrainingGain, type TrainingReport } from './training';
 import type { Club, ClubKits, CrestDesign, Fixture, Lineup, Player, TableRow, Tactics } from './types';
 
 export const HOUR = 3600_000;
@@ -687,13 +687,17 @@ export function advanceDay(s: GameState): void {
 
 // ------------------------------------------------------------------ entrenamiento
 
-export function trainSquad(s: GameState, drillId: string, playerIds: string[]): TrainingGain[] {
+export function trainSquad(s: GameState, drillId: string, playerIds: string[], reports: TrainingReport[] = []): TrainingGain[] {
   const drill = DRILLS.find((d) => d.id === drillId);
   if (!drill) return [];
   const rng = rngOf(s);
   const club = humanClub(s);
   const players = playerIds.map((id) => s.players[id]).filter((p) => p && club.playerIds.includes(p.id));
-  const gains = train(rng, players, drill, trainingBonus(club));
+  const gains = train(rng, players, drill, trainingBonus(club), reports);
+  for (const r of reports) {
+    const p = s.players[r.playerId];
+    if (r.injuredDays && p) addNews(s, 'trainingInjury', { player: `${p.firstName} ${p.lastName}`, days: r.injuredDays });
+  }
   saveRng(s, rng);
   return gains;
 }

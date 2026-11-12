@@ -28,24 +28,66 @@ export interface TrainingGain {
   newValue: number;
 }
 
+/** Por debajo de esta condición el jugador está agotado: entrenarlo puede lesionarlo. */
+export const EXHAUSTED = 30;
+
+/** Resultado por jugador: para mostrar qué cambió en cada entrenamiento. */
+export interface TrainingReport {
+  playerId: string;
+  trained: boolean;
+  /** motivo si no entrenó */
+  skipped?: 'injured' | 'tooTired';
+  ovrBefore: number;
+  ovrAfter: number;
+  condBefore: number;
+  condAfter: number;
+  /** progreso hacia el próximo punto, en % (antes y después), por habilidad del ejercicio */
+  progress: { skill: Skill; before: number; after: number; value: number; up: number }[];
+  injuredDays?: number;
+}
+
+/** Puntos de progreso necesarios para subir una habilidad desde `value`. */
+export function progressNeeded(value: number) {
+  return 100 + Math.max(0, value - 60) * 4;
+}
+
 /**
  * Entrena a los jugadores indicados. Devuelve las habilidades que subieron.
  * El progreso depende de la edad, de cuánto le falta para su potencial y del
  * nivel del centro de entrenamiento. Entrenar con poca condición rinde menos.
  */
-export function train(rng: Rng, players: Player[], drill: Drill, facilityBonus: number): TrainingGain[] {
+export function train(rng: Rng, players: Player[], drill: Drill, facilityBonus: number, reports: TrainingReport[] = []): TrainingGain[] {
   const gains: TrainingGain[] = [];
   for (const p of players) {
-    if (p.injuryDays > 0) continue;
+    const ovrBefore = overall(p);
+    const condBefore = p.condition;
+    const rep: TrainingReport = { playerId: p.id, trained: false, ovrBefore, ovrAfter: ovrBefore, condBefore, condAfter: condBefore, progress: [] };
+    reports.push(rep);
+    if (p.injuryDays > 0) {
+      rep.skipped = 'injured';
+      continue;
+    }
     if (drill.id === 'recovery') {
       p.condition = Math.min(100, p.condition + 6);
       p.morale = Math.min(100, p.morale + (drill.moraleDelta ?? 0));
+      rep.trained = true;
+      rep.condAfter = p.condition;
       continue;
     }
     const cost = drill.cost * (1.25 - p.skills.stamina / 200);
-    if (p.condition < cost + 5) continue;
+    if (p.condition < Math.min(cost + 5, EXHAUSTED)) {
+      rep.skipped = 'tooTired';
+      continue;
+    }
     const condFactor = 0.5 + 0.5 * (p.condition / 100);
+    // entrenar agotado puede lesionar
+    const exhausted = p.condition < EXHAUSTED;
     p.condition = Math.max(0, p.condition - cost);
+    rep.trained = true;
+    if (exhausted && rng.chance(0.15 + (EXHAUSTED - condBefore) * 0.012)) {
+      p.injuryDays = rng.int(1, 6);
+      rep.injuredDays = p.injuryDays;
+    }
 
     const ovr = overall(p);
     const gap = Math.max(0, p.potential - ovr);
@@ -59,13 +101,14 @@ export function train(rng: Rng, players: Player[], drill: Drill, facilityBonus: 
       const gkSkill = s === 'reflexes' || s === 'handling';
       if (gkSkill !== (p.position === 'GK') && !['positioning', 'pace', 'strength', 'stamina'].includes(s)) continue;
       const pts = drill.gain * ageF * gapF * rarityF * moraleF * condFactor * facilityBonus * (0.7 + rng.next() * 0.6);
-      const cur = (p.trainingProgress[s] ?? 0) + pts;
-      let val = p.skills[s];
-      let progress = cur;
+      const before = p.trainingProgress[s] ?? 0;
+      const startVal = p.skills[s];
+      const beforePct = (before / progressNeeded(startVal)) * 100;
+      let val = startVal;
+      let progress = before + pts;
       // cuanto más alta la habilidad, más cuesta subirla
-      const needed = 100 + Math.max(0, val - 60) * 4;
-      while (progress >= needed && val < 99) {
-        progress -= needed;
+      while (progress >= progressNeeded(val) && val < 99) {
+        progress -= progressNeeded(val);
         val++;
       }
       if (val !== p.skills[s]) {
@@ -73,7 +116,10 @@ export function train(rng: Rng, players: Player[], drill: Drill, facilityBonus: 
         gains.push({ playerId: p.id, skill: s, newValue: val });
       }
       p.trainingProgress[s] = progress;
+      rep.progress.push({ skill: s, before: beforePct, after: (progress / progressNeeded(val)) * 100, value: val, up: val - startVal });
     }
+    rep.ovrAfter = overall(p);
+    rep.condAfter = p.condition;
   }
   return gains;
 }
