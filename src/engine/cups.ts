@@ -15,6 +15,7 @@
 import { addNews, baseQualityForLevel, DAY, HOUR, type GameState } from './career';
 import { clubInfo, clubQuality, type ExtClub } from './clubs';
 import { initialsOf, randomIdentity } from './design';
+import { changeMood, record } from './finance';
 import { CLUB_COLORS, randomClubName, shortName } from './names';
 import { Rng } from './rng';
 import { CUP_DAYS, cupHour } from './schedule';
@@ -104,7 +105,8 @@ export function fixtureDay(f: Fixture): number {
 function pay(s: GameState, cup: Cup, amount: number, reason: string) {
   if (amount <= 0) return;
   const money = Math.round(amount * cup.level);
-  s.clubs[s.humanClubId].money += money;
+  record(s, 'prize', money);
+  if (reason === 'champion') changeMood(s, cup.id === 'elite' ? 20 : 12);
   addNews(s, 'cupPrize', { cup: cup.id, reason, money });
 }
 

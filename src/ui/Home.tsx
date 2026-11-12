@@ -10,6 +10,7 @@ import type { CrestDesign, Fixture } from '../engine/types';
 import { useTicker } from './hooks';
 import { OpponentReport } from './OpponentReport';
 import { preMatchTips } from '../engine/advice';
+import { finance, moodLabel } from '../engine/finance';
 import { Resources } from './Resources';
 import { MyCalledPlayers, MyIntlMatches } from './National';
 import { RecoveryInfo } from './Recovery';
@@ -174,6 +175,12 @@ export function Home() {
           <div className="col small" style={{ gap: 8 }}>
             <div>💪 {t('home.teamStrength')}: <b>{squadOverall(g, club.id)}</b></div>
             <div><RecoveryInfo compact /></div>
+            <button className="link-btn" onClick={() => go('finance')}>
+              📣 {t('fans.title')}: {t(`fans.labels.${moodLabel(finance(g).mood)}`)} · {club.fans.toLocaleString()}
+            </button>
+            {(['main', 'stadium', 'kit'] as const).some((sl) => !finance(g).sponsors[sl]) && (
+              <button className="link-btn warn" onClick={() => go('finance')}>{t('sponsors.alert')}</button>
+            )}
             {tired > 0 && <div className="warn">⚠️ {t('home.lowCondition', { n: tired })}</div>}
             {injured > 0 && <div className="bad">🩹 {t('home.injuredCount', { n: injured })}</div>}
             {suspended > 0 && <div className="bad">🟥 {t('home.suspendedCount', { n: suspended })}</div>}

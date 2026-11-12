@@ -76,7 +76,9 @@ export interface MatchTeamInput {
   /** Si es true, la IA toma decisiones durante el partido (cambios, mentalidad). */
   aiControlled: boolean;
   /** Probabilidad (0-1) de que el técnico de la IA ajuste su plan contra el rival. */
-  adaptChance?: number;  /** Estética (camisetas y escudo); no afecta la simulación. */
+  adaptChance?: number;  /** Empuje de la hinchada para el local (1 = nada; por defecto 1.03). */
+  homeBoost?: number;
+  /** Estética (camisetas y escudo); no afecta la simulación. */
   kits?: ClubKits;
   crest?: CrestDesign;
 }
@@ -280,7 +282,7 @@ export class MatchSim {
     const cond = conditionFactor(sp.cond);
     const morale = 0.92 + 0.16 * (sp.p.morale / 100);
     const injured = sp.injured ? 0.6 : 1;
-    const home = sp.side === 0 ? 1.03 : 1;
+    const home = sp.side === 0 ? (this.teams[0].input.homeBoost ?? 1.03) : 1;
     return fam * cond * morale * injured * home;
   }
 

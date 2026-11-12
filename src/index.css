@@ -347,3 +347,13 @@ input:focus, select:focus { border-color: var(--accent); }
 .progress-dual i.old { left: 0; background: var(--accent2); opacity: 0.55; }
 .progress-dual i.new { background: var(--good); }
 .slot .tired-pos { position: absolute; top: -6px; left: -8px; font-size: 0.8rem; }
+.fin-row { display: grid; grid-template-columns: minmax(120px, 190px) 1fr 80px; gap: 10px; align-items: center; }
+.fin-track { height: 10px; border-radius: 99px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.fin-track i { display: block; height: 100%; border-radius: 4px; }
+.legend-sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: middle; margin-right: 4px; }
+.offer { padding: 8px 10px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+.style-tag { font-size: 0.62rem; font-weight: 800; padding: 1px 6px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+.style-tag.safe { background: #22d3a622; color: var(--accent); }
+.style-tag.balanced { background: #60a5fa22; color: #60a5fa; }
+.style-tag.risky { background: #ffb02022; color: var(--accent3); }
+@media (max-width: 600px) { .fin-row { grid-template-columns: 110px 1fr 70px; } }

@@ -1,5 +1,5 @@
-import { humanClub, now, squadOf, type GameState } from '../engine/career';
-import { canUpgrade, FACILITY_KINDS, MAX_FACILITY_LEVEL, STADIUM_CAPACITY, startUpgrade, upgradeCost, upgradeDurationMs } from '../engine/facilities';
+import { humanClub, now, squadOf, upgradeFacility, type GameState } from '../engine/career';
+import { canUpgrade, FACILITY_KINDS, MAX_FACILITY_LEVEL, STADIUM_CAPACITY, upgradeCost, upgradeDurationMs } from '../engine/facilities';
 import type { FacilityKind } from '../engine/types';
 import { duration, money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
@@ -32,7 +32,10 @@ export function Club() {
     <div className="col" style={{ gap: 16 }}>
       <h1>{t('club.title')}</h1>
       <div className="card">
-        <div className="card-title"><h3>{t('club.finances')}</h3></div>
+        <div className="card-title">
+          <h3>{t('club.finances')}</h3>
+          <button className="btn sm accent" onClick={() => useGame.getState().go('finance')}>💰 {t('nav.finance')} →</button>
+        </div>
         <div className="grid3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
           <Stat label={t('common.money')} value={money(club.money)} color="var(--accent3)" />
           <Stat label={t('club.weeklyWages')} value={money(wages)} />
@@ -48,7 +51,7 @@ export function Club() {
             <FacilityCard key={k} k={k} g={g} onUpgrade={() => {
               let err: string | null = null;
               mutate((s) => {
-                err = startUpgrade(humanClub(s), k, now(s));
+                err = upgradeFacility(s, k);
               });
               if (err) toast(err === 'noMoney' ? t('club.noMoney') : err, 'bad');
             }} />

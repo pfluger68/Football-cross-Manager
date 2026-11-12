@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { humanClub, squadOf, trainSquad } from '../engine/career';
+import { applyItem, humanClub, squadOf, trainSquad } from '../engine/career';
 import { overall, positionLine, POSITION_ORDER } from '../engine/player';
 import type { Player } from '../engine/types';
 import { DRILLS } from '../engine/training';
@@ -145,6 +145,25 @@ export function Training() {
               ))}
             </div>
             <div className="tiny muted">💡 {t(`training.tips.${drill}`)}</div>
+            {squad.some((p) => exhausted(p)) && (
+              <button
+                className="btn sm"
+                style={{ alignSelf: 'flex-start' }}
+                disabled={g.items.rest <= 0}
+                onClick={() => {
+                  let used = 0;
+                  mutate((s) => {
+                    for (const p of squad.filter((x) => exhausted(x)).sort((a, b) => a.condition - b.condition)) {
+                      if (s.items.rest <= 0) break;
+                      if (applyItem(s, 'rest', p.id)) used++;
+                    }
+                  });
+                  toast(t('training.restedToast', { n: used }), 'good');
+                }}
+              >
+                🔋 {t('training.restExhausted', { n: squad.filter((x) => exhausted(x)).length, items: g.items.rest })}
+              </button>
+            )}
           </div>
           <button className="btn primary" disabled={!selected.size} onClick={() => run()}>
             {DRILL_ICON[drill]} {t('training.train')} ({selected.size})

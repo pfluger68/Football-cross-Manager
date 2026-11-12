@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fullRecoveryIn, humanClub, listForSale, quickSell, releasePlayer } from '../engine/career';
+import { applyItem, fullRecoveryIn, humanClub, listForSale, quickSell, releasePlayer } from '../engine/career';
 import { quickSalePrice } from '../engine/market';
 import { overall, playerValue } from '../engine/player';
 import { potentialRange } from '../engine/youth';
@@ -68,6 +68,21 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
         <div className="small" style={{ marginTop: 8 }}>
           🌍 {t('intl.caps', { caps: p.intl.caps, goals: p.intl.goals })}
           {p.intl.honors.length > 0 && <span> · 🏆 {p.intl.honors.map((h) => `${t(`intl.${h.split(':')[0]}`)} (${t('common.season', { n: h.split(':')[1] })})`).join(', ')}</span>}
+        </div>
+      )}
+      {mine && (
+        <div className="row wrap" style={{ marginTop: 10, gap: 6 }}>
+          <button className="btn sm" disabled={g.items.rest <= 0 || p.condition >= 100} onClick={() => mutate((s) => applyItem(s, 'rest', p.id))}>
+            🔋 {t('items.rest')} +25 · ×{g.items.rest}
+          </button>
+          <button className="btn sm" disabled={g.items.morale <= 0 || p.morale >= 100} onClick={() => mutate((s) => applyItem(s, 'morale', p.id))}>
+            📣 {t('items.morale')} +20 · ×{g.items.morale}
+          </button>
+          {p.injuryDays > 0 && (
+            <button className="btn sm" disabled={g.items.medic <= 0} onClick={() => mutate((s) => applyItem(s, 'medic', p.id))}>
+              🩺 {t('items.medic')} −3d · ×{g.items.medic}
+            </button>
+          )}
         </div>
       )}
       {p.injuryDays > 0 && <div className="bad small" style={{ marginTop: 8 }}>🩹 {t('common.injured')}: {t('common.days', { n: p.injuryDays })}</div>}

@@ -5,6 +5,7 @@ import { useGame } from './store/game';
 import { cloudEnabled } from './cloud/client';
 import { Login } from './ui/Login';
 import { Club } from './ui/Club';
+import { FinanceScreen } from './ui/Finance';
 import { Crest, Icon, Toasts } from './ui/common';
 import { Home } from './ui/Home';
 import { League } from './ui/League';
@@ -18,7 +19,7 @@ import { TacticsScreen } from './ui/Tactics';
 import { Training } from './ui/Training';
 import type { Screen } from './store/game';
 
-const NAV: Screen[] = ['home', 'squad', 'tactics', 'training', 'league', 'market', 'club', 'settings'];
+const NAV: Screen[] = ['home', 'squad', 'tactics', 'training', 'league', 'market', 'club', 'finance', 'settings'];
 const MOBILE_NAV: Screen[] = ['home', 'squad', 'tactics', 'training', 'league', 'market', 'club'];
 
 export default function App() {
@@ -91,6 +92,7 @@ export default function App() {
       case 'league': return <League />;
       case 'market': return <Market />;
       case 'club': return <Club />;
+      case 'finance': return <FinanceScreen />;
       case 'settings': return <Settings />;
       case 'report': return <Report />;
       default: return <Home />;
@@ -123,7 +125,7 @@ export default function App() {
             </div>
           </div>
           <div className="row">
-            <span className="chip money">💰 {money(club.money)}</span>
+            <button className="chip money" style={{ cursor: 'pointer' }} onClick={() => go('finance')} title={t('nav.finance')}>💰 {money(club.money)}</button>
             <button className="btn sm ghost" onClick={() => go('settings')} aria-label={t('nav.settings')}>
               <Icon name="settings" className="nav-ico" />
             </button>

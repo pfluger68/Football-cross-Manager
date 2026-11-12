@@ -4,6 +4,8 @@
  * Todo vive en un único objeto `GameState` serializable (se guarda en el navegador
  * y, en la fase online, en el servidor).
  */
+import { changeMood, dailySponsorIncome, homeSupport, fansAfterMatch, finance, generateOffers, marketingActive, moodAttendance, record, sponsorsSeasonEnd, sponsorWinBonus, TICKET, type FinanceState } from './finance';
+import { startUpgrade, type UpgradeError } from './facilities';
 import { defaultFacilities, processUpgrades, recoveryIntervalMs, recoveryPerHour, STADIUM_CAPACITY, trainingBonus } from './facilities';
 import { aiReact, generateAuctions, generateFreeAgents, settle, type Auction, type FreeAgent } from './market';
 import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
@@ -21,7 +23,7 @@ import { cupHour } from './schedule';
 import { processYouth, type YouthAcademy } from './youth';
 import { CALLUP_DAY, createIntl, INTL_HOUR, intlKindFor, playIntlDay, type IntlState } from './national';
 import { DRILLS, train, type TrainingGain, type TrainingReport } from './training';
-import type { Club, ClubKits, CrestDesign, Fixture, Lineup, Player, TableRow, Tactics } from './types';
+import type { Club, ClubKits, CrestDesign, FacilityKind, Fixture, Lineup, Player, TableRow, Tactics } from './types';
 
 export const HOUR = 3600_000;
 export const DAY = 24 * HOUR;
@@ -116,6 +118,30 @@ export interface GameState {
   recoveryAnchor?: number;
   /** Torneo de selecciones de la temporada (Copa del Mundo o continentales). */
   intl?: IntlState;
+  /** Finanzas: libro, sponsors, entradas e hinchada. */
+  finance?: FinanceState;
+}
+
+/** Cuánto empuja tu hinchada de local: estadio lleno y ánimo alto = más apoyo. */
+export function expectedHomeSupport(s: GameState): number {
+  const club = humanClub(s);
+  const fin = finance(s);
+  const cap = STADIUM_CAPACITY[club.facilities.stadium.level];
+  const fill = (club.fans * moodAttendance(fin.mood) * TICKET[fin.ticket].attendance) / cap;
+  return homeSupport(fill, fin.mood);
+}
+
+/** Mejora de instalación (registrada en finanzas). */
+export function upgradeFacility(s: GameState, kind: FacilityKind): UpgradeError | null {
+  const club = humanClub(s);
+  const before = club.money;
+  const err = startUpgrade(club, kind, now(s));
+  if (!err) {
+    const cost = before - club.money;
+    club.money = before;
+    record(s, 'facilities', -cost);
+  }
+  return err;
 }
 
 // ------------------------------------------------------------------ helpers
@@ -316,6 +342,7 @@ export function newGame(o: NewGameOptions): GameState {
   saveRng(s, rng);
   createCups(s);
   createIntl(s);
+  finance(s).offers = generateOffers(s);
   refreshMarket(s, true);
   processYouth(s);
   addNews(s, 'welcome', { club: o.clubName, manager: o.managerName });
@@ -450,6 +477,7 @@ export function createMatch(s: GameState, f: Fixture, humanWatching: boolean): M
   const h = s.humanClubId;
   const home = matchInput(s, f.homeId, !(humanWatching && f.homeId === h), f.awayId === h);
   const away = matchInput(s, f.awayId, !(humanWatching && f.awayId === h), f.homeId === h);
+  if (f.homeId === h) home.homeBoost = expectedHomeSupport(s);
   return new MatchSim(home, away, seed);
 }
 
@@ -529,17 +557,39 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Re
   if (home) {
     const cap = STADIUM_CAPACITY[home.facilities.stadium.level];
     const stageF = f.stage ? STAGE_GATE[f.stage] : 1;
-    const attendance = Math.min(cap, Math.round(home.fans * (0.75 + rng.next() * 0.35) * Math.min(1.6, stageF)));
-    const ticket = Math.round((18 + 3 * s.leagueLevel) * stageF);
-    const shop = Math.round(attendance * (2 + 1.5 * (home.facilities.shop.level - 1)));
-    home.money += attendance * ticket + shop;
-    if (f.homeId === human) addNews(s, 'gate', { attendance, money: attendance * ticket + shop });
+    if (f.homeId === human) {
+      // tu club: la asistencia depende de los hinchas, su ánimo y el precio de las entradas
+      const fin = finance(s);
+      const tk = TICKET[fin.ticket];
+      const attendance = Math.min(cap, Math.round(home.fans * moodAttendance(fin.mood) * tk.attendance * (0.9 + rng.next() * 0.2) * Math.min(1.6, stageF)));
+      const ticket = Math.round((18 + 3 * s.leagueLevel) * stageF * tk.price);
+      const shop = Math.round(attendance * (2 + 1.5 * (home.facilities.shop.level - 1)));
+      record(s, 'gate', attendance * ticket);
+      record(s, 'shop', shop);
+      fin.lastGate = { attendance, capacity: cap };
+      changeMood(s, tk.mood);
+      addNews(s, 'gate', { attendance, money: attendance * ticket + shop });
+    } else {
+      const attendance = Math.min(cap, Math.round(home.fans * (0.75 + rng.next() * 0.35) * Math.min(1.6, stageF)));
+      const ticket = Math.round((18 + 3 * s.leagueLevel) * stageF);
+      home.money += attendance * ticket + Math.round(attendance * 2);
+    }
   }
 
-  // hinchas: suben si ganás, bajan si perdés
+  // hinchas: suben si ganás, bajan si perdés (en tu club, según el ánimo de la hinchada)
   for (const [cid, g, c] of [[f.homeId, hg, ag], [f.awayId, ag, hg]] as [string, number, number][]) {
     const club = s.clubs[cid];
-    if (club) club.fans = Math.max(1000, Math.round(club.fans * (g > c ? 1.02 : g < c ? 0.992 : 1.004)));
+    if (!club) continue;
+    if (cid === human) {
+      const res = g > c ? 'W' : g < c ? 'L' : 'D';
+      const fin = finance(s);
+      club.fans = fansAfterMatch(club.fans, res, fin.mood, marketingActive(s));
+      changeMood(s, res === 'W' ? 3 + (g - c >= 3 ? 2 : 0) : res === 'L' ? -3 - (c - g >= 3 ? 2 : 0) : 0);
+      if (res === 'W') sponsorWinBonus(s);
+      // la hinchada contagia (o pesa) al plantel
+      const delta = fin.mood >= 80 ? 1 : fin.mood < 20 ? -2 : fin.mood < 40 ? -1 : 0;
+      if (delta) for (const p of squadOf(s, cid)) p.morale = Math.max(5, Math.min(100, p.morale + delta));
+    } else club.fans = Math.max(1000, Math.round(club.fans * (g > c ? 1.02 : g < c ? 0.992 : 1.004)));
   }
 
   // recompensa de objetos por ganar (siempre gratis: nada de pagar para ganar)
@@ -628,9 +678,17 @@ function newDayTasks(s: GameState, days: number) {
           if (p.injuryDays === 0 && club.isHuman) addNews(s, 'recovered', { player: `${p.firstName} ${p.lastName}` });
         }
       }
-      // sueldos (diarios) y sponsor
+      // sueldos (diarios) y sponsors
       const wages = club.playerIds.reduce((acc, id) => acc + (s.players[id]?.wage ?? 0), 0) / 7;
-      club.money += Math.round(25_000 * s.leagueLevel * (club.isHuman ? 1 : 1) - wages);
+      if (club.isHuman) {
+        record(s, 'wages', -Math.round(wages));
+        dailySponsorIncome(s);
+        // una hinchada enojada se va alejando; una eufórica atrae gente nueva
+        const mood = finance(s).mood;
+        club.fans = Math.max(1000, Math.round(club.fans * (mood < 20 ? 0.996 : mood >= 80 ? 1.003 : 1) * (marketingActive(s) ? 1.012 : 1)));
+        // el ánimo vuelve de a poco a la normalidad
+        changeMood(s, mood > 60 ? -0.5 : mood < 50 ? 0.5 : 0);
+      } else club.money += Math.round(25_000 * s.leagueLevel - wages);
     }
   }
 }
@@ -827,7 +885,7 @@ function resolveAuctions(s: GameState): boolean {
       const p = s.players[a.player.id];
       if (winner === 'ai' || (winner === 'none' && a.aiMax >= a.startPrice)) {
         const price = Math.max(a.currentBid, a.startPrice);
-        club.money += price;
+        record(s, 'sales', price);
         club.playerIds = club.playerIds.filter((id) => id !== a.player.id);
         removeFromLineup(club, a.player.id);
         delete s.players[a.player.id];
@@ -838,7 +896,7 @@ function resolveAuctions(s: GameState): boolean {
       return false;
     }
     if (winner === 'human' && club.money >= a.currentBid) {
-      club.money -= a.currentBid;
+      record(s, 'transfers', -a.currentBid);
       signPlayer(s, a.player);
       addNews(s, 'auctionWon', { player: `${a.player.firstName} ${a.player.lastName}`, money: a.currentBid });
     } else if (a.leader === 'human' || (winner === 'ai' && a.bids > 0 && a.leader !== null)) {
@@ -892,7 +950,7 @@ export function releasePlayer(s: GameState, playerId: string) {
   const p = s.players[playerId];
   if (!p) return;
   // indemnización: medio año de sueldo por año de contrato restante (simplificado)
-  club.money -= Math.round(p.wage * 4 * Math.max(1, p.contractYears));
+  record(s, 'compensation', -Math.round(p.wage * 4 * Math.max(1, p.contractYears)));
   club.playerIds = club.playerIds.filter((id) => id !== playerId);
   removeFromLineup(club, playerId);
   delete s.players[playerId];
@@ -916,7 +974,10 @@ export function endSeason(s: GameState) {
     s.leagueLevel--;
   }
   const prize = Math.round((LEAGUE_SIZE + 1 - pos) * 60_000 * oldLevel);
-  club.money += prize;
+  record(s, 'prize', prize);
+  // la hinchada vive la temporada
+  changeMood(s, outcome === 'champion' ? 20 : outcome === 'promoted' ? 15 : outcome === 'relegated' ? -25 : pos <= LEAGUE_SIZE / 2 ? 3 : -6);
+  sponsorsSeasonEnd(s, pos, outcome === 'relegated');
   s.history.push({ season: s.season, level: oldLevel, position: pos, outcome });
   addNews(s, 'seasonEnd', { position: pos, prize, outcome });
   // clasificación a las copas de la temporada siguiente
@@ -992,7 +1053,7 @@ export function quickSell(s: GameState, playerId: string): number {
   const p = s.players[playerId];
   if (!p || !club.playerIds.includes(playerId)) return 0;
   const price = Math.round((playerValue(p) * 0.6) / 5_000) * 5_000;
-  club.money += price;
+  record(s, 'sales', price);
   club.playerIds = club.playerIds.filter((id) => id !== playerId);
   removeFromLineup(club, playerId);
   delete s.players[playerId];
@@ -1032,6 +1093,12 @@ export function rescheduleFixtures(s: GameState) {
 /** Partidas guardadas antes de las copas: se agregan para la temporada actual. */
 export function ensureCups(s: GameState) {
   if (!s.ext) s.ext = {};
+  // finanzas: partidas viejas sin ofertas de sponsors
+  const fin = finance(s);
+  if (!fin.offers.length && Object.keys(fin.sponsors).length < 3) {
+    const free = (['main', 'stadium', 'kit'] as const).filter((sl) => !fin.sponsors[sl]);
+    for (const sl of free) fin.offers.push(...generateOffers(s, sl));
+  }
   // partidas existentes: si corresponde torneo de selecciones y todavía hay tiempo, se arma
   if (!s.intl && intlKindFor(s.season, s.leagueLevel) && s.day < CALLUP_DAY) createIntl(s);
   if (s.cups) {

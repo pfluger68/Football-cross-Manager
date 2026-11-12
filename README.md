@@ -13,6 +13,8 @@ instalaciones que se mejoran con el tiempo y partidos en 2D en vivo.
   en adelante; descienden 2 (desde la División 2).
 - **Copas** (desde la División 2): Copa Élite (1º-3º), Copa Continental (4º-6º) y Copa Nacional (1º-6º), con grupos, ida y vuelta,
   penales y premios por ronda. Ver [docs/COPAS.md](docs/COPAS.md).
+- **Finanzas e hinchada**: libro de ingresos y gastos, sponsors (seguros o arriesgados), precio de entradas,
+  inversiones, y una hinchada con ánimo que llena (o vacía) la cancha y empuja de local. Ver [docs/FINANZAS.md](docs/FINANZAS.md).
 - **Selecciones**: Copa del Mundo de Naciones (desde la División 4) y copas continentales (desde la 6), alternadas
   por temporada. Tus mejores jugadores pueden ser convocados; mirás sus partidos en vivo y les das aliento.
   Ver [docs/SELECCIONES.md](docs/SELECCIONES.md).

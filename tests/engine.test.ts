@@ -329,3 +329,24 @@ describe('cansancio en partidos', () => {
     expect(l).toBeGreaterThan(w * 2);
   }, 60_000);
 });
+
+describe('finanzas e hinchada', () => {
+  it('registra ingresos y gastos, y los sponsors pagan por día', async () => {
+    const { finance, signSponsor, seasonTotals } = await import('../src/engine/finance');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 41 });
+    const fin = finance(s);
+    expect(fin.offers.length).toBe(9);
+    const safe = fin.offers.find((o) => o.slot === 'main' && o.style === 'safe')!;
+    expect(signSponsor(s, safe.id)).toBe(true);
+    for (let d = 0; d < 3; d++) advanceDay(s);
+    const tot = seasonTotals(s);
+    expect(tot.sponsor).toBeGreaterThanOrEqual(safe.perDay * 3);
+    expect(tot.wages).toBeLessThan(0);
+  }, 60_000);
+
+  it('una hinchada contenta llena más el estadio y empuja más de local', async () => {
+    const { homeSupport, moodAttendance } = await import('../src/engine/finance');
+    expect(moodAttendance(90)).toBeGreaterThan(moodAttendance(15));
+    expect(homeSupport(1, 90)).toBeGreaterThan(homeSupport(0.4, 15));
+  });
+});

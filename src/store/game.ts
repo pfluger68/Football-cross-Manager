@@ -60,7 +60,7 @@ function lsSet(k: string, v: string | null) {
   }
 }
 
-export type Screen = 'home' | 'squad' | 'tactics' | 'training' | 'league' | 'market' | 'club' | 'settings' | 'match' | 'report';
+export type Screen = 'home' | 'squad' | 'tactics' | 'training' | 'league' | 'market' | 'club' | 'finance' | 'settings' | 'match' | 'report';
 
 export interface Toast {
   id: number;
