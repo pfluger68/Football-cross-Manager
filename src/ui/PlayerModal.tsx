@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { humanClub, listForSale, quickSell, releasePlayer } from '../engine/career';
+import { fullRecoveryIn, humanClub, listForSale, quickSell, releasePlayer } from '../engine/career';
 import { quickSalePrice } from '../engine/market';
 import { overall, playerValue } from '../engine/player';
 import { potentialRange } from '../engine/youth';
 import { SKILL_GROUPS, type Skill } from '../engine/types';
-import { money, t } from '../i18n';
+import { duration, money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { Bar, Nat, Modal, Ovr, Pos, Rarity, Stars } from './common';
 import { cm } from './OpponentReport';
+import { PositionMap, RecentForm, SkillRadar } from './PlayerVisuals';
 
 
 export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: () => void; readOnly?: boolean }) {
@@ -48,11 +49,34 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
         <Info label={t('common.potential')} value={potLo === potHi ? `${potHi}` : `${potLo}-${potHi}`} />
         <Info label={t('common.value')} value={money(playerValue(p))} />
         <Info label={t('common.wage')} value={money(p.wage)} />
-        <Info label={t('common.cond')} value={`${Math.round(p.condition)}%`} />
+        <Info
+          label={t('common.cond')}
+          value={
+            <span className="col" style={{ gap: 0, alignItems: 'center' }}>
+              {Math.round(p.condition)}%
+              {mine && (
+                <span className="tiny muted" style={{ fontWeight: 500 }}>
+                  {p.condition >= 100 ? t('recovery.isFull') : t('recovery.full', { time: duration(fullRecoveryIn(g, p)) })}
+                </span>
+              )}
+            </span>
+          }
+        />
         <Info label={t('common.morale')} value={`${Math.round(p.morale)}%`} />
       </div>
       {p.injuryDays > 0 && <div className="bad small" style={{ marginTop: 8 }}>🩹 {t('common.injured')}: {t('common.days', { n: p.injuryDays })}</div>}
       {p.suspensionMatches > 0 && <div className="bad small">🟥 {t('common.suspended')}</div>}
+
+      <div className="grid2" style={{ marginTop: 14, alignItems: 'center' }}>
+        <div className="card flat" style={{ padding: 10, display: 'grid', placeItems: 'center' }}>
+          <SkillRadar p={p} />
+        </div>
+        <div className="card flat" style={{ padding: 12 }}>
+          <h3 style={{ marginBottom: 8 }}>{t('player.positions')}</h3>
+          <PositionMap p={p} />
+          <div className="tiny muted" style={{ marginTop: 6 }}>{t('player.positionsHint')}</div>
+        </div>
+      </div>
 
       <div className="grid2" style={{ marginTop: 14 }}>
         {(Object.keys(SKILL_GROUPS) as (keyof typeof SKILL_GROUPS)[])
@@ -79,7 +103,13 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
       </div>
 
       <div className="card flat" style={{ marginTop: 14, padding: 12 }}>
-        <h3 style={{ marginBottom: 6 }}>{t('squad.seasonStats')}</h3>
+        <div className="row between wrap" style={{ marginBottom: 8 }}>
+          <h3>{t('squad.seasonStats')}</h3>
+          <div className="row" style={{ gap: 8 }}>
+            <span className="tiny muted">{t('player.lastRatings')}</span>
+            <RecentForm p={p} />
+          </div>
+        </div>
         <div className="row" style={{ justifyContent: 'space-around' }}>
           <Info label={t('squad.apps')} value={p.stats.apps} />
           <Info label={t('squad.goals')} value={p.stats.goals} />

@@ -7,6 +7,7 @@ import type { TrainingGain } from '../engine/training';
 import { t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { Bar, Pos, StatusIcons } from './common';
+import { RecoveryInfo } from './Recovery';
 
 const DRILL_ICON: Record<string, string> = {
   attack: '🎯', passing: '🎯', defense: '🛡️', positional: '🧠', physical: '🏃', goalkeeping: '🧤', recovery: '🧘',
@@ -97,6 +98,7 @@ export function Training() {
       <div className="section">
         <h1>{t('training.title')}</h1>
         <div className="muted small">{t('training.desc')}</div>
+        <div style={{ marginTop: 8 }}><RecoveryInfo /></div>
       </div>
       <div className="grid3 section" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
         {DRILLS.map((d) => (

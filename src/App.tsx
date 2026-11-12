@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { humanClub, sync } from './engine/career';
+import { humanClub, nextRecoveryIn, sync } from './engine/career';
 import { money, t } from './i18n';
 import { useGame } from './store/game';
 import { cloudEnabled } from './cloud/client';
@@ -36,12 +36,18 @@ export default function App() {
     useGame.getState().initAuth();
   }, []);
 
-  // reloj: cada 30 s sincroniza (recuperación, mejoras, partidos de hora fija)
+  // reloj: cada 30 s sincroniza (mejoras, subastas, partidos de hora fija) y, en cuanto
+  // toca un punto de recuperación de condición, lo aplica (se ve en vivo en las barras)
   useEffect(() => {
+    let last = Date.now();
     const id = window.setInterval(() => {
       const st = useGame.getState();
-      if (st.game && !st.live) st.mutate((g) => sync(g));
-    }, 30_000);
+      if (!st.game || st.live) return;
+      if (Date.now() - last >= 30_000 || nextRecoveryIn(st.game) <= 0) {
+        last = Date.now();
+        st.mutate((g) => sync(g));
+      }
+    }, 2_000);
     return () => window.clearInterval(id);
   }, []);
 

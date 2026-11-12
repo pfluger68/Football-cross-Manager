@@ -59,7 +59,8 @@ export function generateAuctions(rng: Rng, baseQuality: number, scouting: number
       startPrice,
       currentBid: 0,
       leader: null,
-      endsAt: now + (8 + i * 9 + rng.int(0, 6)) * 60_000,
+      // finales escalonados: siempre hay subastas por terminar pronto y otras más largas
+      endsAt: now + (10 + rng.int(0, 230)) * 60_000,
       aiMax,
       bids: 0,
       leaderName: rng.pick(aiClubNames),

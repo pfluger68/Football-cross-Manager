@@ -4,7 +4,7 @@
  * Todo vive en un único objeto `GameState` serializable (se guarda en el navegador
  * y, en la fase online, en el servidor).
  */
-import { defaultFacilities, processUpgrades, recoveryPerHour, STADIUM_CAPACITY, trainingBonus } from './facilities';
+import { defaultFacilities, processUpgrades, recoveryIntervalMs, recoveryPerHour, STADIUM_CAPACITY, trainingBonus } from './facilities';
 import { aiReact, generateAuctions, generateFreeAgents, settle, type Auction, type FreeAgent } from './market';
 import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
 import { CLUB_COLORS, randomClubName, shortName } from './names';
@@ -111,6 +111,8 @@ export interface GameState {
   qualified?: Qualification;
   /** Cantera: candidatos juveniles y próxima camada. */
   youth?: YouthAcademy;
+  /** Reloj de recuperación de condición del plantel propio. */
+  recoveryAnchor?: number;
 }
 
 // ------------------------------------------------------------------ helpers
@@ -485,6 +487,7 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Re
     p.stats.goals += pr.goals;
     p.stats.assists += pr.assists;
     p.stats.ratingSum += pr.rating;
+    p.recent = [...(p.recent ?? []), Math.round(pr.rating * 10) / 10].slice(-5);
     if (pr.yellow) {
       p.stats.yellow += pr.yellow >= 2 ? 0 : 1;
       p.yellowCards += pr.yellow >= 2 ? 0 : 1;
@@ -599,6 +602,7 @@ export function simulateRound(s: GameState, round: number) {
 function recover(s: GameState, hours: number) {
   if (hours <= 0) return;
   for (const club of Object.values(s.clubs)) {
+    if (club.isHuman) continue; // el plantel propio usa el reloj de recuperación (applyRecovery)
     const rate = recoveryPerHour(club);
     for (const pid of club.playerIds) {
       const p = s.players[pid];
@@ -633,6 +637,7 @@ export function sync(s: GameState): void {
   const t = now(s);
   const hours = (t - s.lastSync) / HOUR;
   if (hours > 0) recover(s, Math.min(hours, 72));
+  applyRecovery(s);
   s.lastSync = t;
 
   for (const club of Object.values(s.clubs)) {
@@ -641,6 +646,7 @@ export function sync(s: GameState): void {
   }
 
   resolveAuctions(s);
+  refreshMarket(s);
   processYouth(s);
 
   if (s.scheduleMode === 'fixed') {
@@ -729,17 +735,57 @@ export function aiClubNames(s: GameState): string[] {
   return Object.values(s.clubs).filter((c) => !c.isHuman).map((c) => c.name);
 }
 
+/** Subastas que siempre tiene que haber activas (para que el mercado nunca esté vacío). */
+export const MIN_AUCTIONS = 10;
+export const MIN_FREE_AGENTS = 6;
+
+/**
+ * Mercado: cada día se renuevan los jugadores libres, y en todo momento se reponen
+ * subastas para que siempre haya al menos MIN_AUCTIONS activas.
+ */
 export function refreshMarket(s: GameState, force = false) {
-  if (!force && s.marketDay === s.day) return;
   const rng = rngOf(s);
   const club = humanClub(s);
   const base = baseQualityForLevel(s.leagueLevel);
-  // las subastas en curso del humano se mantienen
-  s.auctions = s.auctions.filter((a) => a.leader === 'human' && a.endsAt > now(s));
-  s.auctions.push(...generateAuctions(rng, base, club.facilities.scouting.level, now(s), 6, aiClubNames(s)));
-  s.freeAgents = generateFreeAgents(rng, base, club.facilities.scouting.level, 8);
-  s.marketDay = s.day;
+  const t = now(s);
+  if (force || s.marketDay !== s.day) {
+    s.freeAgents = generateFreeAgents(rng, base, club.facilities.scouting.level, 8);
+    s.marketDay = s.day;
+  }
+  const active = s.auctions.filter((a) => !a.sellerIsHuman && a.endsAt > t).length;
+  if (active < MIN_AUCTIONS) s.auctions.push(...generateAuctions(rng, base, club.facilities.scouting.level, t, MIN_AUCTIONS - active, aiClubNames(s)));
+  if (s.freeAgents.length < MIN_FREE_AGENTS) s.freeAgents.push(...generateFreeAgents(rng, base, club.facilities.scouting.level, MIN_FREE_AGENTS - s.freeAgents.length));
   saveRng(s, rng);
+}
+
+/**
+ * Recuperación de condición del plantel propio: +1 punto por cada intervalo
+ * (20 min con Centro médico nivel 1). Devuelve cuántos puntos se aplicaron.
+ */
+export function applyRecovery(s: GameState): number {
+  const club = humanClub(s);
+  const t = now(s);
+  const step = recoveryIntervalMs(club);
+  if (!s.recoveryAnchor || s.recoveryAnchor > t) s.recoveryAnchor = t;
+  const ticks = Math.floor((t - s.recoveryAnchor) / step);
+  if (ticks <= 0) return 0;
+  s.recoveryAnchor += ticks * step;
+  for (const p of squadOf(s, club.id)) p.condition = Math.min(100, p.condition + ticks);
+  return ticks;
+}
+
+/** ms hasta el próximo punto de recuperación. */
+export function nextRecoveryIn(s: GameState): number {
+  const step = recoveryIntervalMs(humanClub(s));
+  const anchor = s.recoveryAnchor ?? now(s);
+  return Math.max(0, anchor + step - now(s));
+}
+
+/** ms hasta que un jugador esté al 100%. */
+export function fullRecoveryIn(s: GameState, p: Player): number {
+  const missing = Math.ceil(100 - p.condition);
+  if (missing <= 0) return 0;
+  return nextRecoveryIn(s) + (missing - 1) * recoveryIntervalMs(humanClub(s));
 }
 
 export function tickAuctions(s: GameState): boolean {
@@ -751,6 +797,10 @@ export function tickAuctions(s: GameState): boolean {
   }
   saveRng(s, rng);
   if (resolveAuctions(s)) changed = true;
+  // reponer subastas para que nunca falten jugadores en venta
+  const before = s.auctions.length;
+  refreshMarket(s);
+  if (s.auctions.length !== before) changed = true;
   return changed;
 }
 

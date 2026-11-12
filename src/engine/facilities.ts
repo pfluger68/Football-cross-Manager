@@ -72,7 +72,18 @@ export function trainingBonus(club: Club) {
   return 1 + 0.08 * (club.facilities.training.level - 1);
 }
 
-/** Recuperación de condición por hora. */
+/** Minutos base para recuperar 1 punto de condición. */
+export const RECOVERY_BASE_MINUTES = 20;
+
+/**
+ * Cada cuánto (ms) un jugador recupera 1 punto de condición.
+ * El Centro médico lo acelera un 10% por nivel (nivel 1: 20 min; nivel 8: ~12 min).
+ */
+export function recoveryIntervalMs(club: Club) {
+  return (RECOVERY_BASE_MINUTES * 60_000) / (1 + 0.1 * (club.facilities.medical.level - 1));
+}
+
+/** Recuperación de condición por hora (puntos). */
 export function recoveryPerHour(club: Club) {
-  return 1.6 * (1 + 0.1 * (club.facilities.medical.level - 1));
+  return 3_600_000 / recoveryIntervalMs(club);
 }

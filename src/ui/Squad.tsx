@@ -7,6 +7,7 @@ import { useGameState } from '../store/game';
 import { Bar, Nat, Ovr, Pos, Rarity, Stars, StatusIcons, Tabs } from './common';
 import { cm } from './OpponentReport';
 import { PlayerModal } from './PlayerModal';
+import { RecoveryInfo } from './Recovery';
 import { YouthAcademyView } from './Youth';
 
 type Filter = 'all' | 'GK' | 'DEF' | 'MID' | 'ATT';
@@ -43,8 +44,9 @@ function SquadList() {
     <div>
       <div className="row between wrap section">
         <h1>{t('squad.title')}</h1>
-        <div className="row small muted">
+        <div className="row wrap small muted">
           <span>{t('squad.players', { n: club.playerIds.length })}</span>·<span>{t('squad.wages', { money: money(wages) })}</span>
+          <RecoveryInfo />
         </div>
       </div>
       <Tabs

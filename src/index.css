@@ -318,3 +318,15 @@ input:focus, select:focus { border-color: var(--accent); }
 .card.locked { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 28px 18px; border-style: dashed; }
 .count-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--danger); color: #fff; font-size: 0.72rem; font-weight: 800; }
 .link-btn { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.pos-map { position: relative; width: 100%; aspect-ratio: 1 / 1.05; max-width: 260px; margin: 0 auto; border-radius: 10px; background: repeating-linear-gradient(0deg, #1f7a3f 0 12.5%, #1c7039 12.5% 25%); border: 1px solid rgba(255, 255, 255, 0.25); }
+.pos-dot { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; min-width: 38px; padding: 2px 4px; border-radius: 8px; font-weight: 800; line-height: 1.1; }
+.pos-dot .pos-lbl { font-size: 0.58rem; opacity: 0.9; }
+.pos-dot .pos-v { font-size: 0.8rem; font-family: Rajdhani, sans-serif; }
+.pos-dot.nat { background: var(--good); color: #0b1020; }
+.pos-dot.nat .pos-v { color: #0b1020 !important; }
+.pos-dot.alt { background: #38bdf8; color: #0b1020; }
+.pos-dot.alt .pos-v { color: #0b1020 !important; }
+.pos-dot.ok { background: rgba(11, 16, 32, 0.75); color: var(--text); }
+.pos-dot.bad { background: rgba(11, 16, 32, 0.55); color: var(--muted); }
+.rating-pill { display: inline-grid; place-items: center; min-width: 34px; padding: 2px 6px; border-radius: 7px; font-weight: 800; font-size: 0.75rem; color: #0b1020; font-family: Rajdhani, sans-serif; }
+.chip.recovery { gap: 6px; flex-wrap: wrap; white-space: normal; color: var(--text); }

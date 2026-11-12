@@ -224,3 +224,23 @@ describe('cantera', () => {
     expect(s.youth!.nextAt).toBeGreaterThan(Date.now() + s.timeOffset + YOUTH_INTERVAL - 2 * 24 * 3600_000);
   }, 60_000);
 });
+
+describe('recuperación y mercado', () => {
+  it('se recupera 1 punto de condición cada 20 minutos (Centro médico nivel 1)', async () => {
+    const { applyRecovery, humanClub, squadOf } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', seed: 21 });
+    const p = squadOf(s, humanClub(s).id)[0];
+    p.condition = 50;
+    s.recoveryAnchor = Date.now() + s.timeOffset - 61 * 60_000; // hace 61 minutos
+    expect(applyRecovery(s)).toBe(3);
+    expect(p.condition).toBe(53);
+  });
+
+  it('siempre hay al menos 10 subastas activas', async () => {
+    const { MIN_AUCTIONS, refreshMarket } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', seed: 22 });
+    s.auctions = [];
+    refreshMarket(s);
+    expect(s.auctions.length).toBeGreaterThanOrEqual(MIN_AUCTIONS);
+  });
+});

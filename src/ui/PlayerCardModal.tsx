@@ -3,6 +3,7 @@ import { SKILL_GROUPS, type Player } from '../engine/types';
 import { money, t } from '../i18n';
 import { Bar, Nat, Modal, Ovr, Pos, Rarity, Stars } from './common';
 import { cm } from './OpponentReport';
+import { PositionMap, SkillRadar } from './PlayerVisuals';
 
 /** Ficha de solo lectura (jugadores de mercado o rivales). */
 export function PlayerCardModal({ p, onClose }: { p: Player; onClose: () => void }) {
@@ -23,6 +24,15 @@ export function PlayerCardModal({ p, onClose }: { p: Player; onClose: () => void
         <button className="btn sm" onClick={onClose}>✕</button>
       </div>
       <div className="small muted" style={{ margin: '8px 0' }}>{t('common.value')}: {money(playerValue(p))}</div>
+      <div className="grid2" style={{ marginBottom: 14, alignItems: 'center' }}>
+        <div className="card flat" style={{ padding: 10, display: 'grid', placeItems: 'center' }}>
+          <SkillRadar p={p} />
+        </div>
+        <div className="card flat" style={{ padding: 12 }}>
+          <h3 style={{ marginBottom: 8 }}>{t('player.positions')}</h3>
+          <PositionMap p={p} />
+        </div>
+      </div>
       <div className="grid2">
         {(Object.keys(SKILL_GROUPS) as (keyof typeof SKILL_GROUPS)[])
           .filter((gname) => (p.position === 'GK') === (gname === 'goalkeeping') || gname === 'physical')

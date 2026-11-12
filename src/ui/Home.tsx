@@ -11,6 +11,7 @@ import { useTicker } from './hooks';
 import { OpponentReport } from './OpponentReport';
 import { preMatchTips } from '../engine/advice';
 import { Resources } from './Resources';
+import { RecoveryInfo } from './Recovery';
 
 export function newsText(n: NewsItem): string {
   const p: Record<string, string | number> = { ...n.params };
@@ -168,6 +169,7 @@ export function Home() {
           </div>
           <div className="col small" style={{ gap: 8 }}>
             <div>💪 {t('home.teamStrength')}: <b>{squadOverall(g, club.id)}</b></div>
+            <div><RecoveryInfo compact /></div>
             {tired > 0 && <div className="warn">⚠️ {t('home.lowCondition', { n: tired })}</div>}
             {injured > 0 && <div className="bad">🩹 {t('home.injuredCount', { n: injured })}</div>}
             {suspended > 0 && <div className="bad">🟥 {t('home.suspendedCount', { n: suspended })}</div>}

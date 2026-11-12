@@ -59,6 +59,8 @@ export interface Player {
   contractYears: number;
   /** Estadísticas de temporada */
   stats: PlayerSeasonStats;
+  /** Calificaciones de los últimos 5 partidos */
+  recent?: number[];
   shirt: number;
 }
 
