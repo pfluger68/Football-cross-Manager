@@ -16,7 +16,7 @@ import { Rng } from './rng';
 import { adaptChance, autoLineup, counterTactics, defaultTactics } from './tactics';
 import { scoutReport } from './scouting';
 import { clubInfo, clubQuality, clubSquad, clubTactics, type ExtClub } from './clubs';
-import { afterCupResult, createCups, enforceCupLocks, INTL_CUP_UNLOCK_LEVEL, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
+import { afterCupResult, createCups, CUP_UNLOCK_LEVEL, cupsUnlocked, enforceCupLocks, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
 import { cupHour } from './schedule';
 import { DRILLS, train, type TrainingGain } from './training';
 import type { Club, ClubKits, CrestDesign, Fixture, Lineup, Player, TableRow, Tactics } from './types';
@@ -25,7 +25,12 @@ export const HOUR = 3600_000;
 export const DAY = 24 * HOUR;
 export const SEASON_DAYS = 28;
 export const LEAGUE_SIZE = 14;
-export const PROMOTION_SPOTS = 3;
+/** Ascensos: 6 desde la División 1, 4 desde la División 2 en adelante. */
+export function promotionSpots(level: number): number {
+  return level === 1 ? 6 : 4;
+}
+/** @deprecated usar promotionSpots(nivel) */
+export const PROMOTION_SPOTS = 4;
 /** Descienden 2 (desde la División 2 en adelante). */
 export const RELEGATION_SPOTS = 2;
 export const MAX_VIDEOS_PER_DAY = 5;
@@ -837,10 +842,10 @@ export function endSeason(s: GameState) {
   const club = humanClub(s);
   let outcome: SeasonHistory['outcome'] = 'stayed';
   const oldLevel = s.leagueLevel;
-  if (pos <= PROMOTION_SPOTS) {
+  if (pos <= promotionSpots(oldLevel)) {
     outcome = pos === 1 ? 'champion' : 'promoted';
     s.leagueLevel++;
-    if (s.leagueLevel === INTL_CUP_UNLOCK_LEVEL) addNews(s, 'cupsUnlocked', {});
+    if (s.leagueLevel === CUP_UNLOCK_LEVEL) addNews(s, 'cupsUnlocked', {});
   } else if (pos > LEAGUE_SIZE - RELEGATION_SPOTS && s.leagueLevel > 1) {
     outcome = 'relegated';
     s.leagueLevel--;
@@ -850,10 +855,12 @@ export function endSeason(s: GameState) {
   s.history.push({ season: s.season, level: oldLevel, position: pos, outcome });
   addNews(s, 'seasonEnd', { position: pos, prize, outcome });
   // clasificación a las copas de la temporada siguiente
-  s.qualified = qualificationFor(pos, oldLevel);
-  if (s.qualified.elite) addNews(s, 'qualified', { cup: 'elite' });
-  if (s.qualified.continental) addNews(s, 'qualified', { cup: 'continental' });
-  if (s.qualified.national) addNews(s, 'qualified', { cup: 'national' });
+  s.qualified = qualificationFor(pos);
+  if (cupsUnlocked(s.leagueLevel)) {
+    if (s.qualified.elite) addNews(s, 'qualified', { cup: 'elite' });
+    if (s.qualified.continental) addNews(s, 'qualified', { cup: 'continental' });
+    if (s.qualified.national) addNews(s, 'qualified', { cup: 'national' });
+  }
 
   // envejecimiento y evolución del plantel humano
   for (const p of squadOf(s, club.id)) {

@@ -3,22 +3,22 @@
 Cada temporada (28 días) se juega la **liga** y tres copas. Los nombres son propios del juego
 (las marcas "Champions" y "UEFA" están registradas).
 
-## Desbloqueo
+## Ascensos y desbloqueo
 
-- La **Copa Nacional** se juega desde la División 1.
-- La **Copa Élite** y la **Copa Continental** están **bloqueadas en la División 1** y se desbloquean al
-  ascender a la **División 2**. A partir de ahí hay que clasificarse en la liga (1º-3º o 4º-6º) para jugarlas
-  la temporada siguiente. Si descendés a la División 1, se vuelven a bloquear.
+- **División 1:** ascienden los **6 primeros**. En la División 1 **no se juegan copas**.
+- **División 2 en adelante:** ascienden **4** y descienden **2**.
+- Las copas se juegan **desde la División 2**. Los 6 que ascienden de la División 1 llevan su puesto como
+  clasificación: 1º-3º juegan la **Copa Élite** y 4º-6º la **Copa Continental**; todos juegan la **Copa Nacional**.
 
 ## Clasificación (vale para la temporada siguiente)
 
-| Puesto en la liga | Copa |
+| Puesto en la liga | Temporada siguiente |
 |---|---|
-| 1º a 3º | **Copa Élite** (+ Copa Nacional) |
-| 4º a 6º | **Copa Continental** (+ Copa Nacional) |
-| 1º a 6º | **Copa Nacional** |
+| 1º a 3º | Liga + **Copa Nacional** + **Copa Élite** (no juegan la Continental) |
+| 4º a 6º | Liga + **Copa Nacional** + **Copa Continental** |
+| 7º en adelante | Sólo liga |
 
-Además: **ascienden 3** y, desde la División 2, **descienden 2**.
+El 3º de cada grupo de la Copa Élite pasa al repechaje de la Copa Continental.
 
 ## Formato
 

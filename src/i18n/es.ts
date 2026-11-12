@@ -114,7 +114,7 @@ export const es = {
     notQualified: 'Esta temporada no jugás esta copa. Se clasifican: {rule}. La clasificación vale para la temporada siguiente.',
     rules: {
       elite: 'del 1º al 3º de la liga',
-      continental: 'del 4º al 6º de la liga (y los 3º de cada grupo de la Copa Élite)',
+      continental: 'del 4º al 6º de la liga (y los 3º de cada grupo de la Copa Élite; los que juegan la Élite no juegan la Continental)',
       national: 'del 1º al 6º de la liga',
     },
     format: {
@@ -139,8 +139,7 @@ export const es = {
     pending: 'Se sortea al terminar la fase anterior.',
     qualifyElite: 'Copa Élite',
     qualifyContinental: 'Copa Continental',
-    locked: 'Se desbloquea al ascender a la División {n}. Desde ahí, terminá 1º-3º (Copa Élite) o 4º-6º (Copa Continental) en tu liga para jugarla la temporada siguiente.',
-    lockedShort: 'Copa Élite y Continental: se desbloquean en la División {n}',
+    locked: 'Las copas se juegan desde la División {n}. En la División 1 ascienden los 6 primeros y juegan las copas según su puesto: 1º-3º Copa Élite, 4º-6º Copa Continental, y todos la Copa Nacional.',
     gateNote: 'además, la taquilla de cada partido de local crece en cada ronda.',
   },
   newGame: {
@@ -510,7 +509,7 @@ export const es = {
     tieLost: '{cup}: quedaste eliminado en {stage} contra {opp}. {pens}',
     cupChampion: '🏆 ¡CAMPEONES de la {cup}!',
     qualified: '¡Clasificaste a la {cup} para la próxima temporada!',
-    cupsUnlocked: '🔓 ¡Desbloqueaste la Copa Élite y la Copa Continental! Terminá entre los 6 primeros de esta liga para jugarlas la próxima temporada.',
+    cupsUnlocked: '🔓 ¡Desbloqueaste las copas! Esta temporada jugás las que ganaste con tu puesto en la División 1.',
     toContinental: 'Terminaste 3º en tu grupo de la Copa Élite: seguís en el repechaje de la Copa Continental.',
   },
   outcome: {

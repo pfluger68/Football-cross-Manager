@@ -23,11 +23,11 @@ import type { CompId, CupStage, Fixture } from './types';
 
 export type CupId = Exclude<CompId, 'league'>;
 
-/** Las copas Élite y Continental se desbloquean desde esta división. */
-export const INTL_CUP_UNLOCK_LEVEL = 2;
+/** Todas las copas se juegan desde esta división (en la División 1 no hay copas). */
+export const CUP_UNLOCK_LEVEL = 2;
 
-export function intlCupsUnlocked(level: number): boolean {
-  return level >= INTL_CUP_UNLOCK_LEVEL;
+export function cupsUnlocked(level: number): boolean {
+  return level >= CUP_UNLOCK_LEVEL;
 }
 export const CUP_IDS: CupId[] = ['elite', 'continental', 'national'];
 
@@ -197,8 +197,12 @@ export function createCups(s: GameState) {
     return rng.shuffle(ids);
   };
 
-  // Élite y Continental sólo existen desde la División 2
-  for (const id of intlCupsUnlocked(div) ? (['elite', 'continental'] as const) : []) {
+  // en la División 1 no hay copas: se desbloquean al ascender
+  if (!cupsUnlocked(div)) {
+    saveRng(s, rng);
+    return;
+  }
+  for (const id of ['elite', 'continental'] as const) {
     const ids = field(id, id === 'elite' ? q.elite : q.continental, id === 'elite' ? 3 : 1, id === 'elite' ? 1 : 4, id === 'elite' ? 3 : 6);
     const cup = s.cups![id]!;
     cup.groups = GROUP_NAMES.map((name, i) => ({ name, clubIds: ids.slice(i * 4, i * 4 + 4) }));
@@ -454,16 +458,20 @@ export function playAiCupFixtures(s: GameState, day: number, only?: (f: Fixture)
 // ------------------------------------------------------------------ clasificación
 
 /** Clasificación para la temporada siguiente según el puesto final en la liga. */
-export function qualificationFor(position: number, level: number): Qualification {
-  // en la División 1 las copas internacionales están bloqueadas: sólo cuenta la Copa Nacional
-  const intl = intlCupsUnlocked(level);
-  return { elite: intl && position <= 3, continental: intl && position >= 4 && position <= 6, national: position <= 6 };
+/**
+ * Clasificación para la temporada siguiente según el puesto final en la liga.
+ * Vale también desde la División 1: los 6 que ascienden juegan las copas en la División 2
+ * (1º-3º Élite, 4º-6º Continental, y todos la Nacional). Las copas sólo se juegan
+ * si la temporada siguiente estás en la División 2 o superior.
+ */
+export function qualificationFor(position: number): Qualification {
+  return { elite: position <= 3, continental: position >= 4 && position <= 6, national: position <= 6 };
 }
 
-/** Partidas viejas: en la División 1 se quitan las copas internacionales (bloqueadas). */
+/** Partidas viejas: en la División 1 se quitan las copas (bloqueadas) si el jugador no estaba. */
 export function enforceCupLocks(s: GameState) {
-  if (!s.cups || intlCupsUnlocked(s.leagueLevel)) return;
-  for (const id of ['elite', 'continental'] as const) {
+  if (!s.cups || cupsUnlocked(s.leagueLevel)) return;
+  for (const id of CUP_IDS) {
     if (!s.cups[id] || s.cups[id]!.humanIn) continue;
     delete s.cups[id];
     s.fixtures = s.fixtures.filter((f) => f.comp !== id);

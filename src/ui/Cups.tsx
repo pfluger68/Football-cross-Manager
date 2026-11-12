@@ -1,5 +1,5 @@
 import { clubInfo } from '../engine/clubs';
-import { CUP_PRIZES, groupTable, INTL_CUP_UNLOCK_LEVEL, intlCupsUnlocked, type Cup, type CupId, type CupTie } from '../engine/cups';
+import { CUP_PRIZES, CUP_UNLOCK_LEVEL, cupsUnlocked, groupTable, type Cup, type CupId, type CupTie } from '../engine/cups';
 import type { CupStage, Fixture } from '../engine/types';
 import { money, t } from '../i18n';
 import { useGameState } from '../store/game';
@@ -29,12 +29,12 @@ export function CupView({ id }: { id: CupId }) {
   const g = useGameState();
   const cup = g.cups?.[id];
   const human = g.humanClubId;
-  if (!cup && id !== 'national' && !intlCupsUnlocked(g.leagueLevel)) {
+  if (!cup && !cupsUnlocked(g.leagueLevel)) {
     return (
       <div className="card locked">
         <div style={{ fontSize: '2rem' }}>🔒</div>
         <h3>{t(`cups.${id}`)}</h3>
-        <div className="small">{t('cups.locked', { n: INTL_CUP_UNLOCK_LEVEL })}</div>
+        <div className="small">{t('cups.locked', { n: CUP_UNLOCK_LEVEL })}</div>
         <div className="small muted">{t(`cups.format.${id}`)}</div>
       </div>
     );
