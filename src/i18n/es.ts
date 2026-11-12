@@ -346,8 +346,13 @@ export const es = {
   invest: {
     title: 'Inversiones',
     marketing: { name: 'Campaña de marketing', desc: '7 días: más hinchas nuevos cada día y un poco más de ánimo.', done: '📈 Campaña lanzada: llegan nuevos hinchas durante 7 días.' },
-    fanEvent: { name: 'Evento con la hinchada', desc: 'Firma de autógrafos y puertas abiertas: sube mucho el ánimo de la hinchada.', done: '🎉 ¡La hinchada disfrutó el evento!' },
-    errors: { noMoney: 'No tenés dinero suficiente.', active: 'Ya hay una campaña activa.' },
+    fanEvent: {
+      name: 'Evento con la hinchada',
+      desc: 'Firma de autógrafos y puertas abiertas: sube mucho el ánimo de la hinchada. Una vez antes de cada partido oficial.',
+      done: '🎉 ¡La hinchada disfrutó el evento!',
+      used: 'Después del próximo partido',
+    },
+    errors: { noMoney: 'No tenés dinero suficiente.', active: 'Ya hay una campaña activa.', used: 'Ya hiciste un evento: el próximo, después del partido.' },
   },
   friendly: {
     title: 'Amistosos y desafíos',

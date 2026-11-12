@@ -379,3 +379,19 @@ describe('amistosos y desafíos', () => {
     expect(starters.some((p) => p.condition < 100)).toBe(true);
   });
 });
+
+describe('evento con la hinchada', () => {
+  it('se puede hacer una sola vez antes de cada partido oficial', async () => {
+    const { invest, fanEventAvailable } = await import('../src/engine/finance');
+    const { createMatch, applyResult, nextHumanFixture } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 61 });
+    expect(invest(s, 'fanEvent')).toBeNull();
+    expect(fanEventAvailable(s)).toBe(false);
+    expect(invest(s, 'fanEvent')).toBe('used');
+    const f = nextHumanFixture(s)!;
+    const sim = createMatch(s, f, false);
+    sim.runToEnd();
+    applyResult(s, f, sim.result());
+    expect(fanEventAvailable(s)).toBe(true);
+  });
+});

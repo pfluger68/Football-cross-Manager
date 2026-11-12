@@ -68,6 +68,8 @@ export interface FinanceState {
   /** campaña de marketing activa hasta (día de temporada) */
   marketingUntil?: number;
   marketingSeason?: number;
+  /** evento con la hinchada: se usó con estos partidos oficiales jugados (uno por partido) */
+  fanEventAt?: { season: number; played: number };
   /** última asistencia de local y capacidad (para mostrar) */
   lastGate?: { attendance: number; capacity: number };
 }
@@ -206,9 +208,21 @@ export function sponsorsSeasonEnd(s: GameState, position: number, relegated: boo
 
 // ------------------------------------------------------------------ inversiones
 
-export function invest(s: GameState, kind: InvestmentKind): 'noMoney' | 'active' | null {
+/** Partidos oficiales (liga y copas) que ya jugó tu club esta temporada. */
+function officialPlayed(s: GameState): number {
+  return s.fixtures.filter((f) => f.result && (f.homeId === s.humanClubId || f.awayId === s.humanClubId)).length;
+}
+
+/** El evento con la hinchada se puede hacer una vez antes de cada partido oficial. */
+export function fanEventAvailable(s: GameState): boolean {
+  const used = finance(s).fanEventAt;
+  return !used || used.season !== s.season || officialPlayed(s) > used.played;
+}
+
+export function invest(s: GameState, kind: InvestmentKind): 'noMoney' | 'active' | 'used' | null {
   const f = finance(s);
   const cost = INVESTMENTS[kind].cost * s.leagueLevel;
+  if (kind === 'fanEvent' && !fanEventAvailable(s)) return 'used';
   if (s.clubs[s.humanClubId].money < cost) return 'noMoney';
   if (kind === 'marketing') {
     if (f.marketingSeason === s.season && (f.marketingUntil ?? -1) >= s.day) return 'active';
@@ -217,6 +231,7 @@ export function invest(s: GameState, kind: InvestmentKind): 'noMoney' | 'active'
     changeMood(s, 3);
   } else {
     changeMood(s, 12);
+    f.fanEventAt = { season: s.season, played: officialPlayed(s) };
   }
   record(s, 'investment', -cost);
   return null;

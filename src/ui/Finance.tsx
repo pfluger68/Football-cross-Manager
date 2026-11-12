@@ -1,7 +1,7 @@
 import { expectedHomeSupport, humanClub, squadOf } from '../engine/career';
 import { STADIUM_CAPACITY } from '../engine/facilities';
 import {
-  EXPENSE_KINDS, finance, INCOME_KINDS, INVESTMENTS, invest, marketingActive, moodLabel, seasonTotals, signSponsor, TICKET,
+  EXPENSE_KINDS, fanEventAvailable, finance, INCOME_KINDS, INVESTMENTS, invest, marketingActive, moodLabel, seasonTotals, signSponsor, TICKET,
   type InvestmentKind, type MoneyKind, type SponsorSlot, type TicketPrice,
 } from '../engine/finance';
 import { money, t } from '../i18n';
@@ -236,6 +236,7 @@ function InvestCard() {
         {(['marketing', 'fanEvent'] as InvestmentKind[]).map((k) => {
           const cost = INVESTMENTS[k].cost * g.leagueLevel;
           const active = k === 'marketing' && marketingActive(g);
+          const used = k === 'fanEvent' && !fanEventAvailable(g);
           return (
             <div key={k} className="row between wrap">
               <div className="grow" style={{ minWidth: 0 }}>
@@ -244,7 +245,7 @@ function InvestCard() {
               </div>
               <button
                 className="btn sm primary"
-                disabled={active || humanClub(g).money < cost}
+                disabled={active || used || humanClub(g).money < cost}
                 onClick={() => {
                   let err: string | null = null;
                   mutate((s) => {
@@ -253,7 +254,7 @@ function InvestCard() {
                   toast(err ? t(`invest.errors.${err}`) : t(`invest.${k}.done`), err ? 'bad' : 'good');
                 }}
               >
-                {active ? t('finance.marketingOn') : money(cost)}
+                {active ? t('finance.marketingOn') : used ? t('invest.fanEvent.used') : money(cost)}
               </button>
             </div>
           );

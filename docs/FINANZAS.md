@@ -31,7 +31,7 @@ Sin sponsors sólo entran los derechos de TV (6K por día y por nivel de divisi�
 
 ## Inversiones
 - **Campaña de marketing** (120K × división): 7 días de hinchas nuevos y algo más de ánimo.
-- **Evento con la hinchada** (60K × división): +12 de ánimo.
+- **Evento con la hinchada** (60K × división): +12 de ánimo. Una vez antes de cada partido oficial (liga o copa).
 
 ## Hinchada
 - **Ánimo (0-100):** Enojada · Desilusionada · Tranquila · Contenta · Eufórica.

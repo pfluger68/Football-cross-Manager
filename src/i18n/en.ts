@@ -348,8 +348,13 @@ export const en: Dict = {
   invest: {
     title: 'Investments',
     marketing: { name: 'Marketing campaign', desc: '7 days: more new fans every day and a bit more mood.', done: '📈 Campaign launched: new fans arrive for 7 days.' },
-    fanEvent: { name: 'Fan event', desc: 'Autograph signing and open doors: fan mood rises a lot.', done: '🎉 The fans enjoyed the event!' },
-    errors: { noMoney: 'Not enough money.', active: 'A campaign is already running.' },
+    fanEvent: {
+      name: 'Fan event',
+      desc: 'Autograph signing and open doors: fan mood rises a lot. Once before each official match.',
+      done: '🎉 The fans enjoyed the event!',
+      used: 'After the next match',
+    },
+    errors: { noMoney: 'Not enough money.', active: 'A campaign is already running.', used: 'You already held an event: the next one, after the match.' },
   },
   friendly: {
     title: 'Friendlies and challenges',
