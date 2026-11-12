@@ -5,7 +5,7 @@ import { FORMATIONS } from '../engine/formations';
 import { drawKitDisc } from './design';
 import { shortPlayerName } from '../engine/player';
 import type { MatchStats } from '../engine/types';
-import { t } from '../i18n';
+import { t, tl } from '../i18n';
 import { useGame } from '../store/game';
 import { Bar, Crest, Pos, Seg, Tabs } from './common';
 import { TacticsControls } from './TacticsControls';
@@ -26,8 +26,10 @@ export function MatchScreen() {
   const sim = useGame((s) => s.live);
   const game = useGame((s) => s.game)!;
   const finishLive = useGame((s) => s.finishLive);
+  const practice = useGame((s) => s.practice);
+  const [step, setStep] = useState(0);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [speed, setSpeed] = useState(2);
+  const [speed, setSpeed] = useState(practice ? 1 : 2);
   const [paused, setPaused] = useState(false);
   const [halfShown, setHalfShown] = useState(false);
   const [, setUi] = useState(0);
@@ -84,6 +86,24 @@ export function MatchScreen() {
 
   return (
     <div className="main" style={{ maxWidth: 1400 }}>
+      {practice && <div className="chip" style={{ marginBottom: 10, color: 'var(--accent3)' }}>🎓 {t('tutorial.badge')}</div>}
+      {practice && step >= 0 && (
+        <TutorialCard
+          step={step}
+          onNext={() => {
+            const n = step + 1;
+            const steps = tl('tutorial.steps').length;
+            if (n >= steps) setStep(-1);
+            else {
+              setStep(n);
+              if (n === 2) setTab('feed');
+              if (n === 3) setTab('stats');
+              if (n === 4 || n === 5) setTab('changes');
+            }
+          }}
+          onSkip={() => setStep(-1)}
+        />
+      )}
       <div className="card scoreboard" style={{ marginBottom: 12 }}>
         <div className="row" style={{ justifyContent: 'flex-end', minWidth: 0 }}>
           <b className="ellipsis">{home.input.name}</b>
@@ -119,7 +139,7 @@ export function MatchScreen() {
             {!sim.finished ? (
               <button className="btn sm ghost" onClick={() => { sim.runToEnd(); setUi((x) => x + 1); }}>⏭ {t('match.skip')}</button>
             ) : (
-              <button className="btn primary" onClick={finishLive}>📋 {t('match.report')}</button>
+              <button className="btn primary" onClick={finishLive}>{practice ? `🏠 ${t('tutorial.backHome')}` : `📋 ${t('match.report')}`}</button>
             )}
           </div>
           {isHalf && <div className="card flat small" style={{ borderColor: 'var(--accent3)' }}>☕ {t('match.halftimeTip')}</div>}
@@ -401,4 +421,20 @@ function draw(c: HTMLCanvasElement, sim: MatchSim, alpha: number, humanSide: 0 |
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = '#111';
   ctx.stroke();
+}
+
+function TutorialCard({ step, onNext, onSkip }: { step: number; onNext: () => void; onSkip: () => void }) {
+  const steps = tl('tutorial.steps');
+  return (
+    <div className="card tutorial" role="dialog" aria-live="polite">
+      <div className="row between">
+        <span className="tiny muted">{step + 1} / {steps.length}</span>
+        <button className="btn sm ghost" onClick={onSkip}>{t('tutorial.skip')}</button>
+      </div>
+      <div style={{ margin: '6px 0 10px' }}>{steps[step]}</div>
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn primary sm" onClick={onNext}>{step + 1 >= steps.length ? t('tutorial.done') : `${t('tutorial.next')} →`}</button>
+      </div>
+    </div>
+  );
 }

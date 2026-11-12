@@ -12,6 +12,32 @@ export function flag(code: string): string {
   return String.fromCodePoint(...[...code.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0)));
 }
 
+/** Nombre del país en el idioma del juego (por ejemplo "Argentina"). */
+export function countryName(code: string): string {
+  try {
+    const dn = new Intl.DisplayNames([document.documentElement.lang || 'es'], { type: 'region' });
+    return dn.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** Nacionalidad: bandera (si el sistema la muestra) + código de 3 letras legible en cualquier PC. */
+export function Nat({ code, full }: { code: string; full?: boolean }) {
+  const name = countryName(code);
+  return (
+    <span className="nat" title={name}>
+      <span className="nat-flag" aria-hidden="true">{flag(code)}</span>
+      <span className="nat-code">{full ? name : NAT3[code] ?? code}</span>
+    </span>
+  );
+}
+
+const NAT3: Record<string, string> = {
+  AR: 'ARG', UY: 'URU', ES: 'ESP', CO: 'COL', MX: 'MEX', CL: 'CHI', PY: 'PAR', IT: 'ITA', BR: 'BRA', PT: 'POR', FR: 'FRA', DE: 'ALE',
+  NL: 'PBA', GB: 'ING', BE: 'BEL', HR: 'CRO', RS: 'SRB', PL: 'POL', DK: 'DIN', SN: 'SEN', CI: 'CIV', GH: 'GHA', NG: 'NGA', MA: 'MAR',
+};
+
 export function ovrColor(v: number): string {
   if (v >= 80) return '#22d3a6';
   if (v >= 70) return '#4ade80';

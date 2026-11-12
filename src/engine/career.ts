@@ -10,18 +10,24 @@ import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
 import { CLUB_COLORS, randomClubName, shortName } from './names';
 import { crestOf, initialsOf, kitsOf, randomIdentity } from './design';
 import { pickMatchHour } from './schedule';
-import { emptyStats, generatePlayer, generateYouth, overall, playerValue } from './player';
+import { emptyStats, generateYouth, overall, playerValue } from './player';
+import { assignShirts, generateSquad } from './squad';
 import { Rng } from './rng';
 import { adaptChance, autoLineup, counterTactics, defaultTactics } from './tactics';
 import { scoutReport } from './scouting';
+import { clubInfo, clubQuality, clubSquad, clubTactics, type ExtClub } from './clubs';
+import { afterCupResult, createCups, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
+import { cupHour } from './schedule';
 import { DRILLS, train, type TrainingGain } from './training';
-import type { Club, ClubKits, CrestDesign, Fixture, Lineup, Player, Position, TableRow, Tactics } from './types';
+import type { Club, ClubKits, CrestDesign, Fixture, Lineup, Player, TableRow, Tactics } from './types';
 
 export const HOUR = 3600_000;
 export const DAY = 24 * HOUR;
 export const SEASON_DAYS = 28;
 export const LEAGUE_SIZE = 14;
 export const PROMOTION_SPOTS = 3;
+/** Descienden 2 (desde la División 2 en adelante). */
+export const RELEGATION_SPOTS = 2;
 export const MAX_VIDEOS_PER_DAY = 5;
 export const SAVE_VERSION = 1;
 
@@ -49,6 +55,9 @@ export interface LastMatchInfo {
   result: MatchResult;
   homeId: string;
   awayId: string;
+  /** nombres de todos los jugadores del partido (incluye rivales de otras ligas) */
+  names?: Record<string, string>;
+  pens?: [number, number];
 }
 
 export interface GameState {
@@ -88,6 +97,12 @@ export interface GameState {
   ownerId?: string;
   /** Partido que se está jugando en vivo (para no simularlo dos veces). */
   liveFixtureId?: string;
+  /** Clubes de otras ligas que participan en las copas. */
+  ext: Record<string, ExtClub>;
+  /** Copas de la temporada. */
+  cups?: Partial<Record<CupId, Cup>>;
+  /** Copas a las que el jugador se clasificó para esta temporada. */
+  qualified?: Qualification;
 }
 
 // ------------------------------------------------------------------ helpers
@@ -124,38 +139,6 @@ function startOfDay(t: number): number {
 
 export function baseQualityForLevel(level: number): number {
   return Math.min(88, 44 + (level - 1) * 5);
-}
-
-const SQUAD_TEMPLATE: Position[] = [
-  'GK', 'GK', 'DC', 'DC', 'DC', 'DL', 'DR', 'DL', 'DR', 'DM', 'MC', 'MC', 'MC', 'ML', 'MR', 'AMC', 'AML', 'AMR', 'ST', 'ST', 'ST', 'DC',
-];
-
-function assignShirts(players: Player[]) {
-  const used = new Set<number>();
-  const pref: Record<Position, number[]> = {
-    GK: [1, 12, 13], DL: [3, 15], DC: [2, 4, 5, 6, 14], DR: [2, 16], DM: [5, 6, 8], MC: [8, 10, 18], ML: [11, 7], MR: [7, 17],
-    AMC: [10, 20], AML: [11, 19], AMR: [7, 22], ST: [9, 19, 21],
-  };
-  for (const p of players) {
-    if (p.shirt && !used.has(p.shirt)) {
-      used.add(p.shirt);
-      continue;
-    }
-    let n = pref[p.position].find((x) => !used.has(x)) ?? 0;
-    if (!n) for (n = 23; used.has(n); n++);
-    p.shirt = n;
-    used.add(n);
-  }
-}
-
-function generateSquad(rng: Rng, quality: number, nation?: string): Player[] {
-  const players = SQUAD_TEMPLATE.map((pos, i) => {
-    const starter = i < 18;
-    const q = quality + rng.gauss() * 3 - (starter ? 0 : 4);
-    return generatePlayer(rng, { position: pos, quality: q, nation });
-  });
-  assignShirts(players);
-  return players;
 }
 
 function makeClub(rng: Rng, id: string, name: string, colors: [string, string], isHuman: boolean, quality: number, players: Player[]): Club {
@@ -219,6 +202,8 @@ function buildFixtures(s: GameState, rng: Rng) {
       s.fixtures.push({
         id: `s${s.season}r${r}m${i}`,
         round: r,
+        day: r,
+        comp: 'league',
         homeId: h,
         awayId: a,
         scheduledAt: s.seasonStart + r * DAY + s.matchHour * HOUR,
@@ -303,6 +288,7 @@ export function newGame(o: NewGameOptions): GameState {
     videosDay: -1,
     news: [],
     history: [],
+    ext: {},
   };
   const q = baseQualityForLevel(1) + 1.5;
   const players = generateSquad(rng, q, o.nation);
@@ -315,6 +301,7 @@ export function newGame(o: NewGameOptions): GameState {
   populateLeague(s, rng, true);
   buildFixtures(s, rng);
   saveRng(s, rng);
+  createCups(s);
   refreshMarket(s, true);
   addNews(s, 'welcome', { club: o.clubName, manager: o.managerName });
   return s;
@@ -327,7 +314,13 @@ export function currentRound(s: GameState): number {
 }
 
 export function humanFixtures(s: GameState): Fixture[] {
-  return s.fixtures.filter((f) => f.homeId === s.humanClubId || f.awayId === s.humanClubId);
+  return s.fixtures
+    .filter((f) => f.homeId === s.humanClubId || f.awayId === s.humanClubId)
+    .sort((a, b) => a.scheduledAt - b.scheduledAt);
+}
+
+export function isLeague(f: Fixture): boolean {
+  return !f.comp || f.comp === 'league';
 }
 
 export function nextHumanFixture(s: GameState): Fixture | undefined {
@@ -340,7 +333,7 @@ export type MatchAvailability = 'ready' | 'waiting' | 'seasonOver' | 'dayDone';
 export function matchAvailability(s: GameState): MatchAvailability {
   const f = nextHumanFixture(s);
   if (!f) return 'seasonOver';
-  if (f.round > s.day) return 'dayDone';
+  if (fixtureDay(f) > s.day) return 'dayDone';
   if (s.scheduleMode === 'fixed' && now(s) < f.scheduledAt) return 'waiting';
   return 'ready';
 }
@@ -348,7 +341,7 @@ export function matchAvailability(s: GameState): MatchAvailability {
 export function table(s: GameState): TableRow[] {
   const rows = new Map<string, TableRow>();
   for (const id of Object.keys(s.clubs)) rows.set(id, { clubId: id, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, points: 0, form: [] });
-  const done = s.fixtures.filter((f) => f.result).sort((a, b) => a.round - b.round);
+  const done = s.fixtures.filter((f) => f.result && isLeague(f)).sort((a, b) => a.round - b.round);
   for (const f of done) {
     const h = rows.get(f.homeId)!;
     const a = rows.get(f.awayId)!;
@@ -390,6 +383,22 @@ export function table(s: GameState): TableRow[] {
 
 export function matchInput(s: GameState, clubId: string, aiControlled: boolean, vsHuman = false): MatchTeamInput {
   const c = s.clubs[clubId];
+  if (!c) {
+    // club de otra liga (copas): plantel generado y su táctica habitual
+    const info = clubInfo(s, clubId);
+    const squad = clubSquad(s, clubId);
+    let tactics = clubTactics(s, clubId);
+    const adapt = vsHuman ? adaptChance(s.leagueLevel) : 0;
+    if (vsHuman && s.lastHumanTactics) {
+      const rng = rngOf(s);
+      if (rng.chance(adapt)) tactics = counterTactics(tactics, s.lastHumanTactics, (n) => rng.int(0, n - 1), aerialEdge(s, clubId, s.humanClubId) > -5) ?? tactics;
+      saveRng(s, rng);
+    }
+    return {
+      clubId, name: info.name, short: info.short, colors: info.colors, squad, lineup: autoLineup(squad, tactics), aiControlled: true,
+      adaptChance: adapt, kits: info.kits, crest: info.crest,
+    };
+  }
   const squad = squadOf(s, clubId);
   let lineup = c.lineup;
   let adapt = 0;
@@ -439,7 +448,7 @@ function hashSeed(str: string): number {
 }
 
 /** Aplica el resultado de un partido a la carrera (estadísticas, condición, tarjetas, dinero...). */
-export function applyResult(s: GameState, f: Fixture, r: MatchResult) {
+export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Record<string, string>) {
   const rng = rngOf(s);
   const [hg, ag] = r.score;
   f.result = {
@@ -451,9 +460,10 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult) {
     stats: r.stats,
   };
 
+  const real = (cid: string) => !!s.clubs[cid];
   // suspensiones cumplidas
   for (const cid of [f.homeId, f.awayId]) {
-    for (const p of squadOf(s, cid)) if (p.suspensionMatches > 0) p.suspensionMatches--;
+    if (real(cid)) for (const p of squadOf(s, cid)) if (p.suspensionMatches > 0) p.suspensionMatches--;
   }
 
   const human = s.humanClubId;
@@ -481,7 +491,7 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult) {
       if (clubId === human) addNews(s, 'suspendedRed', { player: `${p.firstName} ${p.lastName}`, n: p.suspensionMatches });
     }
     if (pr.injured) {
-      const med = s.clubs[clubId].facilities.medical.level;
+      const med = s.clubs[clubId]?.facilities.medical.level ?? 1;
       p.injuryDays = Math.max(1, Math.round(rng.int(1, 14) * (1 - 0.06 * (med - 1))));
       if (clubId === human) addNews(s, 'injury', { player: `${p.firstName} ${p.lastName}`, days: p.injuryDays });
     }
@@ -493,23 +503,27 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult) {
 
   // los que no jugaron pierden un poco de moral; y el resto del plantel se mantiene
   for (const cid of [f.homeId, f.awayId]) {
+    if (!real(cid)) continue;
     const played = new Set(r.players.map((x) => x.id));
     for (const p of squadOf(s, cid)) if (!played.has(p.id) && p.morale > 45 && p.injuryDays <= 0) p.morale -= 1;
   }
 
-  // taquilla y tienda para el local
+  // taquilla y tienda para el local (en copas, más interés según la fase)
   const home = s.clubs[f.homeId];
-  const cap = STADIUM_CAPACITY[home.facilities.stadium.level];
-  const attendance = Math.min(cap, Math.round(home.fans * (0.75 + rng.next() * 0.35)));
-  const ticket = 18 + 3 * s.leagueLevel;
-  const shop = Math.round(attendance * (2 + 1.5 * (home.facilities.shop.level - 1)));
-  home.money += attendance * ticket + shop;
-  if (f.homeId === human) addNews(s, 'gate', { attendance, money: attendance * ticket + shop });
+  if (home) {
+    const cap = STADIUM_CAPACITY[home.facilities.stadium.level];
+    const stageF = f.stage ? STAGE_GATE[f.stage] : 1;
+    const attendance = Math.min(cap, Math.round(home.fans * (0.75 + rng.next() * 0.35) * Math.min(1.6, stageF)));
+    const ticket = Math.round((18 + 3 * s.leagueLevel) * stageF);
+    const shop = Math.round(attendance * (2 + 1.5 * (home.facilities.shop.level - 1)));
+    home.money += attendance * ticket + shop;
+    if (f.homeId === human) addNews(s, 'gate', { attendance, money: attendance * ticket + shop });
+  }
 
   // hinchas: suben si ganás, bajan si perdés
   for (const [cid, g, c] of [[f.homeId, hg, ag], [f.awayId, ag, hg]] as [string, number, number][]) {
     const club = s.clubs[cid];
-    club.fans = Math.max(1000, Math.round(club.fans * (g > c ? 1.02 : g < c ? 0.992 : 1.004)));
+    if (club) club.fans = Math.max(1000, Math.round(club.fans * (g > c ? 1.02 : g < c ? 0.992 : 1.004)));
   }
 
   // recompensa de objetos por ganar (siempre gratis: nada de pagar para ganar)
@@ -518,22 +532,56 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult) {
     s.items[item]++;
   }
 
+  saveRng(s, rng);
+  // copas: premios, llaves (global y penales) y sorteos
+  afterCupResult(s, f);
   if (f.homeId === human || f.awayId === human) {
-    s.lastMatch = { fixtureId: f.id, result: r, homeId: f.homeId, awayId: f.awayId };
+    s.lastMatch = { fixtureId: f.id, result: r, homeId: f.homeId, awayId: f.awayId, names, pens: f.result.pens };
     const ht = s.clubs[human].lineup.tactics;
     s.lastHumanTactics = { ...ht, instructions: [...ht.instructions] };
   }
-  saveRng(s, rng);
 }
 
-/** Simula (sin verlos) todos los partidos pendientes de una fecha. */
+/** Juega con el motor completo un partido (de liga, o de copa con el jugador). */
+export function playFixture(s: GameState, f: Fixture) {
+  const sim = createMatch(s, f, false);
+  sim.runToEnd();
+  applyResult(s, f, sim.result(), simNames(sim));
+}
+
+/** Nombres cortos de todos los jugadores de un partido (para el informe). */
+export function simNames(sim: MatchSim): Record<string, string> {
+  const m: Record<string, string> = {};
+  for (const t of sim.teams) for (const sp of t.all) m[sp.p.id] = `${sp.p.firstName[0]}. ${sp.p.lastName}`;
+  return m;
+}
+
+/**
+ * Simula los partidos pendientes de un día. `due` limita a los que ya vencieron
+ * (modo hora fija: un partido se juega solo si pasaron 2 horas de su horario).
+ */
+export function simulateDay(s: GameState, day: number, due?: number) {
+  const human = s.humanClubId;
+  const pending = (f: Fixture) => fixtureDay(f) === day && !f.result && f.id !== s.liveFixtureId && (due === undefined || f.scheduledAt + 2 * HOUR < due);
+  // copas entre clubes de la IA (modelo rápido)
+  playAiCupFixtures(s, day, pending);
+  // liga (todos) y copas del jugador, con el motor completo, en orden de horario
+  const list = s.fixtures.filter((f) => pending(f) && (isLeague(f) || f.homeId === human || f.awayId === human)).sort((a, b) => a.scheduledAt - b.scheduledAt);
+  for (const f of list) if (!f.result) playFixture(s, f);
+}
+
+/** Después de tu partido: se juegan los demás partidos de esa misma competición y día. */
+export function simulateSiblings(s: GameState, f: Fixture) {
+  const day = fixtureDay(f);
+  const comp = f.comp ?? 'league';
+  if (comp === 'league') {
+    for (const x of s.fixtures) if (isLeague(x) && fixtureDay(x) === day && !x.result && x.id !== s.liveFixtureId) playFixture(s, x);
+  } else playAiCupFixtures(s, day, (x) => x.comp === comp);
+}
+
+/** @deprecated usar simulateDay */
 export function simulateRound(s: GameState, round: number) {
-  for (const f of s.fixtures) {
-    if (f.round !== round || f.result || f.id === s.liveFixtureId) continue;
-    const sim = createMatch(s, f, false);
-    sim.runToEnd();
-    applyResult(s, f, sim.result());
-  }
+  simulateDay(s, round);
 }
 
 // ------------------------------------------------------------------ paso del tiempo
@@ -590,21 +638,20 @@ export function sync(s: GameState): void {
     const targetDay = Math.floor((t - s.seasonStart) / DAY);
     while (s.day < Math.min(targetDay, SEASON_DAYS)) {
       // los partidos de ese día que nadie miró se juegan solos
-      if (s.day < 26) simulateRound(s, s.day);
+      simulateDay(s, s.day);
       s.day++;
       newDayTasks(s, 1);
       refreshMarket(s);
     }
-    // partido de hoy vencido (más de 2 horas tarde)
-    const f = s.fixtures.find((x) => x.round === s.day && !x.result && x.id !== s.liveFixtureId);
-    if (f && t > f.scheduledAt + 2 * HOUR) simulateRound(s, s.day);
+    // partidos de hoy vencidos (más de 2 horas tarde)
+    simulateDay(s, s.day, t);
     if (s.day >= SEASON_DAYS) endSeason(s);
   }
 }
 
 /** Modo libre: pasar al día siguiente (juega lo pendiente de hoy). */
 export function advanceDay(s: GameState): void {
-  if (s.day < 26) simulateRound(s, s.day);
+  simulateDay(s, s.day);
   s.day++;
   // el reloj del juego salta al día siguiente (08:00)
   const target = s.seasonStart + s.day * DAY + 8 * HOUR;
@@ -793,7 +840,7 @@ export function endSeason(s: GameState) {
   if (pos <= PROMOTION_SPOTS) {
     outcome = pos === 1 ? 'champion' : 'promoted';
     s.leagueLevel++;
-  } else if (pos > LEAGUE_SIZE - PROMOTION_SPOTS && s.leagueLevel > 1) {
+  } else if (pos > LEAGUE_SIZE - RELEGATION_SPOTS && s.leagueLevel > 1) {
     outcome = 'relegated';
     s.leagueLevel--;
   }
@@ -801,6 +848,11 @@ export function endSeason(s: GameState) {
   club.money += prize;
   s.history.push({ season: s.season, level: oldLevel, position: pos, outcome });
   addNews(s, 'seasonEnd', { position: pos, prize, outcome });
+  // clasificación a las copas de la temporada siguiente
+  s.qualified = qualificationFor(pos);
+  if (s.qualified.elite) addNews(s, 'qualified', { cup: 'elite' });
+  if (s.qualified.continental) addNews(s, 'qualified', { cup: 'continental' });
+  if (s.qualified.national) addNews(s, 'qualified', { cup: 'national' });
 
   // envejecimiento y evolución del plantel humano
   for (const p of squadOf(s, club.id)) {
@@ -841,6 +893,7 @@ export function endSeason(s: GameState) {
   club.lineup = { ...autoLineup(squadOf(s, club.id), club.lineup.tactics), tactics: club.lineup.tactics };
   s.lastMatch = undefined;
   saveRng(s, rng);
+  createCups(s);
   refreshMarket(s, true);
 }
 
@@ -860,6 +913,7 @@ export function ensureValidLineup(s: GameState) {
 
 export function squadOverall(s: GameState, clubId: string): number {
   const c = s.clubs[clubId];
+  if (!c) return Math.round(clubQuality(s, clubId));
   const ps = c.lineup.starters.map((id) => s.players[id]).filter(Boolean);
   if (!ps.length) return 0;
   return Math.round(ps.reduce((a, p) => a + overall(p), 0) / ps.length);
@@ -895,6 +949,31 @@ export function setScheduleMode(s: GameState, mode: ScheduleMode) {
   } else {
     s.seasonStart = startOfDay(now(s)) - s.day * DAY;
   }
-  for (const f of s.fixtures) f.scheduledAt = s.seasonStart + f.round * DAY + s.matchHour * HOUR;
+  rescheduleFixtures(s);
   saveRng(s, rng);
+}
+
+/** Recalcula el horario de todos los partidos (liga a la hora de la liga, copas a la suya). */
+export function rescheduleFixtures(s: GameState) {
+  for (const f of s.fixtures) {
+    const hour = isLeague(f) ? s.matchHour : cupHour(f.comp as CupId);
+    f.scheduledAt = s.seasonStart + fixtureDay(f) * DAY + hour * HOUR;
+  }
+}
+
+/** Partidas guardadas antes de las copas: se agregan para la temporada actual. */
+export function ensureCups(s: GameState) {
+  if (!s.ext) s.ext = {};
+  if (s.cups) return;
+  for (const f of s.fixtures) {
+    f.comp = f.comp ?? 'league';
+    f.day = f.day ?? f.round;
+  }
+  createCups(s);
+  rescheduleFixtures(s);
+  // copas cuyos días ya pasaron se juegan solas
+  for (let d = 0; d < s.day; d++) {
+    playAiCupFixtures(s, d);
+    for (const f of s.fixtures) if (fixtureDay(f) === d && !f.result && !isLeague(f)) playFixture(s, f);
+  }
 }

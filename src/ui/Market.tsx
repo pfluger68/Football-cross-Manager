@@ -5,7 +5,7 @@ import { overall } from '../engine/player';
 import { Rng } from '../engine/rng';
 import { duration, money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
-import { flag, Ovr, Pos, Rarity, Stars, Tabs } from './common';
+import { Nat, Ovr, Pos, Rarity, Stars, Tabs } from './common';
 import { useTicker } from './hooks';
 import { PlayerCardModal } from './PlayerCardModal';
 
@@ -84,7 +84,7 @@ function PlayerHead({ p, onView }: { p: Auction['player']; onView: () => void })
       <Ovr v={ovr} />
       <div className="grow" style={{ minWidth: 0 }}>
         <div className="row" style={{ gap: 6 }}>
-          <b className="ellipsis">{flag(p.nationality)} {p.firstName} {p.lastName}</b>
+          <Nat code={p.nationality} /> <b className="ellipsis">{p.firstName} {p.lastName}</b>
           <Rarity p={p} />
         </div>
         <div className="row small muted" style={{ gap: 6 }}>

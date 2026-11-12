@@ -1,12 +1,37 @@
 import { useState } from 'react';
-import { LEAGUE_SIZE, PROMOTION_SPOTS, table } from '../engine/career';
+import { isLeague, LEAGUE_SIZE, PROMOTION_SPOTS, RELEGATION_SPOTS, table } from '../engine/career';
+import type { CupId } from '../engine/cups';
+import { CupView } from './Cups';
 import { t } from '../i18n';
 import { useGameState } from '../store/game';
 import { Crest, Tabs } from './common';
 
 type Tab = 'table' | 'fixtures' | 'scorers' | 'history';
+type Comp = 'league' | CupId;
 
 export function League() {
+  const g = useGameState();
+  const [comp, setComp] = useState<Comp>('league');
+  return (
+    <div>
+      <div className="row between section wrap">
+        <h1>{t('league.title')}</h1>
+        <span className="chip">{t('league.division', { n: g.leagueLevel })}</span>
+      </div>
+      <div className="comp-switch section">
+        {(['league', 'elite', 'continental', 'national'] as Comp[]).map((c) => (
+          <button key={c} className={`comp-btn ${c} ${comp === c ? 'on' : ''}`} onClick={() => setComp(c)}>
+            <span className="comp-ico">{c === 'league' ? '🏟️' : c === 'elite' ? '🏆' : c === 'continental' ? '🥈' : '🛡️'}</span>
+            {t(`cups.${c}`)}
+          </button>
+        ))}
+      </div>
+      {comp === 'league' ? <LeagueView /> : <CupView id={comp} />}
+    </div>
+  );
+}
+
+function LeagueView() {
   const g = useGameState();
   const [tab, setTab] = useState<Tab>('table');
   const [round, setRound] = useState(() => Math.min(25, g.day));
@@ -21,10 +46,6 @@ export function League() {
 
   return (
     <div>
-      <div className="row between section">
-        <h1>{t('league.title')}</h1>
-        <span className="chip">{t('league.division', { n: g.leagueLevel })}</span>
-      </div>
       <Tabs
         value={tab}
         onChange={setTab}
@@ -54,7 +75,8 @@ export function League() {
             <tbody>
               {tbl.map((r, i) => {
                 const c = g.clubs[r.clubId];
-                const zone = i < PROMOTION_SPOTS ? 'var(--good)' : i >= LEAGUE_SIZE - PROMOTION_SPOTS && g.leagueLevel > 1 ? 'var(--danger)' : 'transparent';
+                const zone = i < PROMOTION_SPOTS ? 'var(--good)' : i >= LEAGUE_SIZE - RELEGATION_SPOTS && g.leagueLevel > 1 ? 'var(--danger)' : 'transparent';
+                const q = i < 3 ? 'elite' : i < 6 ? 'continental' : null;
                 return (
                   <tr key={r.clubId} className={c.isHuman ? 'me' : ''}>
                     <td style={{ borderLeft: `3px solid ${zone}` }}>{i + 1}</td>
@@ -62,6 +84,7 @@ export function League() {
                       <div className="row" style={{ gap: 8 }}>
                         <Crest c={c} size={18} />
                         <span className="ellipsis" style={{ fontWeight: c.isHuman ? 800 : 500 }}>{c.name}</span>
+                        {q && <span className={`qbadge ${q}`} title={t(`cups.${q}`)}>{q === 'elite' ? 'É' : 'C'}</span>}
                       </div>
                     </td>
                     <td className="num">{r.played}</td>
@@ -82,9 +105,13 @@ export function League() {
               })}
             </tbody>
           </table>
-          <div className="row tiny muted" style={{ marginTop: 8, gap: 14 }}>
+          <div className="row wrap tiny muted" style={{ marginTop: 8, gap: 14 }}>
             <span><span style={{ color: 'var(--good)' }}>■</span> {t('league.promotion')}</span>
             {g.leagueLevel > 1 && <span><span style={{ color: 'var(--danger)' }}>■</span> {t('league.relegation')}</span>}
+            <span><span className="qbadge elite">É</span> {t('cups.elite')}</span>
+            <span><span className="qbadge continental">C</span> {t('cups.continental')}</span>
+            <span>1º-6º → {t('cups.national')}</span>
+            <span>({t('league.nextSeason')})</span>
           </div>
         </div>
       )}
@@ -97,7 +124,7 @@ export function League() {
           </div>
           <div className="col" style={{ gap: 6 }}>
             {g.fixtures
-              .filter((f) => f.round === round)
+              .filter((f) => f.round === round && isLeague(f))
               .map((f) => {
                 const h = g.clubs[f.homeId];
                 const a = g.clubs[f.awayId];

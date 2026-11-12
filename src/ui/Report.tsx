@@ -2,6 +2,8 @@ import { shortPlayerName } from '../engine/player';
 import { t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { Crest } from './common';
+import { clubInfo } from '../engine/clubs';
+import { MatchTag } from './Home';
 import { StatsView } from './Match';
 
 export function Report() {
@@ -15,10 +17,11 @@ export function Report() {
       </button>
     );
   }
-  const home = g.clubs[lm.homeId];
-  const away = g.clubs[lm.awayId];
+  const home = clubInfo(g, lm.homeId);
+  const away = clubInfo(g, lm.awayId);
+  const fx = g.fixtures.find((x) => x.id === lm.fixtureId);
   const r = lm.result;
-  const name = (id?: string) => (id && g.players[id] ? shortPlayerName(g.players[id]) : '—');
+  const name = (id?: string) => (id && g.players[id] ? shortPlayerName(g.players[id]) : (id && lm.names?.[id]) || '—');
   const humanSide = lm.homeId === g.humanClubId ? 0 : 1;
   const keyEvents = r.events.filter((e) => ['goal', 'penaltyGoal', 'red', 'secondYellow', 'injury', 'penaltyMiss'].includes(e.type));
   const ratings = r.players.filter((p) => p.side === humanSide).sort((a, b) => b.rating - a.rating);
@@ -36,7 +39,11 @@ export function Report() {
             {home && <Crest c={home} size={48} />}
             <b className="center">{home?.name}</b>
           </div>
-          <div className="score">{r.score[0]} - {r.score[1]}</div>
+          <div className="col" style={{ alignItems: 'center', gap: 4 }}>
+            {fx && <MatchTag f={fx} />}
+            <div className="score">{r.score[0]} - {r.score[1]}</div>
+            {lm.pens && <div className="small warn">{t('cups.pens', { a: lm.pens[0], b: lm.pens[1] })}</div>}
+          </div>
           <div className="col" style={{ alignItems: 'center' }}>
             {away && <Crest c={away} size={48} />}
             <b className="center">{away?.name}</b>

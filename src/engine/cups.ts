@@ -1,0 +1,451 @@
+/**
+ * COPAS
+ *  - Copa Élite (los 3 primeros de cada liga del mismo nivel): 8 grupos de 4, pasan 2,
+ *    el 3º baja a la Copa Continental. Octavos, cuartos y semis de ida y vuelta,
+ *    final y 3er puesto a partido único.
+ *  - Copa Continental (4º a 6º): 8 grupos de 4. Los 1º van a octavos; los 2º juegan
+ *    un repechaje de ida y vuelta contra los 3º de la Élite. Final a partido único.
+ *  - Copa Nacional (1º a 6º): 32 equipos, eliminación directa de ida y vuelta, final única.
+ *
+ * Las clasificaciones se ganan en la liga y valen para la temporada siguiente.
+ * Los rivales de otras ligas son clubes "livianos" (ver clubs.ts). Los partidos
+ * entre clubes de la IA se resuelven con un modelo rápido según la calidad;
+ * los del jugador se juegan con el motor completo.
+ */
+import { addNews, baseQualityForLevel, DAY, HOUR, type GameState } from './career';
+import { clubInfo, clubQuality, type ExtClub } from './clubs';
+import { initialsOf, randomIdentity } from './design';
+import { CLUB_COLORS, randomClubName, shortName } from './names';
+import { Rng } from './rng';
+import { CUP_DAYS, cupHour } from './schedule';
+import { defaultTactics } from './tactics';
+import type { CompId, CupStage, Fixture } from './types';
+
+export type CupId = Exclude<CompId, 'league'>;
+export const CUP_IDS: CupId[] = ['elite', 'continental', 'national'];
+
+export interface CupGroup {
+  name: string;
+  clubIds: string[];
+}
+
+export interface CupTie {
+  id: string;
+  stage: CupStage;
+  /** local en la ida */
+  a: string;
+  b: string;
+  legs: 1 | 2;
+  winner?: string;
+  pens?: [number, number];
+}
+
+export interface Cup {
+  id: CupId;
+  season: number;
+  level: number;
+  groups: CupGroup[];
+  ties: CupTie[];
+  stage: CupStage | 'done';
+  champion?: string;
+  runnerUp?: string;
+  /** ¿El jugador participa (o participó) en esta copa? */
+  humanIn: boolean;
+  /** fase en la que quedó eliminado el jugador */
+  humanOut?: CupStage;
+  /** Continental: ganadores de grupo que esperan en octavos */
+  seeded?: string[];
+}
+
+export interface Qualification {
+  elite: boolean;
+  continental: boolean;
+  national: boolean;
+}
+
+// ------------------------------------------------------------------ premios
+
+/**
+ * Premios (por nivel 1; se multiplican por el nivel de la división).
+ * Proporciones inspiradas en las copas reales: la Élite reparte mucho más que la
+ * Continental, y cada ronda superada vale más que la anterior.
+ */
+export const CUP_PRIZES: Record<CupId, { participation: number; win: number; draw: number; reach: Partial<Record<CupStage, number>>; champion: number }> = {
+  elite: { participation: 500_000, win: 120_000, draw: 40_000, reach: { r16: 350_000, qf: 450_000, sf: 600_000, final: 800_000, third: 0 }, champion: 1_000_000 },
+  continental: { participation: 180_000, win: 50_000, draw: 16_000, reach: { playoff: 60_000, r16: 130_000, qf: 180_000, sf: 240_000, final: 320_000 }, champion: 450_000 },
+  national: { participation: 70_000, win: 0, draw: 0, reach: { r16: 50_000, qf: 90_000, sf: 150_000, final: 230_000 }, champion: 350_000 },
+};
+
+/** Multiplicador de taquilla por fase (más interés, más gente y entradas más caras). */
+export const STAGE_GATE: Record<CupStage, number> = { groups: 1.4, playoff: 1.4, r32: 1.2, r16: 1.6, qf: 1.9, sf: 2.3, third: 1.5, final: 3 };
+
+// ------------------------------------------------------------------ helpers
+
+const GROUP_NAMES = 'ABCDEFGH'.split('');
+
+function rngOf(s: GameState) {
+  return new Rng(s.rngState);
+}
+function saveRng(s: GameState, r: Rng) {
+  s.rngState = r.getState();
+}
+
+export function fixtureDay(f: Fixture): number {
+  return f.day ?? f.round;
+}
+
+function pay(s: GameState, cup: Cup, amount: number, reason: string) {
+  if (amount <= 0) return;
+  const money = Math.round(amount * cup.level);
+  s.clubs[s.humanClubId].money += money;
+  addNews(s, 'cupPrize', { cup: cup.id, reason, money });
+}
+
+function makeExt(s: GameState, rng: Rng, quality: number, origin: string, used: Set<string>): ExtClub {
+  const name = randomClubName(rng, used);
+  const colors = rng.pick(CLUB_COLORS);
+  const identity = randomIdentity(rng, colors, initialsOf(name));
+  const tactics = defaultTactics(rng.pick(['4-4-2', '4-3-3', '4-2-3-1', '3-5-2', '4-1-4-1', '5-3-2']));
+  tactics.mentality = rng.pick([-1, 0, 0, 1]) as typeof tactics.mentality;
+  tactics.pressing = rng.pick([0, 1, 1, 2]) as 0 | 1 | 2;
+  tactics.passing = rng.pick(['short', 'mixed', 'long']);
+  tactics.focus = rng.pick(['center', 'mixed', 'wings']);
+  tactics.defWidth = rng.pick([0, 1, 1, 2]) as 0 | 1 | 2;
+  tactics.counterAttack = rng.chance(0.3);
+  const id = `x${s.season}_${rng.int(0, 1e9).toString(36)}`;
+  const e: ExtClub = {
+    id, name, short: shortName(name), colors: { primary: colors[0], secondary: colors[1] }, ...identity,
+    quality: Math.round(quality * 10) / 10, seed: rng.int(1, 2 ** 31), tactics, origin,
+  };
+  s.ext[id] = e;
+  return e;
+}
+
+function addFixture(s: GameState, cup: Cup, stage: CupStage, day: number, home: string, away: string, extra: Partial<Fixture> = {}) {
+  const f: Fixture = {
+    id: `s${s.season}${cup.id}${stage}${day}_${home.slice(-5)}_${away.slice(-5)}`,
+    round: day,
+    day,
+    comp: cup.id,
+    stage,
+    homeId: home,
+    awayId: away,
+    scheduledAt: s.seasonStart + day * DAY + cupHour(cup.id) * HOUR,
+    ...extra,
+  };
+  s.fixtures.push(f);
+  return f;
+}
+
+/** Fixtures de una fase de grupos (todos contra todos, una vuelta: 3 fechas). */
+function scheduleGroups(s: GameState, cup: Cup, rng: Rng) {
+  const days = CUP_DAYS[cup.id].groups!;
+  const pairs = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]];
+  for (const g of cup.groups) {
+    pairs.forEach((md, i) => {
+      for (const [x, y] of md) {
+        const [h, a] = rng.chance(0.5) ? [g.clubIds[x], g.clubIds[y]] : [g.clubIds[y], g.clubIds[x]];
+        addFixture(s, cup, 'groups', days[i], h, a, { group: g.name });
+      }
+    });
+  }
+}
+
+/** Crea una llave y sus partidos (ida y vuelta, o partido único). */
+function addTie(s: GameState, cup: Cup, stage: CupStage, a: string, b: string) {
+  const days = CUP_DAYS[cup.id][stage]!;
+  const legs: 1 | 2 = days.length === 2 && stage !== 'third' ? 2 : 1;
+  const tie: CupTie = { id: `${cup.id}-${stage}-${cup.ties.length}`, stage, a, b, legs };
+  cup.ties.push(tie);
+  addFixture(s, cup, stage, days[0], a, b, { tieId: tie.id, leg: 1 });
+  if (legs === 2) addFixture(s, cup, stage, days[1], b, a, { tieId: tie.id, leg: 2 });
+  return tie;
+}
+
+// ------------------------------------------------------------------ creación
+
+/**
+ * Arma las tres copas de la temporada. El jugador entra en las que se clasificó
+ * la temporada anterior; los demás lugares los ocupan clubes de otras ligas.
+ */
+export function createCups(s: GameState) {
+  const rng = rngOf(s);
+  s.ext = {};
+  s.cups = {};
+  const q = s.qualified ?? { elite: false, continental: false, national: false };
+  const base = baseQualityForLevel(s.leagueLevel);
+  const used = new Set<string>(Object.values(s.clubs).map((c) => c.name));
+  const zone = () => rng.pick('BCDEFGHJKLMN'.split(''));
+  const div = s.leagueLevel;
+
+  const field = (cupId: CupId, humanIn: boolean, qBonus: number, posFrom: number, posTo: number): string[] => {
+    const ids: string[] = humanIn ? [s.humanClubId] : [];
+    while (ids.length < 32) {
+      const e = makeExt(s, rng, base + qBonus + rng.gauss() * 2.5, `${div}|${zone()}|${rng.int(posFrom, posTo)}`, used);
+      ids.push(e.id);
+    }
+    const cup: Cup = { id: cupId, season: s.season, level: div, groups: [], ties: [], stage: cupId === 'national' ? 'r32' : 'groups', humanIn };
+    s.cups![cupId] = cup;
+    if (humanIn) pay(s, cup, CUP_PRIZES[cupId].participation, 'participation');
+    return rng.shuffle(ids);
+  };
+
+  for (const id of ['elite', 'continental'] as const) {
+    const ids = field(id, id === 'elite' ? q.elite : q.continental, id === 'elite' ? 3 : 1, id === 'elite' ? 1 : 4, id === 'elite' ? 3 : 6);
+    const cup = s.cups![id]!;
+    cup.groups = GROUP_NAMES.map((name, i) => ({ name, clubIds: ids.slice(i * 4, i * 4 + 4) }));
+    scheduleGroups(s, cup, rng);
+  }
+  const nat = field('national', q.national, 0, 1, 6);
+  const cup = s.cups!.national!;
+  for (let i = 0; i < 32; i += 2) addTie(s, cup, 'r32', nat[i], nat[i + 1]);
+  saveRng(s, rng);
+}
+
+// ------------------------------------------------------------------ resultados
+
+export interface GroupRow {
+  clubId: string;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  gf: number;
+  ga: number;
+  points: number;
+}
+
+export function groupTable(s: GameState, cup: Cup, group: CupGroup): GroupRow[] {
+  const rows = new Map(group.clubIds.map((id) => [id, { clubId: id, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, points: 0 }]));
+  for (const f of s.fixtures) {
+    if (f.comp !== cup.id || f.group !== group.name || !f.result) continue;
+    const h = rows.get(f.homeId)!;
+    const a = rows.get(f.awayId)!;
+    const { homeGoals: hg, awayGoals: ag } = f.result;
+    h.played++;
+    a.played++;
+    h.gf += hg;
+    h.ga += ag;
+    a.gf += ag;
+    a.ga += hg;
+    if (hg > ag) {
+      h.won++;
+      a.lost++;
+      h.points += 3;
+    } else if (hg < ag) {
+      a.won++;
+      h.lost++;
+      a.points += 3;
+    } else {
+      h.drawn++;
+      a.drawn++;
+      h.points++;
+      a.points++;
+    }
+  }
+  return [...rows.values()].sort((x, y) => y.points - x.points || y.gf - y.ga - (x.gf - x.ga) || y.gf - x.gf || x.clubId.localeCompare(y.clubId));
+}
+
+/** Resultado rápido para partidos entre clubes de la IA (modelo de Poisson según calidad). */
+export function quickResult(s: GameState, f: Fixture, rng: Rng): [number, number] {
+  const qh = clubQuality(s, f.homeId) + (f.stage === 'final' ? 0 : 1.5);
+  const qa = clubQuality(s, f.awayId);
+  const lh = 1.35 * Math.exp((qh - qa) / 14);
+  const la = 1.35 * Math.exp((qa - qh) / 14);
+  return [poisson(rng, lh), poisson(rng, la)];
+}
+
+function poisson(rng: Rng, l: number): number {
+  const L = Math.exp(-l);
+  let k = 0;
+  let p = 1;
+  do {
+    k++;
+    p *= rng.next();
+  } while (p > L && k < 12);
+  return k - 1;
+}
+
+/** Tanda de penales (5 cada uno y muerte súbita). */
+export function shootout(rng: Rng, qa: number, qb: number): [number, number] {
+  const pa = Math.min(0.9, Math.max(0.6, 0.75 + (qa - 60) / 400));
+  const pb = Math.min(0.9, Math.max(0.6, 0.75 + (qb - 60) / 400));
+  let a = 0;
+  let b = 0;
+  for (let i = 0; i < 5; i++) {
+    if (rng.chance(pa)) a++;
+    if (rng.chance(pb)) b++;
+    if (a > b + (4 - i) || b > a + (4 - i)) break;
+  }
+  while (a === b) {
+    const ka = rng.chance(pa);
+    const kb = rng.chance(pb);
+    a += ka ? 1 : 0;
+    b += kb ? 1 : 0;
+  }
+  return [a, b];
+}
+
+/**
+ * Después de un resultado de copa: premios por partido, cierre de llaves
+ * (global y penales) y avance de fase con su sorteo.
+ */
+export function afterCupResult(s: GameState, f: Fixture) {
+  if (!f.comp || f.comp === 'league' || !s.cups) return;
+  const cup = s.cups[f.comp];
+  if (!cup || !f.result) return;
+  const human = s.humanClubId;
+  const r = f.result;
+
+  // premio por partido ganado/empatado en la fase de grupos
+  if (f.stage === 'groups' && (f.homeId === human || f.awayId === human)) {
+    const mine = f.homeId === human ? r.homeGoals : r.awayGoals;
+    const theirs = f.homeId === human ? r.awayGoals : r.homeGoals;
+    if (mine > theirs) pay(s, cup, CUP_PRIZES[cup.id].win, 'win');
+    else if (mine === theirs) pay(s, cup, CUP_PRIZES[cup.id].draw, 'draw');
+  }
+
+  if (f.tieId) closeTie(s, cup, f);
+  advance(s);
+}
+
+function closeTie(s: GameState, cup: Cup, f: Fixture) {
+  const tie = cup.ties.find((t) => t.id === f.tieId);
+  if (!tie || tie.winner) return;
+  const legs = s.fixtures.filter((x) => x.tieId === tie.id);
+  if (legs.length < tie.legs || legs.some((x) => !x.result)) return;
+  let ga = 0;
+  let gb = 0;
+  for (const x of legs) {
+    ga += x.homeId === tie.a ? x.result!.homeGoals : x.result!.awayGoals;
+    gb += x.homeId === tie.b ? x.result!.homeGoals : x.result!.awayGoals;
+  }
+  if (ga !== gb) tie.winner = ga > gb ? tie.a : tie.b;
+  else {
+    // global empatado: penales (en el último partido de la llave)
+    const rng = rngOf(s);
+    const last = legs[legs.length - 1];
+    const [ph, pa] = shootout(rng, clubQuality(s, last.homeId), clubQuality(s, last.awayId));
+    last.result!.pens = [ph, pa];
+    tie.pens = last.homeId === tie.a ? [ph, pa] : [pa, ph];
+    tie.winner = tie.pens[0] > tie.pens[1] ? tie.a : tie.b;
+    saveRng(s, rng);
+  }
+  const human = s.humanClubId;
+  if (tie.a === human || tie.b === human) {
+    const won = tie.winner === human;
+    const opp = clubInfo(s, tie.a === human ? tie.b : tie.a).name;
+    addNews(s, won ? 'tieWon' : 'tieLost', { cup: cup.id, stage: tie.stage, opp, pens: tie.pens ? `${Math.max(...tie.pens)}-${Math.min(...tie.pens)}` : '' });
+    if (!won && tie.stage !== 'third') cup.humanOut = tie.stage;
+  }
+}
+
+/** Avanza las copas cuyas fases terminaron (sorteos de la ronda siguiente). */
+export function advance(s: GameState) {
+  if (!s.cups) return;
+  const rng = rngOf(s);
+  const elite = s.cups.elite;
+  const cont = s.cups.continental;
+
+  // fin de grupos (Élite y Continental terminan el mismo día)
+  const groupsDone = (c?: Cup) => !!c && c.stage === 'groups' && !s.fixtures.some((f) => f.comp === c.id && f.stage === 'groups' && !f.result);
+  if (elite && cont && groupsDone(elite) && groupsDone(cont)) {
+    const eTables = elite.groups.map((g) => groupTable(s, elite, g));
+    const cTables = cont.groups.map((g) => groupTable(s, cont, g));
+    const human = s.humanClubId;
+    // Élite: 1º vs 2º de otro grupo en octavos
+    const eWinners = eTables.map((t) => t[0].clubId);
+    const eRunners = eTables.map((t) => t[1].clubId);
+    const eThirds = eTables.map((t) => t[2].clubId);
+    drawCross(s, elite, 'r16', eWinners, eRunners, rng);
+    elite.stage = 'r16';
+    if (elite.humanIn) {
+      const pos = eTables.findIndex((t) => t.some((r) => r.clubId === human));
+      const place = eTables[pos]?.findIndex((r) => r.clubId === human) ?? -1;
+      if (place >= 2) elite.humanOut = 'groups';
+      if (place === 2) {
+        cont.humanIn = true;
+        addNews(s, 'toContinental', {});
+      } else if (place <= 1) pay(s, elite, CUP_PRIZES.elite.reach.r16 ?? 0, 'r16');
+    }
+    // Continental: los 1º a octavos; los 2º juegan repechaje contra los 3º de la Élite
+    const cWinners = cTables.map((t) => t[0].clubId);
+    const cRunners = cTables.map((t) => t[1].clubId);
+    cont.seeded = cWinners;
+    drawCross(s, cont, 'playoff', cRunners, eThirds, rng);
+    cont.stage = 'playoff';
+    if (cont.humanIn && cTables.some((t) => t.slice(2).some((r) => r.clubId === human))) cont.humanOut = 'groups';
+    if (cont.humanIn && cWinners.includes(human)) pay(s, cont, CUP_PRIZES.continental.reach.r16 ?? 0, 'r16');
+    if (cont.humanIn && cRunners.includes(human)) pay(s, cont, CUP_PRIZES.continental.reach.playoff ?? 0, 'playoff');
+  }
+
+  for (const cup of Object.values(s.cups)) {
+    if (!cup || cup.stage === 'done' || cup.stage === 'groups') continue;
+    const current = cup.ties.filter((t) => t.stage === cup.stage);
+    if (!current.length || current.some((t) => !t.winner)) continue;
+    // ¿la final (y el 3er puesto) terminaron?
+    if (cup.stage === 'final') {
+      const final = current[0];
+      if (cup.id === 'elite' && cup.ties.some((t) => t.stage === 'third' && !t.winner)) continue;
+      cup.champion = final.winner;
+      cup.runnerUp = final.winner === final.a ? final.b : final.a;
+      cup.stage = 'done';
+      if (cup.champion === s.humanClubId) {
+        pay(s, cup, CUP_PRIZES[cup.id].champion, 'champion');
+        addNews(s, 'cupChampion', { cup: cup.id });
+      }
+      continue;
+    }
+    const winners = current.map((t) => t.winner!);
+    let next: CupStage;
+    if (cup.stage === 'playoff') {
+      next = 'r16';
+      const seeded = cup.seeded ?? [];
+      drawCross(s, cup, 'r16', seeded, winners, rng);
+    } else {
+      next = cup.stage === 'r32' ? 'r16' : cup.stage === 'r16' ? 'qf' : cup.stage === 'qf' ? 'sf' : 'final';
+      const pool = rng.shuffle([...winners]);
+      for (let i = 0; i < pool.length; i += 2) addTie(s, cup, next, pool[i], pool[i + 1]);
+      if (next === 'final' && cup.id === 'elite') {
+        const losers = current.map((t) => (t.winner === t.a ? t.b : t.a));
+        addTie(s, cup, 'third', losers[0], losers[1]);
+      }
+    }
+    cup.stage = next;
+    if (winners.includes(s.humanClubId)) pay(s, cup, CUP_PRIZES[cup.id].reach[next] ?? 0, next);
+  }
+  saveRng(s, rng);
+}
+
+/** Sorteo cruzado: cada club de `a` contra uno de `b` (evitando el mismo grupo si se puede). */
+function drawCross(s: GameState, cup: Cup, stage: CupStage, a: string[], b: string[], rng: Rng) {
+  const pool = rng.shuffle([...b]);
+  const groupOf = (id: string) => cup.groups.find((g) => g.clubIds.includes(id))?.name;
+  for (const x of rng.shuffle([...a])) {
+    let j = pool.findIndex((y) => groupOf(y) !== groupOf(x) || !groupOf(x));
+    if (j < 0) j = 0;
+    const [y] = pool.splice(j, 1);
+    // en la ida es local el "peor" (2º o el que viene del repechaje): la vuelta, en casa del mejor
+    addTie(s, cup, stage, y, x);
+  }
+}
+
+/** Juega (modelo rápido) los partidos de copa entre clubes de la IA de un día. */
+export function playAiCupFixtures(s: GameState, day: number, only?: (f: Fixture) => boolean) {
+  const human = s.humanClubId;
+  const rng = rngOf(s);
+  const list = s.fixtures.filter((f) => f.comp && f.comp !== 'league' && fixtureDay(f) === day && !f.result && f.homeId !== human && f.awayId !== human && (!only || only(f)));
+  for (const f of list) {
+    const [hg, ag] = quickResult(s, f, rng);
+    f.result = { homeGoals: hg, awayGoals: ag, scorers: [] };
+  }
+  saveRng(s, rng);
+  for (const f of list) afterCupResult(s, f);
+}
+
+// ------------------------------------------------------------------ clasificación
+
+/** Clasificación para la temporada siguiente según el puesto final en la liga. */
+export function qualificationFor(position: number): Qualification {
+  return { elite: position <= 3, continental: position >= 4 && position <= 6, national: position <= 6 };
+}

@@ -155,3 +155,38 @@ describe('identidad y horarios', () => {
     expect(Object.values(s.clubs).filter((c) => !c.isHuman).every((c) => c.crest && c.kits)).toBe(true);
   });
 });
+
+describe('copas', () => {
+  it('las tres copas se juegan completas con el formato pedido', async () => {
+    const { createCups } = await import('../src/engine/cups');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 3 });
+    s.qualified = { elite: true, continental: false, national: true };
+    s.fixtures = s.fixtures.filter((f) => f.comp === 'league');
+    createCups(s);
+    expect(s.cups!.elite!.groups.length).toBe(8);
+    expect(s.cups!.elite!.groups.every((g) => g.clubIds.length === 4)).toBe(true);
+    for (let d = 0; d < 27; d++) advanceDay(s);
+    const { elite, continental, national } = s.cups!;
+    expect(elite!.stage).toBe('done');
+    expect(continental!.stage).toBe('done');
+    expect(national!.stage).toBe('done');
+    // Élite: 8 octavos + 4 cuartos + 2 semis + final + 3er puesto
+    expect(elite!.ties.length).toBe(16);
+    // Continental: 8 repechajes + 8 octavos + 4 + 2 + final
+    expect(continental!.ties.length).toBe(23);
+    // Nacional: 16 + 8 + 4 + 2 + final
+    expect(national!.ties.length).toBe(31);
+    // nadie juega más de 2 partidos por día
+    const perDay: Record<number, number> = {};
+    for (const f of s.fixtures) if (f.homeId === 'human' || f.awayId === 'human') perDay[f.day!] = (perDay[f.day!] ?? 0) + 1;
+    expect(Math.max(...Object.values(perDay))).toBeLessThanOrEqual(2);
+    expect(s.fixtures.every((f) => f.result)).toBe(true);
+  }, 120_000);
+
+  it('clasificación: 1-3 Élite, 4-6 Continental, 1-6 Nacional', async () => {
+    const { qualificationFor } = await import('../src/engine/cups');
+    expect(qualificationFor(2)).toEqual({ elite: true, continental: false, national: true });
+    expect(qualificationFor(5)).toEqual({ elite: false, continental: true, national: true });
+    expect(qualificationFor(7)).toEqual({ elite: false, continental: false, national: false });
+  });
+});

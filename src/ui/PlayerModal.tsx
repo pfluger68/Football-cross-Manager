@@ -5,7 +5,7 @@ import { overall, playerValue } from '../engine/player';
 import { SKILL_GROUPS, type Skill } from '../engine/types';
 import { money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
-import { Bar, flag, Modal, Ovr, Pos, Rarity, Stars } from './common';
+import { Bar, Nat, Modal, Ovr, Pos, Rarity, Stars } from './common';
 import { cm } from './OpponentReport';
 
 function hash(s: string) {
@@ -37,7 +37,8 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
         <div className="row">
           <Ovr v={ovr} />
           <div>
-            <h2>{flag(p.nationality)} {p.firstName} {p.lastName}</h2>
+            <h2>{p.firstName} {p.lastName}</h2>
+            <div className="small" style={{ marginBottom: 4 }}><Nat code={p.nationality} full /></div>
             <div className="row small muted wrap" style={{ gap: 6 }}>
               <Pos p={p.position} />
               {p.altPositions.length > 0 && <span>{t('squad.altPositions')}: {p.altPositions.map((x) => t(`positions.${x}`)).join(', ')}</span>}

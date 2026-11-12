@@ -8,16 +8,35 @@
  * - Las demás competencias quedan preparadas para cuando se agreguen.
  */
 import type { Rng } from './rng';
+import type { CompId, CupStage } from './types';
 
-export type Competition = 'league' | 'cup' | 'champions' | 'worldcup';
+export type Competition = CompId | 'worldcup';
 
 export const COMPETITION_SCHEDULE: Record<Competition, { hours: number[] }> = {
-  league: { hours: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22] },
-  cup: { hours: [21] },
-  champions: { hours: [21] },
+  // la liga se sortea entre estas horas; las copas van más tarde para no superponerse
+  league: { hours: [12, 13, 14, 15, 16, 17, 18, 19] },
+  national: { hours: [20] },
+  elite: { hours: [21] },
+  continental: { hours: [21] },
   worldcup: { hours: [16, 20] },
 };
 
 export function pickMatchHour(rng: Rng, comp: Competition = 'league'): number {
   return rng.pick(COMPETITION_SCHEDULE[comp].hours);
 }
+
+/** Hora fija de una copa. */
+export function cupHour(comp: Exclude<CompId, 'league'>): number {
+  return COMPETITION_SCHEDULE[comp].hours[0];
+}
+
+/**
+ * Días de la temporada (0-27) en que se juega cada fase de las copas.
+ * Las copas internacionales van en días pares y la Copa Nacional en impares,
+ * así nadie juega más de dos partidos por día (liga + una copa).
+ */
+export const CUP_DAYS: Record<Exclude<CompId, 'league'>, Partial<Record<CupStage, number[]>>> = {
+  elite: { groups: [2, 4, 6], r16: [12, 14], qf: [16, 18], sf: [20, 22], third: [24], final: [24] },
+  continental: { groups: [2, 4, 6], playoff: [8, 10], r16: [12, 14], qf: [16, 18], sf: [20, 22], final: [24] },
+  national: { r32: [3, 5], r16: [7, 9], qf: [11, 13], sf: [15, 17], final: [23] },
+};

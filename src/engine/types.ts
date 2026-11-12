@@ -165,9 +165,21 @@ export interface Club {
 
 // ------------------------------------------------------------------ Competición
 
+export type CompId = 'league' | 'elite' | 'continental' | 'national';
+export type CupStage = 'groups' | 'playoff' | 'r32' | 'r16' | 'qf' | 'sf' | 'third' | 'final';
+
 export interface Fixture {
   id: string;
+  /** Fecha de liga (en copas, igual al día). */
   round: number;
+  /** Competición (si falta, es liga). */
+  comp?: CompId;
+  /** Día de la temporada en que se juega (si falta, es igual a `round`). */
+  day?: number;
+  stage?: CupStage;
+  group?: string;
+  tieId?: string;
+  leg?: 1 | 2;
   homeId: string;
   awayId: string;
   /** Hora programada (timestamp ms). */
@@ -180,6 +192,8 @@ export interface MatchResultSummary {
   awayGoals: number;
   scorers: { clubId: string; playerId: string; minute: number }[];
   stats?: MatchStats;
+  /** Definición por penales (goles de cada equipo en la tanda). */
+  pens?: [number, number];
 }
 
 export interface TableRow {

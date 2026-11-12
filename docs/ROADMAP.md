@@ -9,7 +9,8 @@
 - Español e inglés, web adaptable a móvil, instalable como app (PWA).
 
 ## Fase 2: más profundidad
-- Copa nacional y "Champions" (fase de grupos y eliminatorias).
+- ✅ Copa Élite, Copa Continental y Copa Nacional (ver [COPAS.md](COPAS.md)).
+- Modo selecciones (Mundial): los jugadores ya tienen nacionalidad; falta definir el formato.
 - Contratos: renovaciones, jugadores que piden aumento, fin de contrato.
 - Química y familiaridad táctica (jugar seguido con la misma formación).
 - Instrucciones de jugador más detalladas y estrategias de pelota parada.

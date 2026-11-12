@@ -1,12 +1,16 @@
 import { create } from 'zustand';
 import {
-  applyResult, createMatch, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, SAVE_VERSION, simulateRound, sync,
+  applyResult, createMatch, ensureCups, matchInput, squadOverall, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, SAVE_VERSION, simNames, simulateSiblings, sync,
   type GameState, type NewGameOptions,
 } from '../engine/career';
-import type { MatchSim } from '../engine/match';
 import { legacyHeight } from '../engine/player';
 import type { Player } from '../engine/types';
-import { setLang } from '../i18n';
+import { setLang, t } from '../i18n';
+import { MatchSim } from '../engine/match';
+import { Rng } from '../engine/rng';
+import { generateSquad } from '../engine/squad';
+import { autoLineup, defaultTactics } from '../engine/tactics';
+import { defaultCrest, defaultKits } from '../engine/design';
 import { cloudEnabled, supabase } from '../cloud/client';
 import { deleteCloudSave, fetchCloudSave, uploadSave } from '../cloud/saves';
 
@@ -75,6 +79,9 @@ interface Store {
   mutate: (fn: (g: GameState) => void) => void;
   go: (s: Screen) => void;
   startLive: () => void;
+  /** Amistoso de práctica con tutorial: no cuenta para nada. */
+  startPractice: () => void;
+  practice: boolean;
   finishLive: () => void;
   quickSim: () => void;
   toast: (text: string, kind?: Toast['kind']) => void;
@@ -126,6 +133,7 @@ async function pushCloud() {
 function prepare(g: GameState) {
   g.liveFixtureId = undefined;
   migrate(g);
+  ensureCups(g);
   // el horario lo define el juego: hora fija, salvo en modo pruebas
   setScheduleMode(g, isDevMode() ? 'free' : 'fixed');
   setLang(g.lang);
@@ -189,6 +197,7 @@ export const useGame = create<Store>((set, get) => ({
   screen: 'home',
   live: null,
   liveFixtureId: null,
+  practice: false,
   toasts: [],
   user: null,
   authReady: !cloudEnabled,
@@ -303,18 +312,40 @@ export const useGame = create<Store>((set, get) => ({
     ensureValidLineup(g);
     const sim = createMatch(g, f, true);
     g.liveFixtureId = f.id;
-    set({ live: sim, liveFixtureId: f.id, screen: 'match' });
+    set({ live: sim, liveFixtureId: f.id, practice: false, screen: 'match' });
+  },
+
+  startPractice() {
+    const g = get().game;
+    if (!g) return;
+    ensureValidLineup(g);
+    const human = matchInput(g, g.humanClubId, false);
+    const q = Math.round(squadOverall(g, g.humanClubId));
+    const rng = new Rng(Date.now() >>> 0);
+    const squad = generateSquad(rng, q);
+    const colors = { primary: '#475569', secondary: '#f8fafc' };
+    const sparring = {
+      clubId: 'sparring', name: t('tutorial.sparring'), short: 'SPA', colors, squad,
+      lineup: autoLineup(squad, defaultTactics('4-4-2')), aiControlled: true,
+      kits: defaultKits(colors), crest: defaultCrest(colors, 'SP'),
+    };
+    const sim = new MatchSim(human, sparring, rng.int(1, 1e9));
+    set({ live: sim, liveFixtureId: null, practice: true, screen: 'match' });
   },
 
   finishLive() {
-    const { game: g, live, liveFixtureId } = get();
+    const { game: g, live, liveFixtureId, practice } = get();
+    if (practice) {
+      set({ live: null, practice: false, screen: 'home' });
+      return;
+    }
     if (!g || !live || !liveFixtureId) return;
     live.runToEnd();
     const f = g.fixtures.find((x) => x.id === liveFixtureId);
     g.liveFixtureId = undefined;
     if (f && !f.result) {
-      applyResult(g, f, live.result());
-      simulateRound(g, f.round);
+      applyResult(g, f, live.result(), simNames(live));
+      simulateSiblings(g, f);
     }
     persist(g);
     set({ rev: get().rev + 1, live: null, liveFixtureId: null, screen: 'report' });
@@ -328,8 +359,8 @@ export const useGame = create<Store>((set, get) => ({
     ensureValidLineup(g);
     const sim = createMatch(g, f, false);
     sim.runToEnd();
-    applyResult(g, f, sim.result());
-    simulateRound(g, f.round);
+    applyResult(g, f, sim.result(), simNames(sim));
+    simulateSiblings(g, f);
     persist(g);
     set({ rev: get().rev + 1, screen: 'report' });
   },

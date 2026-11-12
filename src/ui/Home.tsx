@@ -5,8 +5,11 @@ import {
 import { duration, money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { Crest } from './common';
+import { clubInfo } from '../engine/clubs';
+import type { CrestDesign, Fixture } from '../engine/types';
 import { useTicker } from './hooks';
 import { OpponentReport } from './OpponentReport';
+import { preMatchTips } from '../engine/advice';
 import { Resources } from './Resources';
 
 export function newsText(n: NewsItem): string {
@@ -15,6 +18,13 @@ export function newsText(n: NewsItem): string {
   if (typeof p.money === 'number') p.money = money(p.money);
   if (typeof p.prize === 'number') p.prize = money(p.prize);
   if (p.pos) p.pos = t(`positions.${p.pos}`);
+  if (p.cup) p.cup = t(`cups.${p.cup}`);
+  if (p.stage) p.stage = t(`cups.stages.${p.stage}`).toLowerCase();
+  if (typeof p.pens === 'string' && p.pens) p.pens = t('cups.pens', { a: p.pens.split('-')[0], b: p.pens.split('-')[1] });
+  if (p.reason) {
+    const r = String(p.reason);
+    p.reason = r === 'participation' ? t('cups.prizeParticipation') : r === 'win' ? t('cups.prizeWin') : r === 'draw' ? t('cups.prizeDraw') : r === 'champion' ? t('cups.prizeChampion') : t('cups.prizeReach', { stage: t(`cups.stages.${r}`).toLowerCase() });
+  }
   let s = t(`news.${n.type}`, p);
   if (n.type === 'seasonEnd' && p.outcome) s += ` ${t(`outcome.${p.outcome}`)}`;
   return s;
@@ -36,7 +46,7 @@ export function Home() {
   const tired = squad.filter((p) => p.condition < 70 && club.lineup.starters.includes(p.id)).length;
   const last = g.lastMatch;
 
-  const opp = f ? g.clubs[f.homeId === club.id ? f.awayId : f.homeId] : null;
+  const opp = f ? clubInfo(g, f.homeId === club.id ? f.awayId : f.homeId) : null;
   const isHome = f?.homeId === club.id;
 
   return (
@@ -46,7 +56,7 @@ export function Home() {
           <h2>{t('home.nextMatch')}</h2>
           <div className="row wrap" style={{ gap: 6 }}>
             <span className="chip">🕗 {t('home.leagueTime', { h: `${String(g.matchHour).padStart(2, '0')}:00` })}</span>
-            {f && <span className="chip">{t('home.matchday', { n: f.round + 1, total: 26 })}</span>}
+            {f && <MatchTag f={f} />}
           </div>
         </div>
         {f && opp ? (
@@ -107,6 +117,10 @@ export function Home() {
           </div>
         )}
       </div>
+
+      {f && <PreMatchTips />}
+
+      <GuideCard />
 
       <div className="grid2">
         <div className="card">
@@ -186,12 +200,100 @@ export function Home() {
   );
 }
 
-function TeamBlock({ name, c, ovr }: { name: string; c: { colors: { primary: string; secondary: string }; short: string }; ovr: number }) {
+/** Etiqueta de competición del partido: "Liga · Fecha 5", "Copa Élite · Grupo C", "Copa Nacional · Octavos (ida)". */
+export function MatchTag({ f }: { f: Fixture }) {
+  const comp = f.comp ?? 'league';
+  let detail: string;
+  if (comp === 'league') detail = t('home.matchday', { n: f.round + 1, total: 26 });
+  else if (f.stage === 'groups') detail = t('cups.group', { g: f.group ?? '' });
+  else detail = `${t(`cups.stages.${f.stage}`)}${f.leg ? ` (${f.leg === 1 ? t('cups.leg1') : t('cups.leg2')})` : ''}`;
+  return (
+    <span className={`comp-tag ${comp}`}>
+      {t(`cups.${comp}`)} · {detail}
+    </span>
+  );
+}
+
+function TeamBlock({ name, c, ovr }: { name: string; c: { colors: { primary: string; secondary: string }; short: string; crest?: CrestDesign }; ovr: number }) {
   return (
     <div className="col center" style={{ alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
       <Crest c={c} size={56} />
       <div style={{ fontWeight: 800 }} className="ellipsis">{name}</div>
       <div className="tiny muted">{t('common.ovr')} {ovr}</div>
+    </div>
+  );
+}
+
+function PreMatchTips() {
+  const g = useGameState();
+  const go = useGame((st) => st.go);
+  const tips = preMatchTips(g);
+  return (
+    <div className="card">
+      <div className="card-title">
+        <h3>📝 {t('tips.title')}</h3>
+        <button className="btn sm" onClick={() => go('tactics')}>{t('tips.goTactics')} →</button>
+      </div>
+      <div className="col small" style={{ gap: 6 }}>
+        {tips.map((tip) => (
+          <div key={tip.kind} className={tip.level === 'bad' ? 'bad' : tip.level === 'warn' ? 'warn' : tip.level === 'good' ? 'good' : ''}>
+            {t(`tips.${tip.kind}`, { n: tip.n ?? 0, players: (tip.players ?? []).join(', ') })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const GUIDE_KEY = 'fcm-guide-hidden';
+
+function GuideCard() {
+  const startPractice = useGame((st) => st.startPractice);
+  const go = useGame((st) => st.go);
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(GUIDE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () => {
+    const v = !hidden;
+    setHidden(v);
+    try {
+      if (v) localStorage.setItem(GUIDE_KEY, '1');
+      else localStorage.removeItem(GUIDE_KEY);
+    } catch {
+      /* sin almacenamiento */
+    }
+  };
+  const sections = ['home', 'squad', 'tactics', 'training', 'league', 'market', 'club', 'resources'] as const;
+  return (
+    <div className="card">
+      <div className="card-title">
+        <h3>📘 {t('guide.title')}</h3>
+        <button className="btn sm ghost" onClick={toggle}>{hidden ? t('guide.show') : t('guide.hide')}</button>
+      </div>
+      {!hidden && (
+        <>
+          <div className="grid2" style={{ gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+            {sections.map((k) => (
+              <button
+                key={k}
+                className="guide-item"
+                onClick={() => k !== 'home' && go(k === 'resources' ? 'club' : k)}
+              >
+                <b>{k === 'resources' ? t('items.title') : t(`nav.${k}`)}</b>
+                <span className="small muted">{t(`guide.sections.${k}`)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="row wrap" style={{ marginTop: 12 }}>
+            <button className="btn accent" onClick={startPractice}>🎓 {t('guide.practice')}</button>
+            <span className="tiny muted">{t('guide.practiceDesc')}</span>
+          </div>
+        </>
+      )}
     </div>
   );
 }

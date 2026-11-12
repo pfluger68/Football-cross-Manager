@@ -4,7 +4,7 @@ import { overall, positionLine, POSITION_ORDER } from '../engine/player';
 import type { Player } from '../engine/types';
 import { money, t } from '../i18n';
 import { useGameState } from '../store/game';
-import { Bar, flag, Ovr, Pos, Rarity, Stars, StatusIcons, Tabs } from './common';
+import { Bar, Nat, Ovr, Pos, Rarity, Stars, StatusIcons, Tabs } from './common';
 import { cm } from './OpponentReport';
 import { PlayerModal } from './PlayerModal';
 
@@ -77,7 +77,7 @@ function Row({ p, starter, listed, onClick }: { p: Player; starter: boolean; lis
       <td className="muted">{p.shirt}</td>
       <td style={{ minWidth: 150 }}>
         <div className="row" style={{ gap: 6 }}>
-          <span>{flag(p.nationality)}</span>
+          <Nat code={p.nationality} />
           <span style={{ fontWeight: starter ? 800 : 500 }} className="ellipsis">{p.firstName[0]}. {p.lastName}</span>
           <Rarity p={p} />
           <StatusIcons p={p} />

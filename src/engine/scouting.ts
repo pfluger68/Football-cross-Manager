@@ -4,6 +4,7 @@
  * para que el manager elija la táctica que lo contrarresta.
  */
 import type { GameState } from './career';
+import { clubSquad, clubTactics } from './clubs';
 import { FORMATIONS } from './formations';
 import { positionLine } from './player';
 import { adaptChance, autoLineup } from './tactics';
@@ -33,19 +34,19 @@ export interface ScoutReport {
 
 function xi(s: GameState, clubId: string): { p: Player; line: string }[] {
   const c = s.clubs[clubId];
-  const squad = c.playerIds.map((id) => s.players[id]).filter(Boolean);
-  const lineup = c.isHuman ? c.lineup : autoLineup(squad, c.lineup.tactics);
+  const squad = clubSquad(s, clubId);
+  const lineup = c?.isHuman ? c.lineup : autoLineup(squad, clubTactics(s, clubId));
+  const byId = new Map(squad.map((p) => [p.id, p]));
   const slots = FORMATIONS[lineup.tactics.formation] ?? FORMATIONS['4-4-2'];
   return lineup.starters
-    .map((id, i) => ({ p: s.players[id], line: slots[i] ? positionLine(slots[i].pos) : 'MID' }))
+    .map((id, i) => ({ p: byId.get(id) ?? s.players[id], line: slots[i] ? positionLine(slots[i].pos) : 'MID' }))
     .filter((x) => !!x.p);
 }
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
 export function scoutReport(s: GameState, oppId: string, myId: string): ScoutReport {
-  const opp = s.clubs[oppId];
-  const t = opp.lineup.tactics;
+  const t = clubTactics(s, oppId);
   const o = xi(s, oppId);
   const m = xi(s, myId);
   const h = (list: typeof o, line: string) => Math.round(avg(list.filter((x) => x.line === line).map((x) => x.p.height)));
@@ -66,7 +67,7 @@ export function scoutReport(s: GameState, oppId: string, myId: string): ScoutRep
     oppDefPace: pace(o, 'DEF'),
     aerialDisadvantage: false,
     paceAdvantage: false,
-    adaptChance: opp.isHuman ? 0 : adaptChance(s.leagueLevel),
+    adaptChance: s.clubs[oppId]?.isHuman ? 0 : adaptChance(s.leagueLevel),
   };
   r.aerialDisadvantage = r.myFwdHeight < r.oppDefHeight - 5;
   r.paceAdvantage = r.myFwdPace > r.oppDefPace + 4;
