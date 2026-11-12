@@ -366,3 +366,4 @@ input:focus, select:focus { border-color: var(--accent); }
 .badge.done.silver { border-color: #cbd5e1; box-shadow: inset 0 0 0 1px #cbd5e144; }
 .badge.done.gold { border-color: var(--accent3); box-shadow: inset 0 0 0 1px #ffb02066; background: linear-gradient(160deg, rgba(255, 176, 32, 0.14), var(--bg2)); }
 .badge-ico { font-size: 1.8rem; }
+.vitrina-row { padding: 8px 10px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); }

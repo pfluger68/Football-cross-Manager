@@ -76,3 +76,25 @@ La **taquilla** de cada partido de local también crece en cada ronda (×1,4 en 
 Los rivales de otras ligas son clubes "livianos": se guarda su nivel, su escudo y su táctica, y el plantel se
 genera sólo cuando juegan contra vos. Los partidos entre clubes de la IA se resuelven con un modelo rápido
 según la calidad; los tuyos, con el motor completo.
+
+## Goleadores y premios
+
+Cada competición (Liga, Copa de Ascenso, Élite, Continental, Nacional y los torneos de selecciones) tiene su tabla de goleadores. Al terminar, el goleador recibe su trofeo:
+
+| Competición | Premio al club (× nivel de división) |
+|---|---|
+| Liga | 60.000 |
+| Copa de Ascenso | 25.000 |
+| Copa Nacional | 40.000 |
+| Copa Continental | 50.000 |
+| Copa Élite | 100.000 |
+| Copa del Mundo de Naciones | 150.000 |
+| Copas continentales de selecciones | 60.000 – 75.000 |
+
+Si el goleador es tuyo: trofeo en su ficha, moral al 100%, +1 en Definición, +10% de valor por cada premio, el club cobra el premio y la hinchada sube su ánimo.
+
+## Vitrina de la temporada
+
+En **Club** aparece la vitrina: todo lo que podés ganar en la temporada (liga, ascenso, cada copa que jugás y sus goleadores, y "Formador de selecciones") con ✔ logrado, ⏳ en juego o ✘ no logrado. Los torneos de selecciones no figuran como copas porque no los gana el club. Las temporadas anteriores quedan guardadas con sus trofeos.
+
+Logros nuevos: **Pichichi de la casa** (un goleador tuyo), **Fábrica de goleadores** (5 premios) y **El mayor formador de selecciones** (10 convocados en total).

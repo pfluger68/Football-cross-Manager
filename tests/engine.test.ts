@@ -432,3 +432,72 @@ describe('Copa de Ascenso, logros y compensaciones', () => {
     expect(seasonTotals(s).intl).toBeGreaterThanOrEqual(50_000 * 4);
   });
 });
+
+describe('goleadores y vitrina', () => {
+  it('las copas registran goleadores y premian al goleador al terminar', async () => {
+    const { createCups } = await import('../src/engine/cups');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 81 });
+    s.leagueLevel = 2;
+    s.qualified = { elite: true, continental: false, national: true };
+    s.fixtures = s.fixtures.filter((f) => f.comp === 'league');
+    createCups(s);
+    for (let d = 0; d < 27; d++) advanceDay(s);
+    for (const f of s.fixtures.filter((x) => x.comp && x.comp !== 'league')) {
+      expect(f.result!.scorers.length).toBe(f.result!.homeGoals + f.result!.awayGoals);
+    }
+    const comps = (s.seasonAwards ?? []).map((a) => a.comp);
+    expect(comps).toEqual(expect.arrayContaining(['elite', 'continental', 'national']));
+  }, 120_000);
+
+  it('la Copa del Mundo premia a su goleador', async () => {
+    const { createIntl } = await import('../src/engine/national');
+    const { simulateDay } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 82 });
+    s.season = 2;
+    s.leagueLevel = 4;
+    s.fixtures = s.fixtures.filter((f) => f.comp === 'league');
+    s.cups = {};
+    createIntl(s);
+    for (let d = 0; d < 27; d++) advanceDay(s);
+    simulateDay(s, 27);
+    expect((s.seasonAwards ?? []).some((a) => a.comp === 'world')).toBe(true);
+  }, 120_000);
+
+  it('si el goleador es tuyo: trofeo, +1 Definición, moral al máximo y premio', async () => {
+    const { awardTopScorer } = await import('../src/engine/scorers');
+    const { humanClub, squadOf } = await import('../src/engine/career');
+    const { playerValue } = await import('../src/engine/player');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 83 });
+    const p = squadOf(s, humanClub(s).id).find((x) => x.position === 'ST')!;
+    const fin = p.skills.finishing;
+    const value = playerValue(p);
+    const money = humanClub(s).money;
+    p.morale = 50;
+    const e = { team: humanClub(s).id, playerId: p.id, name: 'X', key: p.id };
+    awardTopScorer(s, 'league', [e, e, e, { team: 'x', playerId: 'z', name: 'Z', key: 'x|Z' }]);
+    expect(p.awards).toEqual(['league:1']);
+    expect(p.skills.finishing).toBe(Math.min(99, fin + 1));
+    expect(p.morale).toBe(100);
+    expect(humanClub(s).money).toBe(money + 60_000);
+    expect(playerValue(p)).toBeGreaterThan(value);
+    expect(s.progress?.topScorers).toBe(1);
+  });
+
+  it('al terminar la temporada queda en la vitrina con el goleador de la liga', () => {
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 84 });
+    for (let d = 0; d < 28; d++) {
+      const f = nextHumanFixture(s);
+      if (f && f.round === s.day) {
+        const sim = createMatch(s, f, false);
+        sim.runToEnd();
+        applyResult(s, f, sim.result());
+        simulateRound(s, s.day);
+      }
+      advanceDay(s);
+    }
+    expect(s.cabinet?.length).toBe(1);
+    expect(s.cabinet![0].season).toBe(1);
+    expect(s.seasonAwards).toEqual([]);
+    expect(s.news.some((n) => n.type === 'topScorer' || n.type === 'topScorerMine')).toBe(true);
+  }, 120_000);
+});

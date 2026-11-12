@@ -24,6 +24,7 @@ export function newsText(n: NewsItem): string {
   if (typeof p.prize === 'number') p.prize = money(p.prize);
   if (p.pos) p.pos = t(`positions.${p.pos}`);
   if (p.cup) p.cup = ['world', 'europe', 'samerica', 'north', 'asia', 'africa'].includes(String(p.cup)) ? t(`intl.${p.cup}`) : t(`cups.${p.cup}`);
+  if (p.comp) p.comp = ['world', 'europe', 'samerica', 'north', 'asia', 'africa'].includes(String(p.comp)) ? t(`intl.${p.comp}`) : t(`cups.${p.comp}`);
   if (p.nation) p.nation = countryName(String(p.nation));
   if (p.place) p.place = t(`intl.places.${p.place}`);
   if (n.type === 'achievement' && p.id) {

@@ -63,6 +63,8 @@ export interface Player {
   recent?: number[];
   /** Selección: partidos, goles y títulos ("world:4") */
   intl?: { caps: number; goals: number; honors: string[] };
+  /** Premios individuales: goleador de una competición ("league:3") */
+  awards?: string[];
   shirt: number;
 }
 
@@ -194,7 +196,7 @@ export interface Fixture {
 export interface MatchResultSummary {
   homeGoals: number;
   awayGoals: number;
-  scorers: { clubId: string; playerId: string; minute: number }[];
+  scorers: { clubId: string; playerId: string; minute: number; name?: string }[];
   stats?: MatchStats;
   /** Definición por penales (goles de cada equipo en la tanda). */
   pens?: [number, number];

@@ -6,6 +6,8 @@ import { NationalView } from './National';
 import { t } from '../i18n';
 import { useGameState } from '../store/game';
 import { Crest, Tabs } from './common';
+import { ScorersCard } from './Scorers';
+import { clubCompEntries } from '../engine/scorers';
 
 type Tab = 'table' | 'fixtures' | 'scorers' | 'history';
 type Comp = 'league' | CupId | 'intl';
@@ -40,12 +42,6 @@ function LeagueView() {
   const [round, setRound] = useState(() => Math.min(25, g.day));
   const tbl = table(g);
 
-  const scorers = Object.values(g.players)
-    .filter((p) => p.stats.goals > 0)
-    .map((p) => ({ p, club: Object.values(g.clubs).find((c) => c.playerIds.includes(p.id)) }))
-    .filter((x) => x.club)
-    .sort((a, b) => b.p.stats.goals - a.p.stats.goals || b.p.stats.assists - a.p.stats.assists)
-    .slice(0, 20);
 
   return (
     <div>
@@ -148,35 +144,7 @@ function LeagueView() {
         </div>
       )}
       {tab === 'scorers' && (
-        <div className="card scroll-x" style={{ padding: 8 }}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th></th>
-                <th></th>
-                <th className="num">⚽</th>
-                <th className="num">🅰️</th>
-              </tr>
-            </thead>
-            <tbody>
-              {scorers.map(({ p, club }, i) => (
-                <tr key={p.id} className={club!.isHuman ? 'me' : ''}>
-                  <td>{i + 1}</td>
-                  <td>{p.firstName[0]}. {p.lastName}</td>
-                  <td>
-                    <div className="row small muted" style={{ gap: 6 }}>
-                      <Crest c={club!} size={14} />
-                      <span className="ellipsis">{club!.name}</span>
-                    </div>
-                  </td>
-                  <td className="num"><b>{p.stats.goals}</b></td>
-                  <td className="num">{p.stats.assists}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ScorersCard comp="league" limit={20} entries={clubCompEntries(g, 'league')} team={(cid) => g.clubs[cid]?.name ?? cid} />
       )}
       {tab === 'history' && (
         <div className="card">

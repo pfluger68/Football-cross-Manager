@@ -70,6 +70,15 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
           {p.intl.honors.length > 0 && <span> · 🏆 {p.intl.honors.map((h) => `${t(`intl.${h.split(':')[0]}`)} (${t('common.season', { n: h.split(':')[1] })})`).join(', ')}</span>}
         </div>
       )}
+      {(p.awards?.length ?? 0) > 0 && (
+        <div className="small" style={{ marginTop: 6 }}>
+          👟 {p.awards!.map((a) => {
+            const [c, season] = a.split(':');
+            const name = ['world', 'europe', 'samerica', 'north', 'asia', 'africa'].includes(c) ? t(`intl.${c}`) : t(`cups.${c}`);
+            return `${t('scorers.honor', { comp: name })} (${t('common.season', { n: season })})`;
+          }).join(' · ')}
+        </div>
+      )}
       {mine && (
         <div className="row wrap" style={{ marginTop: 10, gap: 6 }}>
           <button className="btn sm" disabled={g.items.rest <= 0 || p.condition >= 100} onClick={() => mutate((s) => applyItem(s, 'rest', p.id))}>

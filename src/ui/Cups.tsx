@@ -4,6 +4,8 @@ import type { CupStage, Fixture } from '../engine/types';
 import { money, t } from '../i18n';
 import { useGameState } from '../store/game';
 import { Crest } from './common';
+import { ScorersCard } from './Scorers';
+import { clubCompEntries } from '../engine/scorers';
 import type { GameState } from '../engine/career';
 
 const STAGE_ORDER: CupStage[] = ['playoff', 'r32', 'r16', 'qf', 'sf', 'third', 'final'];
@@ -107,6 +109,7 @@ export function CupView({ id }: { id: CupId }) {
           <div className="tiny muted">+ 🎟️ {t('cups.gateNote')}</div>
         </div>
       </div>
+      <ScorersCard comp={id} entries={clubCompEntries(g, id)} team={(cid) => clubInfo(g, cid)?.name ?? cid} />
     </div>
   );
 }

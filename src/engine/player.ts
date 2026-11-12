@@ -88,6 +88,9 @@ export function playerValue(p: Player): number {
   // los títulos con la selección cotizan
   const titles = p.intl?.honors.length ?? 0;
   if (titles) v *= 1 + 0.15 * titles;
+  // y los premios de goleador también
+  const awards = p.awards?.length ?? 0;
+  if (awards) v *= 1 + 0.1 * awards;
   return Math.round(v / 1000) * 1000;
 }
 

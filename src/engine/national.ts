@@ -12,6 +12,7 @@
 import { addNews, baseQualityForLevel, DAY, HOUR, humanClub, squadOf, type GameState } from './career';
 import { changeMood, finance, record } from './finance';
 import { bump } from './achievements';
+import { awardTopScorer, intlEntries, quickScorers } from './scorers';
 import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
 import { randomName } from './names';
 import { NATION_BY_CODE, NATION_LIST, WORLD_QUOTAS, type Confed } from './nations';
@@ -391,7 +392,18 @@ export function applyIntlResult(s: GameState, f: IntlFixture, r?: MatchResult, n
   } else {
     const qh = teamQuality(s, f.home);
     const qa = teamQuality(s, f.away);
-    f.result = { homeGoals: poisson(rng, 1.3 * Math.exp((qh - qa) / 10)), awayGoals: poisson(rng, 1.3 * Math.exp((qa - qh) / 10)) };
+    const hg = poisson(rng, 1.3 * Math.exp((qh - qa) / 10));
+    const ag = poisson(rng, 1.3 * Math.exp((qa - qh) / 10));
+    const scorers = [
+      ...quickScorers(rng, nationSquad(s, f.home), hg).map((x) => ({ ...x, code: f.home })),
+      ...quickScorers(rng, nationSquad(s, f.away), ag).map((x) => ({ ...x, code: f.away })),
+    ].sort((a, b) => a.minute - b.minute);
+    f.result = { homeGoals: hg, awayGoals: ag, scorers };
+    // tus convocados también suman sus goles en la ficha
+    for (const sc of scorers) {
+      const p = s.players[sc.playerId];
+      if (p && humanClub(s).playerIds.includes(p.id)) p.intl = { caps: p.intl?.caps ?? 0, goals: (p.intl?.goals ?? 0) + 1, honors: p.intl?.honors ?? [] };
+    }
   }
   if (f.tieId && f.result.homeGoals === f.result.awayGoals) f.result.pens = shoot(rng);
   s.rngState = rng.getState() ^ 0x1717;
@@ -490,6 +502,7 @@ const BOOST: Skill[] = ['positioning', 'passing', 'finishing', 'tackling', 'stam
 
 function crown(s: GameState, t: IntlTournament) {
   const champ = t.champion!;
+  awardTopScorer(s, t.id, intlEntries(s, t.id));
   const mine = humanCalledFor(s, champ);
   addNews(s, mine.length ? 'intlChampionMine' : 'intlChampion', { nation: champ, cup: t.id });
   const c = comp(s);

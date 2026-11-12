@@ -22,6 +22,7 @@ import { afterCupResult, createCups, createPromoCup, swapClubInCups, CUP_UNLOCK_
 import { cupHour } from './schedule';
 import { processYouth, type YouthAcademy } from './youth';
 import { bump, progress, type Progress } from './achievements';
+import { awardTopScorer, clubCompEntries, closeCabinetSeason, type CabinetSeason, type SeasonAward } from './scorers';
 import { CALLUP_DAY, createIntl, INTL_HOUR, intlKindFor, playIntlDay, type IntlState } from './national';
 import { DRILLS, train, type TrainingGain, type TrainingReport } from './training';
 import type { Club, ClubKits, CrestDesign, FacilityKind, Fixture, Lineup, Player, TableRow, Tactics } from './types';
@@ -125,6 +126,10 @@ export interface GameState {
   progress?: Progress;
   /** Logros desbloqueados (id → fecha). */
   achievements?: Record<string, number>;
+  /** Goleadores premiados en la temporada en curso. */
+  seasonAwards?: SeasonAward[];
+  /** Vitrina: resumen de cada temporada terminada. */
+  cabinet?: CabinetSeason[];
 }
 
 /** Cuánto empuja tu hinchada de local: estadio lleno y ánimo alto = más apoyo. */
@@ -580,7 +585,7 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Re
     awayGoals: ag,
     scorers: r.events
       .filter((e) => e.type === 'goal' || e.type === 'penaltyGoal')
-      .map((e) => ({ clubId: e.side === 0 ? f.homeId : f.awayId, playerId: e.playerId!, minute: e.minute })),
+      .map((e) => ({ clubId: e.side === 0 ? f.homeId : f.awayId, playerId: e.playerId!, minute: e.minute, ...(s.players[e.playerId!] ? {} : { name: names?.[e.playerId!] }) })),
     stats: r.stats,
   };
 
@@ -1054,6 +1059,8 @@ export function endSeason(s: GameState) {
   const club = humanClub(s);
   let outcome: SeasonHistory['outcome'] = 'stayed';
   const oldLevel = s.leagueLevel;
+  // goleador de la liga
+  awardTopScorer(s, 'league', clubCompEntries(s, 'league'));
   if (pos <= promotionSpots(oldLevel)) {
     outcome = pos === 1 ? 'champion' : 'promoted';
     bump(s, 'promotions');
@@ -1070,6 +1077,7 @@ export function endSeason(s: GameState) {
   changeMood(s, outcome === 'champion' ? 20 : outcome === 'promoted' ? 15 : outcome === 'relegated' ? -25 : pos <= LEAGUE_SIZE / 2 ? 3 : -6);
   sponsorsSeasonEnd(s, pos, outcome === 'relegated');
   s.history.push({ season: s.season, level: oldLevel, position: pos, outcome });
+  closeCabinetSeason(s, oldLevel, pos, outcome);
   addNews(s, 'seasonEnd', { position: pos, prize, outcome });
   // clasificación a las copas de la temporada siguiente
   s.qualified = qualificationFor(pos);

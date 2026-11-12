@@ -13,10 +13,11 @@
  * los del jugador se juegan con el motor completo.
  */
 import { addNews, baseQualityForLevel, DAY, HOUR, type GameState } from './career';
-import { clubInfo, clubQuality, type ExtClub } from './clubs';
+import { clubInfo, clubQuality, clubSquad, type ExtClub } from './clubs';
 import { initialsOf, randomIdentity } from './design';
 import { changeMood, record } from './finance';
 import { bump } from './achievements';
+import { awardTopScorer, clubCompEntries, quickScorers } from './scorers';
 import { CLUB_COLORS, randomClubName, shortName } from './names';
 import { Rng } from './rng';
 import { CUP_DAYS, cupHour } from './schedule';
@@ -448,6 +449,7 @@ export function advance(s: GameState) {
       cup.champion = final.winner;
       cup.runnerUp = final.winner === final.a ? final.b : final.a;
       cup.stage = 'done';
+      awardTopScorer(s, cup.id, clubCompEntries(s, cup.id));
       if (cup.champion === s.humanClubId) {
         bump(s, 'cupsWon');
         if (cup.id === 'elite') bump(s, 'eliteWon');
@@ -497,7 +499,11 @@ export function playAiCupFixtures(s: GameState, day: number, only?: (f: Fixture)
   const list = s.fixtures.filter((f) => f.comp && f.comp !== 'league' && fixtureDay(f) === day && !f.result && f.homeId !== human && f.awayId !== human && (!only || only(f)));
   for (const f of list) {
     const [hg, ag] = quickResult(s, f, rng);
-    f.result = { homeGoals: hg, awayGoals: ag, scorers: [] };
+    const scorers = [
+      ...quickScorers(rng, clubSquad(s, f.homeId), hg).map((x) => ({ ...x, clubId: f.homeId })),
+      ...quickScorers(rng, clubSquad(s, f.awayId), ag).map((x) => ({ ...x, clubId: f.awayId })),
+    ].map((x) => (s.players[x.playerId] ? { clubId: x.clubId, playerId: x.playerId, minute: x.minute } : x));
+    f.result = { homeGoals: hg, awayGoals: ag, scorers };
   }
   saveRng(s, rng);
   for (const f of list) afterCupResult(s, f);

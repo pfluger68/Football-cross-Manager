@@ -7,6 +7,8 @@ import { useGame, useGameState } from '../store/game';
 import { countryName, Nat, Pos, Tabs } from './common';
 import { CrestSvg } from './design';
 import { useTicker } from './hooks';
+import { ScorersCard } from './Scorers';
+import { intlEntries } from '../engine/scorers';
 
 function NationName({ code, bold }: { code: string; bold?: boolean }) {
   return (
@@ -142,6 +144,7 @@ function TournamentView({ t: tour }: { t: IntlTournament }) {
           🏆 <b>{t('intl.champion')}:</b> <NationName code={tour.champion} bold />
         </div>
       )}
+      <ScorersCard comp={tour.id} entries={intlEntries(g, tour.id)} team={(code) => countryName(code)} />
       <h3>{t('intl.groups')}</h3>
       <div className="grid3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
         {tour.groups.map((gr) => (

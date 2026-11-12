@@ -25,6 +25,8 @@ export interface Progress {
   worldChampions: number;
   fullHouses: number;
   maxLevel: number;
+  /** premios de goleador ganados por jugadores tuyos */
+  topScorers?: number;
 }
 
 export function progress(s: GameState): Progress {
@@ -39,7 +41,7 @@ export function progress(s: GameState): Progress {
 
 export function bump(s: GameState, key: keyof Progress, n = 1) {
   const p = progress(s);
-  p[key] += n;
+  p[key] = (p[key] ?? 0) + n;
 }
 
 export type Tier = 'bronze' | 'silver' | 'gold';
@@ -72,6 +74,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'academy', icon: '🌱', tier: 'bronze', check: (_s, p) => [p.youthPromoted, 5] },
   { id: 'phenom', icon: '💎', tier: 'gold', check: (_s, p) => [p.phenoms, 1] },
   { id: 'calledUp', icon: '🎽', tier: 'silver', check: (_s, p) => [p.calledUp, 1] },
+  { id: 'nationsFormer', icon: '🎖️', tier: 'gold', check: (_s, p) => [p.calledUp, 10] },
+  { id: 'topScorer', icon: '👟', tier: 'silver', check: (_s, p) => [p.topScorers ?? 0, 1] },
+  { id: 'topScorer5', icon: '🥾', tier: 'gold', check: (_s, p) => [p.topScorers ?? 0, 5] },
   { id: 'worldChampion', icon: '🥇', tier: 'gold', check: (_s, p) => [p.worldChampions, 1] },
   { id: 'fullHouse', icon: '🏟️', tier: 'bronze', check: (_s, p) => [p.fullHouses, 1] },
   { id: 'stadium5', icon: '🏗️', tier: 'silver', check: (s) => [club(s).facilities.stadium.level, 5] },
