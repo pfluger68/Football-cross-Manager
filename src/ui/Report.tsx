@@ -45,7 +45,8 @@ export function Report() {
               <span className="comp-tag league">{lm.fixtureId === 'challenge' ? `⚔️ ${t('friendly.challengeLabel')}` : `🤝 ${t('friendly.label')}`}</span>
             )}
             <div className="score">{r.score[0]} - {r.score[1]}</div>
-            {lm.pens && <div className="small warn">{t('cups.pens', { a: lm.pens[0], b: lm.pens[1] })}</div>}
+            {r.extraTime && <div className="tiny muted">⏱️ {t('match.et')}</div>}
+            {(lm.pens ?? r.pens) && <div className="small warn">{t('cups.pens', { a: (lm.pens ?? r.pens)![0], b: (lm.pens ?? r.pens)![1] })}</div>}
           </div>
           <div className="col" style={{ alignItems: 'center' }}>
             {away && <Crest c={away} size={48} />}

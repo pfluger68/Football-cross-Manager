@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { EXHAUSTED_COND, HALF_TICK, MATCH_TICKS, MAX_SUBS, TICKS_PER_MINUTE, type MatchEvent, type MatchSim, type SimPlayer } from '../engine/match';
+import { EXHAUSTED_COND, HALF_TICK, MAX_SUBS, TICKS_PER_MINUTE, type MatchEvent, type MatchSim, type SimPlayer } from '../engine/match';
 import { defaultKits, matchKits, readableOn } from '../engine/design';
 import { FORMATIONS } from '../engine/formations';
 import { drawKitDisc } from './design';
@@ -9,7 +9,7 @@ import { t, tl } from '../i18n';
 import { useGame } from '../store/game';
 import { Bar, Crest, Pos, Seg, Tabs } from './common';
 import { TacticsControls } from './TacticsControls';
-import { Broadcast, type Pace, type PitchView } from './broadcast';
+import { Broadcast, type Kick, type Pace, type PitchView } from './broadcast';
 
 type Renderer3D = { render: (v: PitchView, humanSide: 0 | 1) => void; dispose: () => void };
 
@@ -85,7 +85,8 @@ export function MatchScreen() {
     let lastUi = 0;
     const loop = (ts: number) => {
       // tiempo real transcurrido (si la pantalla se traba, el reloj de la transmisión igual avanza)
-      const real = Math.min(1, (ts - last) / 1000);
+      // (el primer cuadro puede traer una hora apenas anterior: nunca negativo)
+      const real = Math.max(0, Math.min(1, (ts - last) / 1000));
       last = ts;
       const b = tv.current!;
       if (!pausedRef.current && b.update(real, speedRef.current, ts) === 'half') {
@@ -167,6 +168,8 @@ export function MatchScreen() {
         </div>
         <div className="center">
           <div className="score">{shown.score[0]} - {shown.score[1]}</div>
+          {shown.pens && <div className="tiny warn" style={{ fontWeight: 700 }}>{t('match.pensShort', { a: shown.pens[0], b: shown.pens[1] })}</div>}
+          {shown.extra && !shown.done && <span className="chip tiny" style={{ marginBottom: 2 }}>⏱️ {t('match.et')}</span>}
           <span className="minute">{shown.done ? t('match.fulltime') : isHalf ? t('match.halftime') : `${minute}'`}</span>
         </div>
         <div className="row" style={{ minWidth: 0 }}>
@@ -190,9 +193,15 @@ export function MatchScreen() {
             {speed === 'tv' && !b.replay && !shown.done && shown.danger && <div className="tv-badge danger">🔥 {t('match.danger')}</div>}
             {speed === 'hl' && !b.replay && !shown.done && <div className="tv-badge danger">⭐ {t('match.highlights')}</div>}
             {b.jump && b.jump.until > now && <div className="tv-jump">⏩ {b.jump.minute}'</div>}
+            {b.notice && b.notice.until > now && (
+              <div className="tv-goal">
+                <span>{t(b.notice.key === 'extraTime' ? 'match.extraTimeBanner' : 'match.shootoutBanner')}</span>
+              </div>
+            )}
+            {shown.kicks && <Shootout sim={sim} kicks={shown.kicks} />}
           </div>
           <div className="bar" style={{ height: 4 }}>
-            <i style={{ width: `${(shown.tick / MATCH_TICKS) * 100}%`, background: 'var(--grad)' }} />
+            <i style={{ width: `${(shown.tick / shown.endTick) * 100}%`, background: 'var(--grad)' }} />
           </div>
           <div className="row wrap between">
             <div className="row wrap">
@@ -252,6 +261,37 @@ export function MatchScreen() {
   );
 }
 
+/** Tanda de penales: remate por remate, con quién patea y si fue gol. */
+function Shootout({ sim, kicks }: { sim: MatchSim; kicks: Kick[] }) {
+  const names = playerNames(sim);
+  const last = kicks[kicks.length - 1];
+  const rounds = Math.max(5, Math.ceil(kicks.length / 2));
+  return (
+    <div className="shootout">
+      <b className="small">{t('match.shootoutBanner')}</b>
+      {([0, 1] as const).map((side) => {
+        const mine = kicks.filter((k) => k.side === side);
+        return (
+          <div key={side} className="row" style={{ gap: 8 }}>
+            <span className="ellipsis small" style={{ width: 120 }}>{sim.teams[side].input.short || sim.teams[side].input.name}</span>
+            <span className="row" style={{ gap: 4 }}>
+              {Array.from({ length: rounds }, (_, i) => (
+                <span key={i} className={`kick ${mine[i] ? (mine[i].ok ? 'ok' : 'no') : ''}`}>{mine[i] ? (mine[i].ok ? '⚽' : '✖') : ''}</span>
+              ))}
+            </span>
+            <b>{mine.filter((k) => k.ok).length}</b>
+          </div>
+        );
+      })}
+      {last && (
+        <div className="tiny" style={{ marginTop: 4 }}>
+          {last.ok ? '✅' : '❌'} {last.playerId ? names.get(last.playerId) : ''}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ relato
 
 export function eventText(sim: { teams: MatchSim['teams'] }, e: MatchEvent, allPlayers: Map<string, string>): string {
@@ -273,6 +313,7 @@ const ICON: Partial<Record<MatchEvent['type'], string>> = {
   goal: '⚽', penaltyGoal: '⚽', penaltyMiss: '❌', save: '🧤', miss: '↗️', blocked: '🛡️', bigChanceMiss: '😱', woodwork: '🪵',
   yellow: '🟨', secondYellow: '🟥', red: '🟥', injury: '🩹', sub: '🔄', halftime: '⏸️', fulltime: '🏁', offside: '🚩',
   pressBroken: '💨', counter: '⚡', tactics: '📋', kickoff: '🟢', corner: '⛳',
+  extraTime: '⏱️', extraHalf: '⏱️', shootout: '🎯', shootGoal: '✅', shootMiss: '❌',
 };
 
 function Feed({ sim, count }: { sim: MatchSim; count: number }) {

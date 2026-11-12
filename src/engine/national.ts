@@ -76,7 +76,7 @@ export interface IntlFixture {
   home: string;
   away: string;
   tieId?: string;
-  result?: { homeGoals: number; awayGoals: number; pens?: [number, number]; scorers?: { code: string; playerId: string; name: string; minute: number }[] };
+  result?: { homeGoals: number; awayGoals: number; pens?: [number, number]; et?: boolean; scorers?: { code: string; playerId: string; name: string; minute: number }[] };
 }
 
 export interface IntlState {
@@ -359,7 +359,8 @@ export function involvesHuman(s: GameState, f: IntlFixture): boolean {
 export function createIntlMatch(s: GameState, f: IntlFixture, nameOf: (code: string) => string = (c) => c): MatchSim {
   let h = 2166136261;
   for (const ch of `${f.id}:${s.season}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  return new MatchSim(intlMatchInput(s, f.home, nameOf(f.home)), intlMatchInput(s, f.away, nameOf(f.away)), h >>> 0);
+  // eliminación directa a partido único: si termina empatado, alargue y penales
+  return new MatchSim(intlMatchInput(s, f.home, nameOf(f.home)), intlMatchInput(s, f.away, nameOf(f.away)), h >>> 0, f.tieId ? { carry: [0, 0] } : undefined);
 }
 
 /** Aplica el resultado de un partido de selecciones (y sus efectos sobre tus convocados). */
@@ -370,6 +371,8 @@ export function applyIntlResult(s: GameState, f: IntlFixture, r?: MatchResult, n
     f.result = {
       homeGoals: r.score[0],
       awayGoals: r.score[1],
+      ...(r.pens ? { pens: r.pens } : {}),
+      ...(r.extraTime ? { et: true } : {}),
       scorers: r.events
         .filter((e) => e.type === 'goal' || e.type === 'penaltyGoal')
         .map((e) => ({ code: e.side === 0 ? f.home : f.away, playerId: e.playerId!, name: names?.[e.playerId!] ?? '', minute: e.minute })),
@@ -392,20 +395,26 @@ export function applyIntlResult(s: GameState, f: IntlFixture, r?: MatchResult, n
   } else {
     const qh = teamQuality(s, f.home);
     const qa = teamQuality(s, f.away);
-    const hg = poisson(rng, 1.3 * Math.exp((qh - qa) / 10));
-    const ag = poisson(rng, 1.3 * Math.exp((qa - qh) / 10));
+    let hg = poisson(rng, 1.3 * Math.exp((qh - qa) / 10));
+    let ag = poisson(rng, 1.3 * Math.exp((qa - qh) / 10));
+    const et = !!f.tieId && hg === ag;
+    if (et) {
+      // alargue: 30 minutos más
+      hg += poisson(rng, 0.42 * Math.exp((qh - qa) / 10));
+      ag += poisson(rng, 0.42 * Math.exp((qa - qh) / 10));
+    }
     const scorers = [
       ...quickScorers(rng, nationSquad(s, f.home), hg).map((x) => ({ ...x, code: f.home })),
       ...quickScorers(rng, nationSquad(s, f.away), ag).map((x) => ({ ...x, code: f.away })),
     ].sort((a, b) => a.minute - b.minute);
-    f.result = { homeGoals: hg, awayGoals: ag, scorers };
+    f.result = { homeGoals: hg, awayGoals: ag, scorers, ...(et ? { et: true } : {}) };
     // tus convocados también suman sus goles en la ficha
     for (const sc of scorers) {
       const p = s.players[sc.playerId];
       if (p && humanClub(s).playerIds.includes(p.id)) p.intl = { caps: p.intl?.caps ?? 0, goals: (p.intl?.goals ?? 0) + 1, honors: p.intl?.honors ?? [] };
     }
   }
-  if (f.tieId && f.result.homeGoals === f.result.awayGoals) f.result.pens = shoot(rng);
+  if (f.tieId && f.result.homeGoals === f.result.awayGoals && !f.result.pens) f.result.pens = shoot(rng);
   s.rngState = rng.getState() ^ 0x1717;
   const t = intl.tournaments.find((x) => x.id === f.tid)!;
   if (f.tieId) {

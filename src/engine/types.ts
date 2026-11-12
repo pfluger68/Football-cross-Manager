@@ -200,6 +200,8 @@ export interface MatchResultSummary {
   stats?: MatchStats;
   /** Definición por penales (goles de cada equipo en la tanda). */
   pens?: [number, number];
+  /** se jugó alargue */
+  et?: boolean;
 }
 
 export interface TableRow {

@@ -557,3 +557,67 @@ describe('transmisión del partido', () => {
     console.log('jugadas', r);
   }, 60_000);
 });
+
+describe('alargue y penales', () => {
+  function tiedKnockout() {
+    for (let seed = 1; seed < 400; seed++) {
+      const rng = new Rng(seed);
+      const A = team(rng, 60, 'A');
+      const B = team(rng, 60, 'B');
+      const probe = new MatchSim(A, B, seed);
+      while (probe.tick < 2700) probe.step();
+      if (probe.score[0] === probe.score[1]) return { A, B, seed };
+    }
+    throw new Error('sin empate');
+  }
+
+  it('si la llave termina empatada hay alargue (120 minutos) y, si sigue igual, penales', () => {
+    const { A, B, seed } = tiedKnockout();
+    const sim = new MatchSim(A, B, seed, { carry: [0, 0] });
+    sim.runToEnd();
+    expect(sim.extra).toBe(true);
+    expect(sim.events.some((e) => e.type === 'extraTime')).toBe(true);
+    const r = sim.result();
+    expect(r.extraTime).toBe(true);
+    expect(Math.max(...r.players.map((p) => p.minutes))).toBe(120);
+    if (sim.score[0] === sim.score[1]) {
+      expect(r.pens).toBeDefined();
+      expect(r.pens![0]).not.toBe(r.pens![1]);
+    } else expect(r.pens).toBeUndefined();
+  });
+
+  it('sin llave (liga) el empate queda empatado', () => {
+    const { A, B, seed } = tiedKnockout();
+    const sim = new MatchSim(A, B, seed);
+    sim.runToEnd();
+    expect(sim.extra).toBe(false);
+    expect(sim.score[0]).toBe(sim.score[1]);
+  });
+
+  it('la transmisión con alargue y penales dura 6 minutos como máximo', async () => {
+    const { Broadcast } = await import('../src/ui/broadcast');
+    // buscar un partido que llegue a penales
+    for (let seed = 1; seed < 400; seed++) {
+      const rng = new Rng(seed);
+      const A = team(rng, 60, 'A');
+      const B = team(rng, 60, 'B');
+      const probe = new MatchSim(A, B, seed, { carry: [0, 0] });
+      probe.runToEnd();
+      if (!probe.pens) continue;
+      const sim = new MatchSim(A, B, seed, { carry: [0, 0] });
+      const b = new Broadcast(sim);
+      let ms = 0;
+      for (let i = 0; i < 60 * 900 && !b.shown().done; i++) {
+        ms += 1000 / 60;
+        if (b.update(1 / 60, 'tv', ms) === 'half') b.resumeHalf();
+        b.view();
+      }
+      const sh = b.shown();
+      expect(sh.done).toBe(true);
+      expect(sh.pens).toEqual(sim.pens);
+      expect(ms / 1000).toBeLessThanOrEqual(360);
+      return;
+    }
+    throw new Error('ningún partido llegó a penales');
+  }, 60_000);
+});

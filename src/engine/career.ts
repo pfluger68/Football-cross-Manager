@@ -18,7 +18,7 @@ import { Rng } from './rng';
 import { adaptChance, autoLineup, counterTactics, defaultTactics } from './tactics';
 import { scoutReport } from './scouting';
 import { clubInfo, clubQuality, clubSquad, clubTactics, type ExtClub } from './clubs';
-import { afterCupResult, createCups, createPromoCup, swapClubInCups, CUP_UNLOCK_LEVEL, cupsUnlocked, enforceCupLocks, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
+import { afterCupResult, knockoutInfo, createCups, createPromoCup, swapClubInCups, CUP_UNLOCK_LEVEL, cupsUnlocked, enforceCupLocks, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
 import { cupHour } from './schedule';
 import { processYouth, type YouthAcademy } from './youth';
 import { bump, progress, type Progress } from './achievements';
@@ -564,7 +564,7 @@ export function createMatch(s: GameState, f: Fixture, humanWatching: boolean): M
   const home = matchInput(s, f.homeId, !(humanWatching && f.homeId === h), f.awayId === h);
   const away = matchInput(s, f.awayId, !(humanWatching && f.awayId === h), f.homeId === h);
   if (f.homeId === h) home.homeBoost = expectedHomeSupport(s);
-  return new MatchSim(home, away, seed);
+  return new MatchSim(home, away, seed, knockoutInfo(s, f));
 }
 
 function hashSeed(str: string): number {
@@ -587,6 +587,8 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Re
       .filter((e) => e.type === 'goal' || e.type === 'penaltyGoal')
       .map((e) => ({ clubId: e.side === 0 ? f.homeId : f.awayId, playerId: e.playerId!, minute: e.minute, ...(s.players[e.playerId!] ? {} : { name: names?.[e.playerId!] }) })),
     stats: r.stats,
+    ...(r.pens ? { pens: r.pens } : {}),
+    ...(r.extraTime ? { et: true } : {}),
   };
 
   const real = (cid: string) => !!s.clubs[cid];

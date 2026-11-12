@@ -13,6 +13,11 @@
  */
 import { HALF_TICK, MATCH_TICKS, TICKS_PER_MINUTE, type MatchEventType, type MatchSim, type SimPlayer } from '../engine/match';
 
+/** el alargue suma tiempo de transmisión (se entiende: es un partido especial) */
+const EXTRA_BUDGET_MS = 45_000;
+const KICK_MS = 2300;
+const NOTICE_MS = 1900;
+
 export type Pace = 'hl' | 'tv' | 2 | 4 | 8;
 
 /** Cuadros por segundo de cada velocidad fija. */
@@ -69,6 +74,8 @@ interface Frame {
   goal?: 0 | 1;
   /** no interpolar hacia este cuadro (saque del medio después de un gol o del entretiempo) */
   cut?: boolean;
+  /** aviso en pantalla al llegar a este cuadro */
+  notice?: 'extraTime';
 }
 
 /** Lo que necesita un dibujante (2D o 3D) para mostrar un instante. */
@@ -84,6 +91,12 @@ export interface PitchView {
   cut: number;
 }
 
+export interface Kick {
+  side: 0 | 1;
+  ok: boolean;
+  playerId?: string;
+}
+
 export interface Shown {
   tick: number;
   minute: number;
@@ -91,6 +104,13 @@ export interface Shown {
   events: number;
   danger: boolean;
   done: boolean;
+  /** se está jugando (o se jugó) el alargue */
+  extra: boolean;
+  /** duración total del partido en ticks (90' o 120') */
+  endTick: number;
+  /** tanda de penales: remates mostrados hasta ahora */
+  kicks?: Kick[];
+  pens?: [number, number];
 }
 
 /** Interpolación Catmull-Rom: curva suave que pasa por los puntos. */
@@ -115,6 +135,8 @@ export class Broadcast {
   private halfResumed = false;
   private cutId = 0;
   private window: { start: number; end: number } | null = null;
+  notice: { key: 'extraTime' | 'shootout'; until: number } | null = null;
+  private shoot: { si: number; total: number; shown: number; nextAt: number; over: boolean } | null = null;
 
   constructor(sim: MatchSim) {
     this.sim = sim;
@@ -149,8 +171,12 @@ export class Broadcast {
       this.frames.push(this.snapshot(s.events.length, false, true));
       return;
     }
-    const cut = fresh.some((e) => e.type === 'halftime');
-    this.frames.push(this.snapshot(s.events.length, chance, cut));
+    const cut = fresh.some((e) => e.type === 'halftime' || e.type === 'extraTime' || e.type === 'extraHalf');
+    // la tanda de penales se muestra después, remate por remate
+    const si = s.events.findIndex((e) => e.type === 'shootout');
+    const f = this.snapshot(si >= 0 ? si : s.events.length, chance, cut);
+    if (fresh.some((e) => e.type === 'extraTime')) f.notice = 'extraTime';
+    this.frames.push(f);
   }
 
   private ensure(index: number, max = 600) {
@@ -163,6 +189,7 @@ export class Broadcast {
   }
 
   private current(): Frame {
+    if (!Number.isFinite(this.head) || this.head < 0) this.head = 0;
     return this.frames[Math.min(this.last, Math.floor(this.head))];
   }
 
@@ -187,7 +214,21 @@ export class Broadcast {
    * `real` = segundos reales desde el último cuadro de pantalla.
    */
   update(real: number, pace: Pace, now: number): 'half' | null {
+    real = Math.max(0, real);
     this.elapsed += real * 1000;
+    if (this.notice && this.notice.until > now) return null;
+    this.notice = null;
+    // tanda de penales: un remate cada ~2 segundos
+    if (this.shoot) {
+      const sh = this.shoot;
+      if (now >= sh.nextAt) {
+        if (sh.shown < sh.total) {
+          sh.shown++;
+          sh.nextAt = now + KICK_MS;
+        } else sh.over = true;
+      }
+      return null;
+    }
     // repetición de un gol
     if (this.replay) {
       this.replay.pos += real * REPLAY_FPS;
@@ -204,8 +245,9 @@ export class Broadcast {
       let fps: number;
       if (pace === 'tv') {
         const f = this.current();
-        const left = Math.max(1, (TV_BUDGET_MS - this.elapsed) / 1000);
-        const required = (MATCH_TICKS - f.tick) / left;
+        const budget = TV_BUDGET_MS + (this.sim.extra ? EXTRA_BUDGET_MS : 0);
+        const left = Math.max(1, (budget - this.elapsed) / 1000);
+        const required = (this.sim.endTick - f.tick) / left;
         let target: number;
         if (left < 15) target = required * 1.1;
         else if (f.danger) target = Math.min(Math.max(required * 0.55, 2.5), 8);
@@ -218,9 +260,16 @@ export class Broadcast {
     }
     if (this.head > this.last) this.head = this.last;
 
-    // ¿pasamos por un gol? cartel + repetición
+    // ¿pasamos por un gol o por el comienzo del alargue? cartel (+ repetición del gol)
     for (let i = Math.floor(before) + 1; i <= Math.floor(this.head); i++) {
       const f = this.frames[i];
+      if (f?.notice && !this.replayed.has(i)) {
+        this.replayed.add(i);
+        this.head = i;
+        this.notice = { key: f.notice, until: now + NOTICE_MS };
+        this.cutId++;
+        break;
+      }
       if (f?.goal === undefined || this.replayed.has(i)) continue;
       this.replayed.add(i);
       this.banner = { side: f.goal, until: now + BANNER_MS };
@@ -233,6 +282,13 @@ export class Broadcast {
       break;
     }
 
+    // terminó empatado: tanda de penales
+    if (this.head >= this.last && this.sim.finished && this.sim.pens && !this.shoot && !this.replay) {
+      const si = this.sim.events.findIndex((e) => e.type === 'shootout');
+      const total = this.sim.events.filter((e) => e.type === 'shootGoal' || e.type === 'shootMiss').length;
+      this.shoot = { si, total, shown: 0, nextAt: now + NOTICE_MS + 600, over: false };
+      this.notice = { key: 'shootout', until: now + NOTICE_MS };
+    }
     // entretiempo: la simulación espera al mánager
     if (this.head >= this.last && !this.sim.finished && this.sim.tick === HALF_TICK && !this.halfResumed) return 'half';
     return null;
@@ -285,21 +341,39 @@ export class Broadcast {
     while (this.canStep()) this.produce();
     this.head = this.last;
     this.cutId++;
+    this.notice = null;
+    if (this.sim.pens) {
+      const total = this.sim.events.filter((e) => e.type === 'shootGoal' || e.type === 'shootMiss').length;
+      this.shoot = { si: this.sim.events.findIndex((e) => e.type === 'shootout'), total, shown: total, nextAt: 0, over: true };
+    }
   }
 
   /** Lo que se está mostrando (minuto, marcador y relato hasta acá). */
   shown(): Shown {
     const f = this.replay ? this.frames[this.replay.to] : this.current();
-    const evs = this.sim.events.slice(0, f.ev);
+    const sh = this.shoot;
+    const count = sh ? (sh.over ? this.sim.events.length : sh.si + 1 + sh.shown) : f.ev;
+    const evs = this.sim.events.slice(0, count);
     const score: [number, number] = [0, 0];
     for (const e of evs) if (e.type === 'goal' || e.type === 'penaltyGoal') score[e.side]++;
+    let kicks: Kick[] | undefined;
+    let pens: [number, number] | undefined;
+    if (sh) {
+      kicks = evs.filter((e) => e.type === 'shootGoal' || e.type === 'shootMiss').map((e) => ({ side: e.side, ok: e.type === 'shootGoal', playerId: e.playerId }));
+      pens = [kicks.filter((k) => k.side === 0 && k.ok).length, kicks.filter((k) => k.side === 1 && k.ok).length];
+    }
+    const extra = f.tick >= MATCH_TICKS && this.sim.extra;
     return {
       tick: f.tick,
-      minute: Math.min(90, Math.floor(f.tick / TICKS_PER_MINUTE)),
+      minute: Math.min(extra ? 120 : 90, Math.floor(f.tick / TICKS_PER_MINUTE)),
       score,
-      events: f.ev,
+      events: count,
       danger: f.danger,
-      done: this.sim.finished && this.head >= this.last && !this.replay,
+      done: this.sim.finished && this.head >= this.last && !this.replay && (!this.sim.pens || !!sh?.over),
+      extra,
+      endTick: this.sim.extra ? this.sim.endTick : MATCH_TICKS,
+      kicks,
+      pens,
     };
   }
 

@@ -44,14 +44,16 @@ que el marcador, el minuto y el relato acompañen lo que se ve (nunca adelantan 
    - calidad automática según el celular (para que no se trabe en equipos baratos).
 3. Modo **⭐ Jugadas** (hecho): para ver sólo lo importante, fluido, en 2-3 minutos.
 
-## Alargue y penales: máximo 6 minutos
-Hoy no hay alargue: en las llaves de ida y vuelta, si el global termina empatado se va directo a penales
-(y la definición no se muestra en vivo). Propuesta:
-- **Finales a partido único**: alargue de 30 minutos mostrado en ~45 s (mismo modo TV) + **tanda de
-  penales en vivo** (~3 s por remate, ~40 s en total). Total: 5 min + 45 s + 40 s ≈ **6 min como máximo**.
-- **Llaves de ida y vuelta**: sin alargue (como ahora), pero la tanda de penales se ve en vivo.
+## Alargue y penales (hecho): máximo 6 minutos
+Como en el fútbol real: si el partido que define una llave (la final, o la vuelta con el global igualado)
+termina empatado, se juega **alargue** de 30 minutos (2 tiempos de 15). Si sigue empatado, **penales**:
+patean los que están en cancha, los mejores definidores primero, contra el arquero rival
+(definición, condición y moral del que patea contra reflejos y ubicación del arquero).
+- Mismas reglas en los partidos que simula la IA (alargue rápido y tanda).
+- También en la eliminación directa de los torneos de selecciones.
+- En pantalla: cartel "⏱️ ¡ALARGUE!", el minuto llega a 120' y la tanda se muestra remate por remate.
+- El modo TV suma ~45 s por el alargue y ~25 s por la tanda: **6 minutos como máximo**.
 
 ## Para decidir
 - ¿Te gusta el modo TV como viene (lento en el peligro, rápido en el medio, repetición de goles)?
-- ¿Alargue sólo en las finales, o en todas las llaves?
 - ¿Avanzamos con el 3D "pro" (animaciones y cámaras) o lo dejamos en beta por ahora?

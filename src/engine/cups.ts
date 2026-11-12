@@ -325,6 +325,31 @@ function poisson(rng: Rng, l: number): number {
   return k - 1;
 }
 
+/**
+ * ¿Este partido define una llave? (final o partido de vuelta). Devuelve los goles que cada
+ * equipo trae de la ida: si al final el global está empatado, hay alargue y penales.
+ */
+export function knockoutInfo(s: GameState, f: Fixture): { carry: [number, number] } | undefined {
+  if (!f.tieId || !f.comp || f.comp === 'league') return undefined;
+  const tie = s.cups?.[f.comp]?.ties.find((t) => t.id === f.tieId);
+  if (!tie) return undefined;
+  if (tie.legs === 2 && f.leg !== 2) return undefined;
+  const carry: [number, number] = [0, 0];
+  for (const x of s.fixtures) {
+    if (x.tieId !== f.tieId || x === f || !x.result) continue;
+    carry[0] += x.homeId === f.homeId ? x.result.homeGoals : x.result.awayGoals;
+    carry[1] += x.homeId === f.awayId ? x.result.homeGoals : x.result.awayGoals;
+  }
+  return { carry };
+}
+
+/** Alargue rápido (partidos de la IA): 30 minutos más con un tercio de los goles esperados. */
+export function quickExtraTime(s: GameState, f: Fixture, rng: Rng): [number, number] {
+  const qh = clubQuality(s, f.homeId);
+  const qa = clubQuality(s, f.awayId);
+  return [poisson(rng, 0.42 * Math.exp((qh - qa) / 14)), poisson(rng, 0.42 * Math.exp((qa - qh) / 14))];
+}
+
 /** Tanda de penales (5 cada uno y muerte súbita). */
 export function shootout(rng: Rng, qa: number, qb: number): [number, number] {
   const pa = Math.min(0.9, Math.max(0.6, 0.75 + (qa - 60) / 400));
@@ -382,9 +407,10 @@ function closeTie(s: GameState, cup: Cup, f: Fixture) {
   if (ga !== gb) tie.winner = ga > gb ? tie.a : tie.b;
   else {
     // global empatado: penales (en el último partido de la llave)
+    // (si el partido se jugó con el motor completo, la tanda ya se pateó en vivo)
     const rng = rngOf(s);
     const last = legs[legs.length - 1];
-    const [ph, pa] = shootout(rng, clubQuality(s, last.homeId), clubQuality(s, last.awayId));
+    const [ph, pa] = last.result!.pens ?? shootout(rng, clubQuality(s, last.homeId), clubQuality(s, last.awayId));
     last.result!.pens = [ph, pa];
     tie.pens = last.homeId === tie.a ? [ph, pa] : [pa, ph];
     tie.winner = tie.pens[0] > tie.pens[1] ? tie.a : tie.b;
@@ -498,12 +524,21 @@ export function playAiCupFixtures(s: GameState, day: number, only?: (f: Fixture)
   const rng = rngOf(s);
   const list = s.fixtures.filter((f) => f.comp && f.comp !== 'league' && fixtureDay(f) === day && !f.result && f.homeId !== human && f.awayId !== human && (!only || only(f)));
   for (const f of list) {
-    const [hg, ag] = quickResult(s, f, rng);
+    let [hg, ag] = quickResult(s, f, rng);
+    // llave empatada en el partido que la define: alargue
+    const ko = knockoutInfo(s, f);
+    let et = false;
+    if (ko && hg + ko.carry[0] === ag + ko.carry[1]) {
+      const [eh, ea] = quickExtraTime(s, f, rng);
+      hg += eh;
+      ag += ea;
+      et = true;
+    }
     const scorers = [
       ...quickScorers(rng, clubSquad(s, f.homeId), hg).map((x) => ({ ...x, clubId: f.homeId })),
       ...quickScorers(rng, clubSquad(s, f.awayId), ag).map((x) => ({ ...x, clubId: f.awayId })),
     ].map((x) => (s.players[x.playerId] ? { clubId: x.clubId, playerId: x.playerId, minute: x.minute } : x));
-    f.result = { homeGoals: hg, awayGoals: ag, scorers };
+    f.result = { homeGoals: hg, awayGoals: ag, scorers, ...(et ? { et: true } : {}) };
   }
   saveRng(s, rng);
   for (const f of list) afterCupResult(s, f);

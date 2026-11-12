@@ -28,6 +28,9 @@ import type { ClubKits, CrestDesign, Lineup, MatchStats, Player, Position, Tacti
 export const TICKS_PER_MINUTE = 30;
 export const MATCH_TICKS = 90 * TICKS_PER_MINUTE;
 export const HALF_TICK = 45 * TICKS_PER_MINUTE;
+/** Alargue: 2 tiempos de 15 minutos (sólo en el partido que define una llave, si termina empatada). */
+export const EXTRA_TICKS = 30 * TICKS_PER_MINUTE;
+export const EXTRA_HALF_TICK = MATCH_TICKS + 15 * TICKS_PER_MINUTE;
 export const MAX_SUBS = 5;
 /** Por debajo de esta condición el jugador está agotado: rinde mucho menos y se lesiona más. */
 export const EXHAUSTED_COND = 30;
@@ -53,7 +56,8 @@ export const SKILL_COMPRESSION = 0.5;
 export type MatchEventType =
   | 'kickoff' | 'goal' | 'penaltyGoal' | 'penaltyMiss' | 'save' | 'miss' | 'blocked' | 'bigChanceMiss'
   | 'woodwork' | 'yellow' | 'secondYellow' | 'red' | 'injury' | 'sub' | 'halftime' | 'fulltime'
-  | 'offside' | 'pressBroken' | 'counter' | 'tactics' | 'corner';
+  | 'offside' | 'pressBroken' | 'counter' | 'tactics' | 'corner'
+  | 'extraTime' | 'extraHalf' | 'shootout' | 'shootGoal' | 'shootMiss';
 
 export interface MatchEvent {
   tick: number;
@@ -177,8 +181,17 @@ export class MatchSim {
   private lastPasser: SimPlayer | null = null;
   private pausedForHalf = false;
   private firstKickoff: 0 | 1 = 0;
+  /** tick en que termina el partido (90' o 120' si hay alargue) */
+  endTick = MATCH_TICKS;
+  /** se jugó alargue */
+  extra = false;
+  /** tanda de penales (goles de local y visitante) */
+  pens?: [number, number];
+  /** llave de eliminación: goles de la ida a sumar (local, visitante de ESTE partido); si hay empate global, alargue y penales */
+  private knockout?: { carry: [number, number] };
 
-  constructor(home: MatchTeamInput, away: MatchTeamInput, seed: number) {
+  constructor(home: MatchTeamInput, away: MatchTeamInput, seed: number, knockout?: { carry: [number, number] }) {
+    this.knockout = knockout;
     this.rng = new Rng(seed);
     this.teams = [this.buildTeam(home, 0), this.buildTeam(away, 1)];
     this.firstKickoff = this.rng.chance(0.5) ? 0 : 1;
@@ -215,7 +228,15 @@ export class MatchSim {
   }
 
   get minute(): number {
-    return Math.min(90, Math.floor(this.tick / TICKS_PER_MINUTE));
+    return Math.min(this.extra ? 120 : 90, Math.floor(this.tick / TICKS_PER_MINUTE));
+  }
+
+  /** ¿La llave está empatada (sumando la ida)? */
+  private tiedOnAggregate(): boolean {
+    const k = this.knockout;
+    if (!k) return false;
+    const [h, a] = this.score;
+    return h + k.carry[0] === a + k.carry[1];
   }
 
   get score(): [number, number] {
@@ -269,7 +290,7 @@ export class MatchSim {
   }
 
   private push(type: MatchEventType, side: 0 | 1, playerId?: string, otherId?: string, xg?: number) {
-    this.events.push({ tick: this.tick, minute: Math.min(90, Math.floor(this.tick / TICKS_PER_MINUTE) + 1), type, side, playerId, otherId, xg, score: this.score });
+    this.events.push({ tick: this.tick, minute: Math.min(this.extra ? 120 : 90, Math.floor(this.tick / TICKS_PER_MINUTE) + 1), type, side, playerId, otherId, xg, score: this.score });
   }
 
   // ------------------------------------------------------------------ factores
@@ -554,7 +575,20 @@ export class MatchSim {
     if (this.tick % TICKS_PER_MINUTE === 0) this.minuteTasks();
 
     this.tick++;
-    if (this.tick >= MATCH_TICKS) this.finish();
+    if (this.tick === MATCH_TICKS && !this.extra && this.tiedOnAggregate()) {
+      // empate en la llave: alargue de 30 minutos
+      this.extra = true;
+      this.endTick = MATCH_TICKS + EXTRA_TICKS;
+      this.push('extraTime', 0);
+      this.kickoff(this.firstKickoff);
+    } else if (this.extra && this.tick === EXTRA_HALF_TICK) {
+      this.push('extraHalf', 0);
+      this.kickoff((1 - this.firstKickoff) as 0 | 1);
+    }
+    if (this.tick >= this.endTick) {
+      if (this.extra && this.tiedOnAggregate()) this.shootout();
+      this.finish();
+    }
   }
 
   runToEnd(): void {
@@ -1273,9 +1307,48 @@ export class MatchSim {
 
   // ------------------------------------------------------------------ fin
 
+  /** Tanda de penales: patean los que están en cancha (los mejores definidores primero) contra el arquero rival. */
+  private shootout() {
+    this.push('shootout', 0);
+    const takers = ([0, 1] as const).map((side) =>
+      this.onPitch(side)
+        .filter((sp) => !sp.sentOff)
+        .sort((a, b) => b.p.skills.finishing + b.cond * 0.1 - (a.p.skills.finishing + a.cond * 0.1)),
+    );
+    const prob = (sp: SimPlayer) => {
+      const gk = this.gk((1 - sp.side) as 0 | 1);
+      const keeper = gk ? (gk.p.skills.reflexes + gk.p.skills.positioning) / 2 : 30;
+      const nerve = 0.92 + 0.16 * (sp.p.morale / 100);
+      return clamp((0.74 + (sp.p.skills.finishing - keeper) / 260 + (sp.cond - 60) / 700) * nerve, 0.5, 0.93);
+    };
+    const pens: [number, number] = [0, 0];
+    const kick = (side: 0 | 1, n: number) => {
+      const list = takers[side];
+      const sp = list[n % Math.max(1, list.length)];
+      if (!sp) return;
+      const gk = this.gk((1 - side) as 0 | 1);
+      const ok = this.rng.chance(prob(sp));
+      if (ok) pens[side]++;
+      this.events.push({ tick: this.tick, minute: 120, type: ok ? 'shootGoal' : 'shootMiss', side, playerId: sp.p.id, otherId: gk?.p.id, score: [pens[0], pens[1]] });
+    };
+    for (let i = 0; i < 5; i++) {
+      kick(0, i);
+      // después del remate local: al local le quedan 4-i y al visitante 5-i
+      if (pens[0] > pens[1] + (5 - i) || pens[1] > pens[0] + (4 - i)) break;
+      kick(1, i);
+      const left = 4 - i;
+      if (pens[0] > pens[1] + left || pens[1] > pens[0] + left) break;
+    }
+    for (let i = 5; pens[0] === pens[1] && i < 40; i++) {
+      kick(0, i);
+      kick(1, i);
+    }
+    this.pens = pens;
+  }
+
   private finish() {
     this.finished = true;
-    this.tick = MATCH_TICKS;
+    this.tick = this.endTick;
     this.push('fulltime', 0);
     const [h, a] = this.score;
     for (const team of this.teams) {
@@ -1301,6 +1374,8 @@ export class MatchSim {
   result() {
     return {
       score: this.score,
+      pens: this.pens,
+      extraTime: this.extra,
       stats: this.stats,
       events: this.events,
       players: this.teams.flatMap((t) =>
@@ -1316,7 +1391,7 @@ export class MatchSim {
             yellow: sp.yellow,
             red: sp.sentOff,
             injured: sp.injured,
-            minutes: (sp.minutesOut >= 0 ? sp.minutesOut : 90) - sp.minutesIn,
+            minutes: (sp.minutesOut >= 0 ? sp.minutesOut : this.extra ? 120 : 90) - sp.minutesIn,
           })),
       ),
     };
