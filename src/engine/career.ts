@@ -1068,6 +1068,7 @@ export function endSeason(s: GameState) {
     if (pos === 1) bump(s, 'leagueTitles');
     s.leagueLevel++;
     if (s.leagueLevel === CUP_UNLOCK_LEVEL) addNews(s, 'cupsUnlocked', {});
+    addNews(s, 'starsPromoted', { n: s.leagueLevel });
   } else if (pos > LEAGUE_SIZE - RELEGATION_SPOTS && s.leagueLevel > 1) {
     outcome = 'relegated';
     s.leagueLevel--;

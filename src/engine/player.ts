@@ -73,9 +73,14 @@ export function overallAt(p: Player, pos: Position): number {
   return Math.round(ratingFor(p.skills, pos) * positionFamiliarity(p, pos));
 }
 
-/** Estrellas estilo app (0.5 a 5), según la media. */
-export function stars(ovr: number): number {
-  const s = (ovr - 30) / 12;
+/**
+ * Estrellas (0.5 a 5) RELATIVAS a la división: comparan al jugador con el nivel de la liga.
+ * Un titular típico de la división tiene 2.5★; 12 puntos por encima ya es 5★.
+ * Al ascender las estrellas bajan (los rivales son mejores), pero las habilidades NO cambian.
+ */
+export function stars(ovr: number, level = 1): number {
+  const base = Math.min(88, 44 + (level - 1) * 5); // = baseQualityForLevel
+  const s = 2.5 + (ovr - base) / 5;
   return Math.max(0.5, Math.min(5, Math.round(s * 2) / 2));
 }
 

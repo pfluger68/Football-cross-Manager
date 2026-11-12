@@ -40,3 +40,10 @@ muchos convocados) y de un club que termina ~7º en la división de arriba y se 
 Ajustes: premios de las copas Élite, Continental y Nacional a la mitad (aprox.), compensación de selecciones más
 baja y bono por victoria de los sponsors sólo en partidos de liga. Ganar todo sigue pagando bastante más
 (merece reconocimiento), pero sin que el dinero se dispare y permita comprar una plantilla entera.
+
+## Estrellas relativas a la división (sin perder habilidades)
+
+Las estrellas comparan a cada jugador con el nivel de tu división actual: un titular típico de la liga tiene
+2,5★ y 12 puntos por encima ya es 5★. Al ascender las estrellas bajan (≈1★ por división) porque los rivales son
+mejores, pero **las habilidades no cambian**: no se pierde nada de lo entrenado. Así se entiende que la nueva
+división es más difícil sin castigar al que gana.

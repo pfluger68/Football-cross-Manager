@@ -501,3 +501,13 @@ describe('goleadores y vitrina', () => {
     expect(s.news.some((n) => n.type === 'topScorer' || n.type === 'topScorerMine')).toBe(true);
   }, 120_000);
 });
+
+describe('estrellas relativas', () => {
+  it('al ascender las estrellas bajan pero las habilidades no', async () => {
+    const { stars } = await import('../src/engine/player');
+    expect(stars(44, 1)).toBe(2.5);
+    expect(stars(56, 1)).toBe(5);
+    expect(stars(56, 2)).toBeLessThan(stars(56, 1));
+    expect(stars(64, 5)).toBe(2.5);
+  });
+});

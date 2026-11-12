@@ -16,6 +16,7 @@ export const es = {
     finance: 'Finanzas',
   },
   common: {
+    starsHint: '{s}★ comparado con la División {n}. Las estrellas miden al jugador contra el nivel de tu liga: al ascender bajan porque los rivales son mejores, pero sus habilidades no cambian.',
     save: 'Guardar',
     cancel: 'Cancelar',
     close: 'Cerrar',
@@ -774,6 +775,7 @@ export const es = {
     intlComp: '💵 {nation} convocó a {n} jugador(es) tuyo(s): el club recibe {money}.',
     intlPodium: '💵 Tus jugadores de {nation} terminaron {place}: el club recibe {money}.',
     achievement: '🏅 ¡Logro desbloqueado: {name}! Te regalan 1 {item}.',
+    starsPromoted: '⭐ Nueva división, nuevo nivel: las estrellas de tus jugadores ahora se comparan con la División {n}, por eso se ven más bajas. Sus habilidades son las mismas, pero los rivales son mejores.',
     topScorer: '👟 {player} ({goals} goles) es el goleador de la {comp}.',
     topScorerMine: '👟🏆 ¡{player} es el GOLEADOR de la {comp} con {goals} goles! Recibe su trofeo, moral al máximo y +1 en Definición; el club cobra {money} y la hinchada festeja.',
     toContinental: 'Terminaste 3º en tu grupo de la Copa Élite: seguís en el repechaje de la Copa Continental.',

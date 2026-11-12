@@ -63,12 +63,14 @@ export function Pos({ p }: { p: Position }) {
   return <span className={`pos ${positionLine(p) === 'GK' ? 'GK' : positionLine(p)}`}>{t(`positions.${p}`)}</span>;
 }
 
+/** Estrellas relativas a tu división actual (sólo visual: las habilidades no cambian). */
 export function Stars({ ovr }: { ovr: number }) {
-  const s = stars(ovr);
+  const level = useGame((st) => st.game?.leagueLevel ?? 1);
+  const s = stars(ovr, level);
   const full = Math.floor(s);
   const half = s - full >= 0.5;
   return (
-    <span className="stars" title={`${s}★`}>
+    <span className="stars" title={t('common.starsHint', { s, n: level })}>
       {'★'.repeat(full)}
       {half ? <span style={{ opacity: 0.6 }}>★</span> : ''}
       <span style={{ opacity: 0.2 }}>{'★'.repeat(5 - full - (half ? 1 : 0))}</span>

@@ -18,6 +18,7 @@ export const en: Dict = {
     finance: 'Finances',
   },
   common: {
+    starsHint: '{s}★ compared with Division {n}. Stars rate the player against your league level: they drop when you are promoted because rivals are better, but skills do not change.',
     save: 'Save',
     cancel: 'Cancel',
     close: 'Close',
@@ -776,6 +777,7 @@ export const en: Dict = {
     intlComp: '💵 {nation} called up {n} of your player(s): the club receives {money}.',
     intlPodium: '💵 Your {nation} players finished {place}: the club receives {money}.',
     achievement: '🏅 Achievement unlocked: {name}! You get 1 {item}.',
+    starsPromoted: '⭐ New division, new level: your players’ stars are now compared with Division {n}, so they look lower. Their skills are the same, but rivals are better.',
     topScorer: '👟 {player} ({goals} goals) is the top scorer of the {comp}.',
     topScorerMine: '👟🏆 {player} is the TOP SCORER of the {comp} with {goals} goals! Trophy, full morale and +1 Finishing; the club earns {money} and the fans celebrate.',
     toContinental: 'You finished 3rd in your Elite Cup group: you continue in the Continental Cup play-off.',
