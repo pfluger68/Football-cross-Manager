@@ -242,7 +242,7 @@ export function roundRobin(ids: string[], rng: Rng): [string, string][][] {
   return [...rounds, ...second];
 }
 
-function buildFixtures(s: GameState, rng: Rng) {
+export function buildFixtures(s: GameState, rng: Rng) {
   const ids = Object.keys(s.clubs);
   const rounds = roundRobin(ids, rng);
   s.fixtures = [];
@@ -261,7 +261,7 @@ function buildFixtures(s: GameState, rng: Rng) {
   });
 }
 
-function populateLeague(s: GameState, rng: Rng, keepHuman: boolean) {
+export function populateLeague(s: GameState, rng: Rng, keepHuman: boolean) {
   const human = keepHuman ? humanClub(s) : null;
   const usedNames = new Set<string>(human ? [human.name] : []);
   // borrar clubes IA y sus jugadores
@@ -677,7 +677,8 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Re
       const fin = finance(s);
       club.fans = fansAfterMatch(club.fans, res, fin.mood, marketingActive(s));
       changeMood(s, res === 'W' ? 3 + (g - c >= 3 ? 2 : 0) : res === 'L' ? -3 - (c - g >= 3 ? 2 : 0) : 0);
-      if (res === 'W') sponsorWinBonus(s);
+      // el bono por victoria es por partido de liga (si no, el que juega más copas cobra el doble)
+      if (res === 'W' && (f.comp ?? 'league') === 'league') sponsorWinBonus(s);
       // la hinchada contagia (o pesa) al plantel
       const delta = fin.mood >= 80 ? 1 : fin.mood < 20 ? -2 : fin.mood < 40 ? -1 : 0;
       if (delta) for (const p of squadOf(s, cid)) p.morale = Math.max(5, Math.min(100, p.morale + delta));

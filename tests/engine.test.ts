@@ -429,7 +429,7 @@ describe('Copa de Ascenso, logros y compensaciones', () => {
     for (const k in star.skills) (star.skills as Record<string, number>)[k] = 95;
     createIntl(s);
     announceCallUps(s);
-    expect(seasonTotals(s).intl).toBeGreaterThanOrEqual(50_000 * 4);
+    expect(seasonTotals(s).intl).toBeGreaterThanOrEqual(30_000 * 4);
   });
 });
 

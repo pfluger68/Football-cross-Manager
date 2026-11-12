@@ -59,15 +59,15 @@ Así nadie juega más de **dos partidos por día** (liga + una copa): la profund
 
 | | Élite | Continental | Nacional |
 |---|---|---|---|
-| Participación | 500K | 180K | 70K |
-| Victoria en grupos | 120K | 50K | — |
-| Empate en grupos | 40K | 16K | — |
-| Repechaje | — | 60K | — |
-| Octavos | 350K | 130K | 50K |
-| Cuartos | 450K | 180K | 90K |
-| Semifinales | 600K | 240K | 150K |
-| Final | 800K | 320K | 230K |
-| Campeón | 1M | 450K | 350K |
+| Participación | 300K | 120K | 50K |
+| Victoria en grupos | 60K | 30K | — |
+| Empate en grupos | 20K | 10K | — |
+| Repechaje | — | 40K | — |
+| Octavos | 150K | 80K | 35K |
+| Cuartos | 200K | 110K | 60K |
+| Semifinales | 250K | 140K | 100K |
+| Final | 300K | 180K | 150K |
+| Campeón | 500K | 280K | 230K |
 
 La **taquilla** de cada partido de local también crece en cada ronda (×1,4 en grupos hasta ×3 en la final).
 

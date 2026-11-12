@@ -54,11 +54,11 @@ Como el programa real que les paga a los clubes que forman o mantienen jugadores
 
 | | Copa del Mundo | Continental |
 |---|---|---|
-| Por jugador convocado | 50K | 25K |
-| Por partido jugado | 10K | 5K |
-| Por jugador campeón | 300K | 150K |
-| Por jugador subcampeón | 120K | 60K |
-| Por jugador 3º (Mundial) | 60K | — |
+| Por jugador convocado | 30K | 15K |
+| Por partido jugado | 4K | 2K |
+| Por jugador campeón | 200K | 100K |
+| Por jugador subcampeón | 80K | 40K |
+| Por jugador 3º (Mundial) | 40K | — |
 
 Si un jugador tuyo es campeón: la hinchada se enorgullece (+5 de ánimo en el Mundial, +3 continental), llegan
 hinchas nuevos, las ofertas de sponsors de la temporada siguiente mejoran (prestigio) y el jugador vale más

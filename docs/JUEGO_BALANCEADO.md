@@ -25,3 +25,18 @@ Estas reglas son la base del proyecto. Cualquier función nueva tiene que respet
 - Ciclo de contra-tácticas medido con simulaciones (ver [TACTICAS.md](TACTICAS.md)).
 - La táctica correcta compensa unos 4 puntos de media; una diferencia grande de calidad sigue pesando.
 - Los técnicos de la IA se adaptan al último partido del rival, más cuanto más alta la división.
+
+## Chequeo: campeón de todo vs. un 7º de la división siguiente
+
+Simulamos temporadas completas (`npm run balance -- 1|4|6`) de un club que gana todo (liga, copas, goleadores,
+muchos convocados) y de un club que termina ~7º en la división de arriba y se mantiene.
+
+| | Antes del ajuste | Después |
+|---|---|---|
+| Campeón Div 1 vs 7º Div 2 | ~1,2× | ~1,2× |
+| Campeón Div 4 vs 7º Div 5 | hasta ~3,7× | 2,1× – 2,7× |
+| Campeón Div 6 vs 7º Div 7 | hasta ~3,9× | 2,0× – 2,8× |
+
+Ajustes: premios de las copas Élite, Continental y Nacional a la mitad (aprox.), compensación de selecciones más
+baja y bono por victoria de los sponsors sólo en partidos de liga. Ganar todo sigue pagando bastante más
+(merece reconocimiento), pero sin que el dinero se dispare y permita comprar una plantilla entera.

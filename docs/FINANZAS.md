@@ -10,7 +10,7 @@ Todo movimiento de dinero queda registrado por rubro (pantalla **Finanzas**):
 ## Sponsors
 Tres lugares: **principal (camiseta)**, **nombre del estadio** y **marca deportiva**. Para cada uno hay tres ofertas:
 
-| Estilo | Fijo por día | Bono por victoria | Bono por objetivo |
+| Estilo | Fijo por día | Bono por victoria (en liga) | Bono por objetivo |
 |---|---|---|---|
 | Seguro | 100% | — | — |
 | Equilibrado | 75% | medio | terminar 6º o mejor |

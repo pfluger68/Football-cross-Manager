@@ -31,8 +31,8 @@ export const CALLUP_DAY = 20;
  * programa real que les paga a los clubes que forman o mantienen jugadores de selección.
  */
 export const CLUB_COMP = {
-  world: { callUp: 50_000, match: 10_000, champion: 300_000, runnerUp: 120_000, third: 60_000 },
-  continental: { callUp: 25_000, match: 5_000, champion: 150_000, runnerUp: 60_000, third: 0 },
+  world: { callUp: 30_000, match: 4_000, champion: 200_000, runnerUp: 80_000, third: 40_000 },
+  continental: { callUp: 15_000, match: 2_000, champion: 100_000, runnerUp: 40_000, third: 0 },
 };
 
 function comp(s: GameState) {

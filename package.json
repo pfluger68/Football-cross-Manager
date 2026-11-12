@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "calibrate": "npx tsx scripts/calibrate.ts"
+    "calibrate": "npx tsx scripts/calibrate.ts",
+    "balance": "vite-node scripts/balance.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

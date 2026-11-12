@@ -81,9 +81,9 @@ export interface Qualification {
  * Continental, y cada ronda superada vale más que la anterior.
  */
 export const CUP_PRIZES: Record<CupId, { participation: number; win: number; draw: number; reach: Partial<Record<CupStage, number>>; champion: number }> = {
-  elite: { participation: 500_000, win: 120_000, draw: 40_000, reach: { r16: 350_000, qf: 450_000, sf: 600_000, final: 800_000, third: 0 }, champion: 1_000_000 },
-  continental: { participation: 180_000, win: 50_000, draw: 16_000, reach: { playoff: 60_000, r16: 130_000, qf: 180_000, sf: 240_000, final: 320_000 }, champion: 450_000 },
-  national: { participation: 70_000, win: 0, draw: 0, reach: { r16: 50_000, qf: 90_000, sf: 150_000, final: 230_000 }, champion: 350_000 },
+  elite: { participation: 300_000, win: 60_000, draw: 20_000, reach: { r16: 150_000, qf: 200_000, sf: 250_000, final: 300_000, third: 0 }, champion: 500_000 },
+  continental: { participation: 120_000, win: 30_000, draw: 10_000, reach: { playoff: 40_000, r16: 80_000, qf: 110_000, sf: 140_000, final: 180_000 }, champion: 280_000 },
+  national: { participation: 50_000, win: 0, draw: 0, reach: { r16: 35_000, qf: 60_000, sf: 100_000, final: 150_000 }, champion: 230_000 },
   promo: { participation: 30_000, win: 0, draw: 0, reach: { qf: 45_000, sf: 70_000, final: 110_000 }, champion: 180_000 },
 };
 

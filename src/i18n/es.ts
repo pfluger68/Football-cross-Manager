@@ -325,7 +325,7 @@ export const es = {
     slots: { main: 'Sponsor principal (camiseta)', stadium: 'Nombre del estadio', kit: 'Marca deportiva' },
     styles: { safe: 'Seguro', balanced: 'Equilibrado', risky: 'Arriesgado' },
     perDay: '{money} por día',
-    perWin: '{money} por cada victoria',
+    perWin: '{money} por cada victoria en la liga',
     goal: '{money} si terminás {pos}º o mejor',
     duration: 'Contrato: {n} temporada(s)',
     left: 'Le quedan {n} temporada(s) de contrato',

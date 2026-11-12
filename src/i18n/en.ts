@@ -327,7 +327,7 @@ export const en: Dict = {
     slots: { main: 'Main sponsor (shirt)', stadium: 'Stadium name', kit: 'Kit supplier' },
     styles: { safe: 'Safe', balanced: 'Balanced', risky: 'Risky' },
     perDay: '{money} per day',
-    perWin: '{money} per win',
+    perWin: '{money} per league win',
     goal: '{money} if you finish {pos} or better',
     duration: 'Contract: {n} season(s)',
     left: '{n} season(s) left on the contract',
