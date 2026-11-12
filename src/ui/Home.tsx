@@ -171,6 +171,9 @@ export function Home() {
             {tired > 0 && <div className="warn">⚠️ {t('home.lowCondition', { n: tired })}</div>}
             {injured > 0 && <div className="bad">🩹 {t('home.injuredCount', { n: injured })}</div>}
             {suspended > 0 && <div className="bad">🟥 {t('home.suspendedCount', { n: suspended })}</div>}
+            {(g.youth?.candidates.length ?? 0) > 0 && (
+              <button className="link-btn good" onClick={() => go('squad')}>{t('youth.waiting', { n: g.youth!.candidates.length })}</button>
+            )}
             {Object.entries(club.facilities)
               .filter(([, fa]) => fa.upgradeEndsAt)
               .map(([k, fa]) => (

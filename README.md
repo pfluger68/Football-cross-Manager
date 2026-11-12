@@ -23,6 +23,8 @@ instalaciones que se mejoran con el tiempo y partidos en 2D en vivo.
 - Cambios y ajustes tácticos durante el partido (y en el entretiempo).
 - Entrenamiento por ejercicios: los jóvenes con potencial progresan más rápido.
 - Mercado: **subastas** contra otros clubes (con extensión anti "último segundo") y **jugadores libres** con negociación de sueldo.
+- **Cantera**: cada 7 días llegan 2 a 4 candidatos juveniles (según el nivel de la Cantera) para promover o descartar
+  en 3 días; los Ojeadores afinan la estimación del potencial.
 - Rareza: con una probabilidad muy baja aparece un **"fenómeno"** (nivel leyenda) en la cantera o en el mercado.
 - Instalaciones (estadio, entrenamiento, médico, cantera, ojeadores, tienda) con **mejoras que tardan horas reales** (ej.: estadio nivel 2 = 24 h).
 - Recursos (descanso, charla, médico) que se ganan jugando o viendo videos (máx. 5 por día).

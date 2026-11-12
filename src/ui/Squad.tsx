@@ -7,10 +7,28 @@ import { useGameState } from '../store/game';
 import { Bar, Nat, Ovr, Pos, Rarity, Stars, StatusIcons, Tabs } from './common';
 import { cm } from './OpponentReport';
 import { PlayerModal } from './PlayerModal';
+import { YouthAcademyView } from './Youth';
 
 type Filter = 'all' | 'GK' | 'DEF' | 'MID' | 'ATT';
 
 export function Squad() {
+  const g = useGameState();
+  const [view, setView] = useState<'squad' | 'youth'>('squad');
+  const n = g.youth?.candidates.length ?? 0;
+  return (
+    <div>
+      <div className="comp-switch section" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+        <button className={`comp-btn league ${view === 'squad' ? 'on' : ''}`} onClick={() => setView('squad')}>👥 {t('squad.title')}</button>
+        <button className={`comp-btn elite ${view === 'youth' ? 'on' : ''}`} onClick={() => setView('youth')}>
+          🌱 {t('youth.title')} {n > 0 && <span className="count-badge">{n}</span>}
+        </button>
+      </div>
+      {view === 'squad' ? <SquadList /> : <YouthAcademyView />}
+    </div>
+  );
+}
+
+function SquadList() {
   const g = useGameState();
   const club = humanClub(g);
   const [filter, setFilter] = useState<Filter>('all');

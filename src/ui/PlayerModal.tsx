@@ -2,17 +2,13 @@ import { useState } from 'react';
 import { humanClub, listForSale, quickSell, releasePlayer } from '../engine/career';
 import { quickSalePrice } from '../engine/market';
 import { overall, playerValue } from '../engine/player';
+import { potentialRange } from '../engine/youth';
 import { SKILL_GROUPS, type Skill } from '../engine/types';
 import { money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { Bar, Nat, Modal, Ovr, Pos, Rarity, Stars } from './common';
 import { cm } from './OpponentReport';
 
-function hash(s: string) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
 
 export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: () => void; readOnly?: boolean }) {
   const g = useGameState();
@@ -26,11 +22,7 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
   const mine = club.playerIds.includes(p.id) && !readOnly;
   const listed = g.auctions.some((a) => a.player.id === p.id);
   // los ojeadores afinan la estimación del potencial
-  const width = Math.max(0, 12 - 2 * (club.facilities.scouting.level - 1));
-  const off = width ? hash(p.id) % (width + 1) : 0;
-  const potLo = Math.max(ovr, p.potential - off);
-  const potHi = Math.min(99, potLo + width);
-
+  const [potLo, potHi] = potentialRange(p, club.facilities.scouting.level);
   return (
     <Modal onClose={onClose}>
       <div className="row between" style={{ alignItems: 'flex-start' }}>

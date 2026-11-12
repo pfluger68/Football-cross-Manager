@@ -10,7 +10,7 @@ import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
 import { CLUB_COLORS, randomClubName, shortName } from './names';
 import { crestOf, initialsOf, kitsOf, randomIdentity } from './design';
 import { pickMatchHour } from './schedule';
-import { emptyStats, generateYouth, overall, playerValue } from './player';
+import { emptyStats, overall, playerValue } from './player';
 import { assignShirts, generateSquad } from './squad';
 import { Rng } from './rng';
 import { adaptChance, autoLineup, counterTactics, defaultTactics } from './tactics';
@@ -18,6 +18,7 @@ import { scoutReport } from './scouting';
 import { clubInfo, clubQuality, clubSquad, clubTactics, type ExtClub } from './clubs';
 import { afterCupResult, createCups, CUP_UNLOCK_LEVEL, cupsUnlocked, enforceCupLocks, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
 import { cupHour } from './schedule';
+import { processYouth, type YouthAcademy } from './youth';
 import { DRILLS, train, type TrainingGain } from './training';
 import type { Club, ClubKits, CrestDesign, Fixture, Lineup, Player, TableRow, Tactics } from './types';
 
@@ -108,6 +109,8 @@ export interface GameState {
   cups?: Partial<Record<CupId, Cup>>;
   /** Copas a las que el jugador se clasificó para esta temporada. */
   qualified?: Qualification;
+  /** Cantera: candidatos juveniles y próxima camada. */
+  youth?: YouthAcademy;
 }
 
 // ------------------------------------------------------------------ helpers
@@ -308,6 +311,7 @@ export function newGame(o: NewGameOptions): GameState {
   saveRng(s, rng);
   createCups(s);
   refreshMarket(s, true);
+  processYouth(s);
   addNews(s, 'welcome', { club: o.clubName, manager: o.managerName });
   return s;
 }
@@ -637,6 +641,7 @@ export function sync(s: GameState): void {
   }
 
   resolveAuctions(s);
+  processYouth(s);
 
   if (s.scheduleMode === 'fixed') {
     // avanzar días según la hora real
@@ -881,14 +886,7 @@ export function endSeason(s: GameState) {
     }
   }
 
-  // cantera: nuevos juveniles (con una muy pequeña chance de un fenómeno)
-  const youthQ = baseQualityForLevel(s.leagueLevel) - 12 + club.facilities.youth.level * 1.5;
-  const n = 1 + Math.floor(club.facilities.youth.level / 3);
-  for (let i = 0; i < n; i++) {
-    const y = generateYouth(rng, youthQ, club.facilities.scouting.level);
-    signPlayer(s, y);
-    addNews(s, y.rarity === 'legend' ? 'youthLegend' : 'youth', { player: `${y.firstName} ${y.lastName}`, pos: y.position });
-  }
+  // (la cantera ahora trae candidatos cada 7 días: ver youth.ts)
 
   // nueva temporada
   s.season++;

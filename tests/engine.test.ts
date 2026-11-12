@@ -204,3 +204,23 @@ describe('copas', () => {
     expect(Object.keys(s.cups ?? {}).length).toBe(0);
   });
 });
+
+describe('cantera', () => {
+  it('llegan candidatos cada 7 días, se pueden promover y los que no se deciden se van', async () => {
+    const { promoteYouth, YOUTH_INTERVAL } = await import('../src/engine/youth');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 9 });
+    expect(s.youth!.candidates.length).toBe(2); // primera camada (Cantera nivel 1)
+    const first = s.youth!.candidates[0].player;
+    const before = s.clubs.human.playerIds.length;
+    expect(promoteYouth(s, first.id)).toBeNull();
+    expect(s.clubs.human.playerIds.length).toBe(before + 1);
+    expect(s.youth!.candidates.length).toBe(1);
+    // pasan 4 días sin decidir: el otro candidato se va
+    for (let d = 0; d < 4; d++) advanceDay(s);
+    expect(s.youth!.candidates.length).toBe(0);
+    // a los 7 días llega una nueva camada
+    for (let d = 0; d < 3; d++) advanceDay(s);
+    expect(s.youth!.candidates.length).toBe(2);
+    expect(s.youth!.nextAt).toBeGreaterThan(Date.now() + s.timeOffset + YOUTH_INTERVAL - 2 * 24 * 3600_000);
+  }, 60_000);
+});
