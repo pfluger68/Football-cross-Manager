@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { isLeague, LEAGUE_SIZE, PROMOTION_SPOTS, RELEGATION_SPOTS, table } from '../engine/career';
-import type { CupId } from '../engine/cups';
+import { intlCupsUnlocked, type CupId } from '../engine/cups';
 import { CupView } from './Cups';
 import { t } from '../i18n';
 import { useGameState } from '../store/game';
@@ -23,6 +23,7 @@ export function League() {
           <button key={c} className={`comp-btn ${c} ${comp === c ? 'on' : ''}`} onClick={() => setComp(c)}>
             <span className="comp-ico">{c === 'league' ? '🏟️' : c === 'elite' ? '🏆' : c === 'continental' ? '🥈' : '🛡️'}</span>
             {t(`cups.${c}`)}
+            {(c === 'elite' || c === 'continental') && !intlCupsUnlocked(g.leagueLevel) && <span aria-label="🔒">🔒</span>}
           </button>
         ))}
       </div>
@@ -76,7 +77,7 @@ function LeagueView() {
               {tbl.map((r, i) => {
                 const c = g.clubs[r.clubId];
                 const zone = i < PROMOTION_SPOTS ? 'var(--good)' : i >= LEAGUE_SIZE - RELEGATION_SPOTS && g.leagueLevel > 1 ? 'var(--danger)' : 'transparent';
-                const q = i < 3 ? 'elite' : i < 6 ? 'continental' : null;
+                const q = !intlCupsUnlocked(g.leagueLevel) ? null : i < 3 ? 'elite' : i < 6 ? 'continental' : null;
                 return (
                   <tr key={r.clubId} className={c.isHuman ? 'me' : ''}>
                     <td style={{ borderLeft: `3px solid ${zone}` }}>{i + 1}</td>
@@ -108,8 +109,14 @@ function LeagueView() {
           <div className="row wrap tiny muted" style={{ marginTop: 8, gap: 14 }}>
             <span><span style={{ color: 'var(--good)' }}>■</span> {t('league.promotion')}</span>
             {g.leagueLevel > 1 && <span><span style={{ color: 'var(--danger)' }}>■</span> {t('league.relegation')}</span>}
-            <span><span className="qbadge elite">É</span> {t('cups.elite')}</span>
-            <span><span className="qbadge continental">C</span> {t('cups.continental')}</span>
+            {intlCupsUnlocked(g.leagueLevel) ? (
+              <>
+                <span><span className="qbadge elite">É</span> {t('cups.elite')}</span>
+                <span><span className="qbadge continental">C</span> {t('cups.continental')}</span>
+              </>
+            ) : (
+              <span>🔒 {t('cups.lockedShort', { n: 2 })}</span>
+            )}
             <span>1º-6º → {t('cups.national')}</span>
             <span>({t('league.nextSeason')})</span>
           </div>

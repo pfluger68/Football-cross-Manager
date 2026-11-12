@@ -139,6 +139,8 @@ export const es = {
     pending: 'Se sortea al terminar la fase anterior.',
     qualifyElite: 'Copa Élite',
     qualifyContinental: 'Copa Continental',
+    locked: 'Se desbloquea al ascender a la División {n}. Desde ahí, terminá 1º-3º (Copa Élite) o 4º-6º (Copa Continental) en tu liga para jugarla la temporada siguiente.',
+    lockedShort: 'Copa Élite y Continental: se desbloquean en la División {n}',
     gateNote: 'además, la taquilla de cada partido de local crece en cada ronda.',
   },
   newGame: {
@@ -508,6 +510,7 @@ export const es = {
     tieLost: '{cup}: quedaste eliminado en {stage} contra {opp}. {pens}',
     cupChampion: '🏆 ¡CAMPEONES de la {cup}!',
     qualified: '¡Clasificaste a la {cup} para la próxima temporada!',
+    cupsUnlocked: '🔓 ¡Desbloqueaste la Copa Élite y la Copa Continental! Terminá entre los 6 primeros de esta liga para jugarlas la próxima temporada.',
     toContinental: 'Terminaste 3º en tu grupo de la Copa Élite: seguís en el repechaje de la Copa Continental.',
   },
   outcome: {

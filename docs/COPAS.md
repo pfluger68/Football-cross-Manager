@@ -3,6 +3,13 @@
 Cada temporada (28 días) se juega la **liga** y tres copas. Los nombres son propios del juego
 (las marcas "Champions" y "UEFA" están registradas).
 
+## Desbloqueo
+
+- La **Copa Nacional** se juega desde la División 1.
+- La **Copa Élite** y la **Copa Continental** están **bloqueadas en la División 1** y se desbloquean al
+  ascender a la **División 2**. A partir de ahí hay que clasificarse en la liga (1º-3º o 4º-6º) para jugarlas
+  la temporada siguiente. Si descendés a la División 1, se vuelven a bloquear.
+
 ## Clasificación (vale para la temporada siguiente)
 
 | Puesto en la liga | Copa |

@@ -16,7 +16,7 @@ import { Rng } from './rng';
 import { adaptChance, autoLineup, counterTactics, defaultTactics } from './tactics';
 import { scoutReport } from './scouting';
 import { clubInfo, clubQuality, clubSquad, clubTactics, type ExtClub } from './clubs';
-import { afterCupResult, createCups, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
+import { afterCupResult, createCups, enforceCupLocks, INTL_CUP_UNLOCK_LEVEL, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
 import { cupHour } from './schedule';
 import { DRILLS, train, type TrainingGain } from './training';
 import type { Club, ClubKits, CrestDesign, Fixture, Lineup, Player, TableRow, Tactics } from './types';
@@ -840,6 +840,7 @@ export function endSeason(s: GameState) {
   if (pos <= PROMOTION_SPOTS) {
     outcome = pos === 1 ? 'champion' : 'promoted';
     s.leagueLevel++;
+    if (s.leagueLevel === INTL_CUP_UNLOCK_LEVEL) addNews(s, 'cupsUnlocked', {});
   } else if (pos > LEAGUE_SIZE - RELEGATION_SPOTS && s.leagueLevel > 1) {
     outcome = 'relegated';
     s.leagueLevel--;
@@ -849,7 +850,7 @@ export function endSeason(s: GameState) {
   s.history.push({ season: s.season, level: oldLevel, position: pos, outcome });
   addNews(s, 'seasonEnd', { position: pos, prize, outcome });
   // clasificación a las copas de la temporada siguiente
-  s.qualified = qualificationFor(pos);
+  s.qualified = qualificationFor(pos, oldLevel);
   if (s.qualified.elite) addNews(s, 'qualified', { cup: 'elite' });
   if (s.qualified.continental) addNews(s, 'qualified', { cup: 'continental' });
   if (s.qualified.national) addNews(s, 'qualified', { cup: 'national' });
@@ -964,7 +965,10 @@ export function rescheduleFixtures(s: GameState) {
 /** Partidas guardadas antes de las copas: se agregan para la temporada actual. */
 export function ensureCups(s: GameState) {
   if (!s.ext) s.ext = {};
-  if (s.cups) return;
+  if (s.cups) {
+    enforceCupLocks(s);
+    return;
+  }
   for (const f of s.fixtures) {
     f.comp = f.comp ?? 'league';
     f.day = f.day ?? f.round;

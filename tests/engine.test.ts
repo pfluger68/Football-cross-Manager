@@ -160,6 +160,7 @@ describe('copas', () => {
   it('las tres copas se juegan completas con el formato pedido', async () => {
     const { createCups } = await import('../src/engine/cups');
     const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 3 });
+    s.leagueLevel = 2;
     s.qualified = { elite: true, continental: false, national: true };
     s.fixtures = s.fixtures.filter((f) => f.comp === 'league');
     createCups(s);
@@ -183,10 +184,20 @@ describe('copas', () => {
     expect(s.fixtures.every((f) => f.result)).toBe(true);
   }, 120_000);
 
-  it('clasificación: 1-3 Élite, 4-6 Continental, 1-6 Nacional', async () => {
+  it('clasificación: 1-3 Élite, 4-6 Continental, 1-6 Nacional (internacionales desde la Div. 2)', async () => {
     const { qualificationFor } = await import('../src/engine/cups');
-    expect(qualificationFor(2)).toEqual({ elite: true, continental: false, national: true });
-    expect(qualificationFor(5)).toEqual({ elite: false, continental: true, national: true });
-    expect(qualificationFor(7)).toEqual({ elite: false, continental: false, national: false });
+    expect(qualificationFor(2, 2)).toEqual({ elite: true, continental: false, national: true });
+    expect(qualificationFor(5, 3)).toEqual({ elite: false, continental: true, national: true });
+    expect(qualificationFor(7, 2)).toEqual({ elite: false, continental: false, national: false });
+    // en la División 1 están bloqueadas: sólo la Copa Nacional
+    expect(qualificationFor(1, 1)).toEqual({ elite: false, continental: false, national: true });
+  });
+
+  it('en la División 1 no existen la Copa Élite ni la Continental', () => {
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', seed: 4 });
+    expect(s.leagueLevel).toBe(1);
+    expect(s.cups!.elite).toBeUndefined();
+    expect(s.cups!.continental).toBeUndefined();
+    expect(s.cups!.national).toBeDefined();
   });
 });

@@ -10,7 +10,7 @@ instalaciones que se mejoran con el tiempo y partidos en 2D en vivo.
 ## Estado actual: Fase 1 (un jugador, en el navegador)
 
 - Liga de 14 equipos, 26 fechas, temporada de 28 días: ascienden 3 y (desde la División 2) descienden 2.
-- **Copas**: Copa Élite (1º-3º), Copa Continental (4º-6º) y Copa Nacional (1º-6º), con grupos, ida y vuelta,
+- **Copas**: Copa Élite (1º-3º), Copa Continental (4º-6º) —ambas desde la División 2— y Copa Nacional (1º-6º), con grupos, ida y vuelta,
   penales y premios por ronda. Ver [docs/COPAS.md](docs/COPAS.md).
 - **Guía** en Inicio, **consejos antes de cada partido** y **partido de práctica con tutorial**.
 - **Motor de partido 2D** con jugadores que se mueven, relato de las jugadas importantes y estadísticas en vivo.

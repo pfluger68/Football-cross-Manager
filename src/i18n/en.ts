@@ -141,6 +141,8 @@ export const en: Dict = {
     pending: 'Drawn when the previous round ends.',
     qualifyElite: 'Elite Cup',
     qualifyContinental: 'Continental Cup',
+    locked: 'Unlocks when you are promoted to Division {n}. From then on, finish 1st-3rd (Elite Cup) or 4th-6th (Continental Cup) in your league to play it the following season.',
+    lockedShort: 'Elite and Continental Cups: unlock in Division {n}',
     gateNote: 'plus, the gate for each home match grows with every round.',
   },
   newGame: {
@@ -510,6 +512,7 @@ export const en: Dict = {
     tieLost: '{cup}: knocked out in the {stage} by {opp}. {pens}',
     cupChampion: '🏆 {cup} CHAMPIONS!',
     qualified: 'You qualified for the {cup} next season!',
+    cupsUnlocked: '🔓 You unlocked the Elite Cup and the Continental Cup! Finish in the top 6 of this league to play them next season.',
     toContinental: 'You finished 3rd in your Elite Cup group: you continue in the Continental Cup play-off.',
   },
   outcome: {
