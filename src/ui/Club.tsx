@@ -8,6 +8,7 @@ import { crestOf, kitsOf } from '../engine/design';
 import { Modal } from './common';
 import { ClubDesigner, CrestSvg, KitSvg, type Identity } from './design';
 import { useTicker } from './hooks';
+import { AchievementsCard } from './Achievements';
 import { Resources } from './Resources';
 
 const ICON: Record<FacilityKind, string> = { stadium: '🏟️', training: '🏋️', medical: '🏥', youth: '🌱', scouting: '🔭', shop: '🛍️' };
@@ -44,6 +45,7 @@ export function Club() {
         </div>
       </div>
       <IdentityCard />
+      <AchievementsCard />
       <div>
         <h2 className="section">{t('club.facilities')}</h2>
         <div className="grid3">

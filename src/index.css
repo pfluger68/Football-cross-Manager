@@ -300,6 +300,7 @@ input:focus, select:focus { border-color: var(--accent); }
 .comp-btn.league.on { background: linear-gradient(135deg, #16a34a55, #22d3a633); box-shadow: inset 0 0 0 1px var(--accent); }
 .comp-btn.elite.on { background: linear-gradient(135deg, #ffb02055, #7c5cff33); box-shadow: inset 0 0 0 1px var(--accent3); }
 .comp-btn.continental.on { background: linear-gradient(135deg, #3b82f655, #94a3b833); box-shadow: inset 0 0 0 1px #60a5fa; }
+.comp-btn.promo.on { background: linear-gradient(135deg, #22d3a655, #ffb02033); box-shadow: inset 0 0 0 1px var(--accent); }
 .comp-btn.national.on { background: linear-gradient(135deg, #e6394655, #7c5cff33); box-shadow: inset 0 0 0 1px #fb7185; }
 .comp-ico { font-size: 1.1rem; }
 .qbadge { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; font-size: 0.65rem; font-weight: 800; color: #0b1020; flex-shrink: 0; }
@@ -309,6 +310,7 @@ input:focus, select:focus { border-color: var(--accent); }
 .comp-tag.league { background: #22d3a622; color: var(--accent); }
 .comp-tag.elite { background: #ffb02022; color: var(--accent3); }
 .comp-tag.continental { background: #60a5fa22; color: #60a5fa; }
+.comp-tag.promo { background: #22d3a622; color: var(--accent); }
 .comp-tag.national { background: #fb718522; color: #fb7185; }
 .nat { display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .nat-code { background: rgba(255, 255, 255, 0.07); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; }
@@ -357,3 +359,10 @@ input:focus, select:focus { border-color: var(--accent); }
 .style-tag.balanced { background: #60a5fa22; color: #60a5fa; }
 .style-tag.risky { background: #ffb02022; color: var(--accent3); }
 @media (max-width: 600px) { .fin-row { grid-template-columns: 110px 1fr 70px; } }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.badge { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 12px 10px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); opacity: 0.55; filter: grayscale(0.9); }
+.badge.done { opacity: 1; filter: none; }
+.badge.done.bronze { border-color: #cd7f32; box-shadow: inset 0 0 0 1px #cd7f3244; }
+.badge.done.silver { border-color: #cbd5e1; box-shadow: inset 0 0 0 1px #cbd5e144; }
+.badge.done.gold { border-color: var(--accent3); box-shadow: inset 0 0 0 1px #ffb02066; background: linear-gradient(160deg, rgba(255, 176, 32, 0.14), var(--bg2)); }
+.badge-ico { font-size: 1.8rem; }

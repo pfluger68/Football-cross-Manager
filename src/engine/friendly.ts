@@ -11,6 +11,7 @@ import type { ExtClub } from './clubs';
 import { crestOf, initialsOf, kitsOf, randomIdentity } from './design';
 import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
 import { CLUB_COLORS, randomClubName, shortName } from './names';
+import { bump } from './achievements';
 import { emptyStats, overall } from './player';
 import { Rng } from './rng';
 import { generateSquad } from './squad';
@@ -135,6 +136,8 @@ export function applyFriendly(s: GameState, sim: MatchSim, r: MatchResult, chall
   const rng = new Rng(s.rngState ^ 0xf00d);
   const [hg, ag] = r.score;
   const res = hg > ag ? 'W' : hg < ag ? 'L' : 'D';
+  if (res === 'W') bump(s, 'friendlyWins');
+  if (challenge) bump(s, 'challenges');
   for (const pr of r.players) {
     if (!mine.has(pr.id)) continue;
     const p = s.players[pr.id];

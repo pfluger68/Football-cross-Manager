@@ -9,7 +9,7 @@ import { useGame, useGameState } from '../store/game';
 import { Bar, Seg } from './common';
 
 const KIND_ICON: Record<MoneyKind, string> = {
-  gate: '🎟️', shop: '🛍️', sponsor: '🤝', sponsorBonus: '🎯', prize: '🏆', sales: '💸', base: '📺',
+  gate: '🎟️', shop: '🛍️', sponsor: '🤝', sponsorBonus: '🎯', prize: '🏆', sales: '💸', base: '📺', intl: '🌍',
   wages: '👕', transfers: '🔨', facilities: '🏗️', compensation: '📄', investment: '📈',
 };
 

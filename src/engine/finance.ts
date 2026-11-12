@@ -13,10 +13,10 @@ import type { GameState } from './career';
 import { Rng } from './rng';
 
 export type MoneyKind =
-  | 'gate' | 'shop' | 'sponsor' | 'sponsorBonus' | 'prize' | 'sales' | 'base'
+  | 'gate' | 'shop' | 'sponsor' | 'sponsorBonus' | 'prize' | 'sales' | 'base' | 'intl'
   | 'wages' | 'transfers' | 'facilities' | 'compensation' | 'investment';
 
-export const INCOME_KINDS: MoneyKind[] = ['gate', 'shop', 'sponsor', 'sponsorBonus', 'prize', 'sales', 'base'];
+export const INCOME_KINDS: MoneyKind[] = ['gate', 'shop', 'sponsor', 'sponsorBonus', 'prize', 'intl', 'sales', 'base'];
 export const EXPENSE_KINDS: MoneyKind[] = ['wages', 'transfers', 'facilities', 'compensation', 'investment'];
 
 export interface LedgerEntry {
@@ -70,6 +70,8 @@ export interface FinanceState {
   marketingSeason?: number;
   /** evento con la hinchada: se usó con estos partidos oficiales jugados (uno por partido) */
   fanEventAt?: { season: number; played: number };
+  /** prestigio por campeones de selección en el plantel: mejora las ofertas de sponsors de la temporada siguiente */
+  prestige?: number;
   /** última asistencia de local y capacidad (para mostrar) */
   lastGate?: { attendance: number; capacity: number };
 }
@@ -145,7 +147,7 @@ export function generateOffers(s: GameState, slot?: SponsorSlot): Sponsor[] {
   const f = finance(s);
   const club = s.clubs[s.humanClubId];
   const rng = new Rng(s.rngState ^ 0x50f0);
-  const base = sponsorBase(s.leagueLevel, club.fans, f.mood);
+  const base = sponsorBase(s.leagueLevel, club.fans, f.mood) * (1 + (f.prestige ?? 0));
   const offers: Sponsor[] = [];
   for (const sl of slot ? [slot] : (['main', 'stadium', 'kit'] as SponsorSlot[])) {
     const share = base * SLOT_SHARE[sl];
@@ -204,6 +206,8 @@ export function sponsorsSeasonEnd(s: GameState, position: number, relegated: boo
   f.offers = [];
   const empty = (['main', 'stadium', 'kit'] as SponsorSlot[]).filter((sl) => !f.sponsors[sl]);
   for (const sl of empty) f.offers.push(...generateOffers(s, sl));
+  // el prestigio rinde una temporada
+  f.prestige = 0;
 }
 
 // ------------------------------------------------------------------ inversiones

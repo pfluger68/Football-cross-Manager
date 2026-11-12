@@ -10,6 +10,8 @@
  * y tus jugadores compiten por un lugar. Vos no dirigís: mirás en vivo y das aliento.
  */
 import { addNews, baseQualityForLevel, DAY, HOUR, humanClub, squadOf, type GameState } from './career';
+import { changeMood, finance, record } from './finance';
+import { bump } from './achievements';
 import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
 import { randomName } from './names';
 import { NATION_BY_CODE, NATION_LIST, WORLD_QUOTAS, type Confed } from './nations';
@@ -23,6 +25,19 @@ export const WORLD_UNLOCK_LEVEL = 4;
 export const CONTINENTAL_UNLOCK_LEVEL = 6;
 export const INTL_HOUR = 23;
 export const CALLUP_DAY = 20;
+/**
+ * Compensación al club por sus jugadores de selección (por nivel de división), como el
+ * programa real que les paga a los clubes que forman o mantienen jugadores de selección.
+ */
+export const CLUB_COMP = {
+  world: { callUp: 50_000, match: 10_000, champion: 300_000, runnerUp: 120_000, third: 60_000 },
+  continental: { callUp: 25_000, match: 5_000, champion: 150_000, runnerUp: 60_000, third: 0 },
+};
+
+function comp(s: GameState) {
+  return CLUB_COMP[s.intl?.kind === 'world' ? 'world' : 'continental'];
+}
+
 export const SQUAD_QUOTAS: Record<Exclude<PosLine, never>, number> = { GK: 3, DEF: 8, MID: 7, ATT: 5 };
 
 export interface IntlTeam {
@@ -255,6 +270,10 @@ export function announceCallUps(s: GameState) {
       p.morale = Math.min(100, p.morale + 10);
       addNews(s, 'calledUp', { player: `${p.firstName} ${p.lastName}`, nation: code });
     }
+    bump(s, 'calledUp', humanIds.length);
+    const pay = comp(s).callUp * humanIds.length * s.leagueLevel;
+    record(s, 'intl', pay);
+    addNews(s, 'intlComp', { nation: code, n: humanIds.length, money: pay });
   }
   if (!Object.keys(intl.called).length) addNews(s, 'noneCalled', {});
 }
@@ -366,6 +385,7 @@ export function applyIntlResult(s: GameState, f: IntlFixture, r?: MatchResult, n
         p.injuryDays = Math.max(p.injuryDays, rng.int(2, 10));
         addNews(s, 'intlInjury', { player: `${p.firstName} ${p.lastName}`, days: p.injuryDays });
       }
+      if (pr.minutes > 0) record(s, 'intl', comp(s).match * s.leagueLevel);
       if (pr.goals > 0) addNews(s, 'intlGoal', { player: `${p.firstName} ${p.lastName}`, n: pr.goals, nation: pr.side === 0 ? f.home : f.away });
     }
   } else {
@@ -472,6 +492,30 @@ function crown(s: GameState, t: IntlTournament) {
   const champ = t.champion!;
   const mine = humanCalledFor(s, champ);
   addNews(s, mine.length ? 'intlChampionMine' : 'intlChampion', { nation: champ, cup: t.id });
+  const c = comp(s);
+  const lvl = s.leagueLevel;
+  // el club cobra por sus campeones, subcampeones y terceros
+  const podium: [string | undefined, number, string][] = [
+    [champ, c.champion, 'champion'],
+    [t.runnerUp, c.runnerUp, 'runnerUp'],
+    [t.ties.find((x) => x.stage === 'third')?.winner, c.third, 'third'],
+  ];
+  for (const [code, amount, place] of podium) {
+    const n = code ? humanCalledFor(s, code).length : 0;
+    if (!n || !amount) continue;
+    record(s, 'intl', amount * n * lvl);
+    addNews(s, 'intlPodium', { nation: code!, place, money: amount * n * lvl });
+  }
+  if (mine.length && t.id === 'world') bump(s, 'worldChampions', mine.length);
+  if (mine.length) {
+    // la hinchada se enorgullece y llegan hinchas nuevos; y los sponsors lo valoran
+    const world = t.id === 'world';
+    changeMood(s, world ? 5 : 3);
+    const club = humanClub(s);
+    club.fans = Math.round(club.fans * (world ? 1.03 : 1.015));
+    const fin = finance(s);
+    fin.prestige = Math.min(0.25, (fin.prestige ?? 0) + (world ? 0.1 : 0.05));
+  }
   for (const id of mine) {
     const p = s.players[id];
     if (!p) continue;

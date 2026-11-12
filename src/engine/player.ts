@@ -85,6 +85,9 @@ export function playerValue(p: Player): number {
   if (p.age <= 23) v *= 1 + Math.max(0, p.potential - ovr) / 35;
   if (p.age >= 30) v *= Math.pow(0.85, p.age - 29);
   if (p.rarity === 'legend') v *= 1.6;
+  // los títulos con la selección cotizan
+  const titles = p.intl?.honors.length ?? 0;
+  if (titles) v *= 1 + 0.15 * titles;
   return Math.round(v / 1000) * 1000;
 }
 

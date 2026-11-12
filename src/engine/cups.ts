@@ -16,6 +16,7 @@ import { addNews, baseQualityForLevel, DAY, HOUR, type GameState } from './caree
 import { clubInfo, clubQuality, type ExtClub } from './clubs';
 import { initialsOf, randomIdentity } from './design';
 import { changeMood, record } from './finance';
+import { bump } from './achievements';
 import { CLUB_COLORS, randomClubName, shortName } from './names';
 import { Rng } from './rng';
 import { CUP_DAYS, cupHour } from './schedule';
@@ -30,7 +31,7 @@ export const CUP_UNLOCK_LEVEL = 2;
 export function cupsUnlocked(level: number): boolean {
   return level >= CUP_UNLOCK_LEVEL;
 }
-export const CUP_IDS: CupId[] = ['elite', 'continental', 'national'];
+export const CUP_IDS: CupId[] = ['elite', 'continental', 'national', 'promo'];
 
 export interface CupGroup {
   name: string;
@@ -82,6 +83,7 @@ export const CUP_PRIZES: Record<CupId, { participation: number; win: number; dra
   elite: { participation: 500_000, win: 120_000, draw: 40_000, reach: { r16: 350_000, qf: 450_000, sf: 600_000, final: 800_000, third: 0 }, champion: 1_000_000 },
   continental: { participation: 180_000, win: 50_000, draw: 16_000, reach: { playoff: 60_000, r16: 130_000, qf: 180_000, sf: 240_000, final: 320_000 }, champion: 450_000 },
   national: { participation: 70_000, win: 0, draw: 0, reach: { r16: 50_000, qf: 90_000, sf: 150_000, final: 230_000 }, champion: 350_000 },
+  promo: { participation: 30_000, win: 0, draw: 0, reach: { qf: 45_000, sf: 70_000, final: 110_000 }, champion: 180_000 },
 };
 
 /** Multiplicador de taquilla por fase (más interés, más gente y entradas más caras). */
@@ -199,9 +201,10 @@ export function createCups(s: GameState) {
     return rng.shuffle(ids);
   };
 
-  // en la División 1 no hay copas: se desbloquean al ascender
+  // en la División 1 se juega la Copa de Ascenso; el resto se desbloquea al ascender
   if (!cupsUnlocked(div)) {
     saveRng(s, rng);
+    createPromoCup(s);
     return;
   }
   for (const id of ['elite', 'continental'] as const) {
@@ -214,6 +217,47 @@ export function createCups(s: GameState) {
   const cup = s.cups!.national!;
   for (let i = 0; i < 32; i += 2) addTie(s, cup, 'r32', nat[i], nat[i + 1]);
   saveRng(s, rng);
+}
+
+/**
+ * COPA DE ASCENSO (sólo División 1): 16 equipos (los 14 de tu liga y 2 de otra zona),
+ * octavos, cuartos y semis de ida y vuelta, y final única. Todos la juegan.
+ */
+export function createPromoCup(s: GameState) {
+  if (!s.cups) s.cups = {};
+  if (!s.ext) s.ext = {};
+  const rng = rngOf(s);
+  const used = new Set<string>(Object.values(s.clubs).map((c) => c.name));
+  const ids = Object.keys(s.clubs);
+  const base = baseQualityForLevel(1);
+  while (ids.length < 16) ids.push(makeExt(s, rng, base + rng.gauss() * 3, `1|${rng.pick('BCDEFG'.split(''))}|${rng.int(1, 8)}`, used).id);
+  const cup: Cup = { id: 'promo', season: s.season, level: 1, groups: [], ties: [], stage: 'r16', humanIn: true };
+  s.cups.promo = cup;
+  rng.shuffle(ids);
+  for (let i = 0; i < 16; i += 2) addTie(s, cup, 'r16', ids[i], ids[i + 1]);
+  saveRng(s, rng);
+  pay(s, cup, CUP_PRIZES.promo.participation, 'participation');
+}
+
+/** Intercambia dos clubes en las copas (al ubicar a quien se une a mitad de temporada). */
+export function swapClubInCups(s: GameState, a: string, b: string) {
+  const sw = (id: string) => (id === a ? b : id === b ? a : id);
+  for (const cup of Object.values(s.cups ?? {})) {
+    if (!cup) continue;
+    for (const tie of cup.ties) {
+      tie.a = sw(tie.a);
+      tie.b = sw(tie.b);
+      if (tie.winner) tie.winner = sw(tie.winner);
+    }
+    for (const g of cup.groups) g.clubIds = g.clubIds.map(sw);
+    if (cup.seeded) cup.seeded = cup.seeded.map(sw);
+    if (cup.champion) cup.champion = sw(cup.champion);
+    if (cup.runnerUp) cup.runnerUp = sw(cup.runnerUp);
+    // ¿quedó eliminado el jugador?
+    const human = s.humanClubId;
+    const lost = cup.ties.find((x) => x.winner && (x.a === human || x.b === human) && x.winner !== human && x.stage !== 'third');
+    cup.humanOut = lost?.stage;
+  }
 }
 
 // ------------------------------------------------------------------ resultados
@@ -405,6 +449,8 @@ export function advance(s: GameState) {
       cup.runnerUp = final.winner === final.a ? final.b : final.a;
       cup.stage = 'done';
       if (cup.champion === s.humanClubId) {
+        bump(s, 'cupsWon');
+        if (cup.id === 'elite') bump(s, 'eliteWon');
         pay(s, cup, CUP_PRIZES[cup.id].champion, 'champion');
         addNews(s, 'cupChampion', { cup: cup.id });
       }
@@ -473,7 +519,7 @@ export function qualificationFor(position: number): Qualification {
 /** Partidas viejas: en la División 1 se quitan las copas (bloqueadas) si el jugador no estaba. */
 export function enforceCupLocks(s: GameState) {
   if (!s.cups || cupsUnlocked(s.leagueLevel)) return;
-  for (const id of CUP_IDS) {
+  for (const id of ['elite', 'continental', 'national'] as const) {
     if (!s.cups[id] || s.cups[id]!.humanIn) continue;
     delete s.cups[id];
     s.fixtures = s.fixtures.filter((f) => f.comp !== id);

@@ -11,6 +11,7 @@ import { useTicker } from './hooks';
 import { OpponentReport } from './OpponentReport';
 import { preMatchTips } from '../engine/advice';
 import { finance, moodLabel } from '../engine/finance';
+import { ACHIEVEMENTS } from '../engine/achievements';
 import { Resources } from './Resources';
 import { MyCalledPlayers, MyIntlMatches } from './National';
 import { FriendlyCard } from './Friendly';
@@ -24,6 +25,11 @@ export function newsText(n: NewsItem): string {
   if (p.pos) p.pos = t(`positions.${p.pos}`);
   if (p.cup) p.cup = ['world', 'europe', 'samerica', 'north', 'asia', 'africa'].includes(String(p.cup)) ? t(`intl.${p.cup}`) : t(`cups.${p.cup}`);
   if (p.nation) p.nation = countryName(String(p.nation));
+  if (p.place) p.place = t(`intl.places.${p.place}`);
+  if (n.type === 'achievement' && p.id) {
+    p.name = t(`achievements.list.${p.id}.name`);
+    p.item = t(`items.${p.item}`);
+  }
   if (p.stage) p.stage = t(`cups.stages.${p.stage}`).toLowerCase();
   if (typeof p.pens === 'string' && p.pens) p.pens = t('cups.pens', { a: p.pens.split('-')[0], b: p.pens.split('-')[1] });
   if (p.reason) {
@@ -181,6 +187,7 @@ export function Home() {
             <button className="link-btn" onClick={() => go('finance')}>
               📣 {t('fans.title')}: {t(`fans.labels.${moodLabel(finance(g).mood)}`)} · {club.fans.toLocaleString()}
             </button>
+            <button className="link-btn" onClick={() => go('club')}>🏅 {t('achievements.title')}: {Object.keys(g.achievements ?? {}).length} / {ACHIEVEMENTS.length}</button>
             {(['main', 'stadium', 'kit'] as const).some((sl) => !finance(g).sponsors[sl]) && (
               <button className="link-btn warn" onClick={() => go('finance')}>{t('sponsors.alert')}</button>
             )}

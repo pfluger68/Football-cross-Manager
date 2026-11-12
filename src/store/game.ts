@@ -8,6 +8,7 @@ import type { Player } from '../engine/types';
 import { setLang, t } from '../i18n';
 import { MatchSim } from '../engine/match';
 import { applyIntlResult, createIntlMatch } from '../engine/national';
+import { checkAchievements } from '../engine/achievements';
 import { applyFriendly, createFriendly, type ChallengeTeam, type FriendlyOpponent } from '../engine/friendly';
 import { countryName } from '../ui/common';
 import { Rng } from '../engine/rng';
@@ -204,6 +205,11 @@ function migrate(g: GameState) {
 
 let toastId = 0;
 
+/** Revisa logros y los festeja con un aviso. */
+function celebrate(g: GameState) {
+  for (const a of checkAchievements(g)) useGame.getState().toast(`🏅 ${t('achievements.unlocked')}: ${t(`achievements.list.${a.id}.name`)}`, 'good');
+}
+
 export const useGame = create<Store>((set, get) => ({
   game: null,
   rev: 0,
@@ -311,6 +317,7 @@ export const useGame = create<Store>((set, get) => ({
     const g = get().game;
     if (!g) return;
     fn(g);
+    celebrate(g);
     persist(g);
     set({ rev: get().rev + 1 });
   },
@@ -365,6 +372,7 @@ export const useGame = create<Store>((set, get) => ({
     }
     sim.runToEnd();
     applyFriendly(g, sim, sim.result(), friendly.challenge);
+    celebrate(g);
     persist(g);
     set({ rev: get().rev + 1, pendingChallenge: null, screen: 'report' });
   },
@@ -388,6 +396,7 @@ export const useGame = create<Store>((set, get) => ({
     if (fr && g && live) {
       live.runToEnd();
       applyFriendly(g, live, live.result(), fr.challenge);
+      celebrate(g);
       persist(g);
       set({ rev: get().rev + 1, live: null, friendly: null, screen: 'report' });
       return;
@@ -413,6 +422,7 @@ export const useGame = create<Store>((set, get) => ({
       applyResult(g, f, live.result(), simNames(live));
       simulateSiblings(g, f);
     }
+    celebrate(g);
     persist(g);
     set({ rev: get().rev + 1, live: null, liveFixtureId: null, screen: 'report' });
   },
@@ -427,6 +437,7 @@ export const useGame = create<Store>((set, get) => ({
     sim.runToEnd();
     applyResult(g, f, sim.result(), simNames(sim));
     simulateSiblings(g, f);
+    celebrate(g);
     persist(g);
     set({ rev: get().rev + 1, screen: 'report' });
   },

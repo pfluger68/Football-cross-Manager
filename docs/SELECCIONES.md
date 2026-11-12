@@ -46,3 +46,20 @@ entrar en Brasil o Francia es más difícil que en Uzbekistán o Jamaica (cada p
 - **África (8):** Marruecos, Senegal, Nigeria, Egipto, Costa de Marfil, Camerún, Argelia, Ghana.
 
 La Copa del Mundo reúne 32: 13 de Europa, 6 de Sudamérica, 3 del Norte, 5 de Asia y 5 de África.
+
+## Compensación al club
+
+Como el programa real que les paga a los clubes que forman o mantienen jugadores de selección
+(montos × nivel de división; se ven en Finanzas → "Selecciones"):
+
+| | Copa del Mundo | Continental |
+|---|---|---|
+| Por jugador convocado | 50K | 25K |
+| Por partido jugado | 10K | 5K |
+| Por jugador campeón | 300K | 150K |
+| Por jugador subcampeón | 120K | 60K |
+| Por jugador 3º (Mundial) | 60K | — |
+
+Si un jugador tuyo es campeón: la hinchada se enorgullece (+5 de ánimo en el Mundial, +3 continental), llegan
+hinchas nuevos, las ofertas de sponsors de la temporada siguiente mejoran (prestigio) y el jugador vale más
+(+15% por cada título con la selección).

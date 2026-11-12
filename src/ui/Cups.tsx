@@ -29,7 +29,7 @@ export function CupView({ id }: { id: CupId }) {
   const g = useGameState();
   const cup = g.cups?.[id];
   const human = g.humanClubId;
-  if (!cup && !cupsUnlocked(g.leagueLevel)) {
+  if (!cup && id !== 'promo' && !cupsUnlocked(g.leagueLevel)) {
     return (
       <div className="card locked">
         <div style={{ fontSize: '2rem' }}>🔒</div>

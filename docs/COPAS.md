@@ -3,6 +3,12 @@
 Cada temporada (28 días) se juega la **liga** y tres copas. Los nombres son propios del juego
 (las marcas "Champions" y "UEFA" están registradas).
 
+## Copa de Ascenso (sólo División 1)
+Para que la División 1 tenga ritmo desde el primer día: **16 equipos** (los 14 de tu liga y 2 de otra zona),
+**octavos, cuartos y semis de ida y vuelta** y **final única**, a las 20:00 (días con 2 partidos).
+Todos los equipos de la División 1 la juegan. Premios: participación 30K, cuartos 45K, semis 70K, final 110K,
+campeón 180K.
+
 ## Ascensos y desbloqueo
 
 - **División 1:** ascienden los **6 primeros**. En la División 1 **no se juegan copas**.

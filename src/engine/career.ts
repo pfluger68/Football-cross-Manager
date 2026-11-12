@@ -18,9 +18,10 @@ import { Rng } from './rng';
 import { adaptChance, autoLineup, counterTactics, defaultTactics } from './tactics';
 import { scoutReport } from './scouting';
 import { clubInfo, clubQuality, clubSquad, clubTactics, type ExtClub } from './clubs';
-import { afterCupResult, createCups, CUP_UNLOCK_LEVEL, cupsUnlocked, enforceCupLocks, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
+import { afterCupResult, createCups, createPromoCup, swapClubInCups, CUP_UNLOCK_LEVEL, cupsUnlocked, enforceCupLocks, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
 import { cupHour } from './schedule';
 import { processYouth, type YouthAcademy } from './youth';
+import { bump, progress, type Progress } from './achievements';
 import { CALLUP_DAY, createIntl, INTL_HOUR, intlKindFor, playIntlDay, type IntlState } from './national';
 import { DRILLS, train, type TrainingGain, type TrainingReport } from './training';
 import type { Club, ClubKits, CrestDesign, FacilityKind, Fixture, Lineup, Player, TableRow, Tactics } from './types';
@@ -120,6 +121,10 @@ export interface GameState {
   intl?: IntlState;
   /** Finanzas: libro, sponsors, entradas e hinchada. */
   finance?: FinanceState;
+  /** Contadores de la carrera (para los logros). */
+  progress?: Progress;
+  /** Logros desbloqueados (id → fecha). */
+  achievements?: Record<string, number>;
 }
 
 /** Cuánto empuja tu hinchada de local: estadio lleno y ánimo alto = más apoyo. */
@@ -376,10 +381,9 @@ export function joinMidSeason(s: GameState, t: number) {
   const played = Math.min(26, joinDay + (todayDone ? 1 : 0));
   // lo que pasó antes de que llegaras no es tuyo: ni noticias, ni plata, ni recursos
   const club = humanClub(s);
-  const snap = { news: [...s.news], money: club.money, items: { ...s.items }, fans: club.fans, fin: JSON.stringify(finance(s)) };
-  for (let r = 0; r < played; r++) {
-    for (const f of s.fixtures) if (f.round === r && isLeague(f) && !f.result) playFixture(s, f);
-  }
+  const snap = { news: [...s.news], money: club.money, items: { ...s.items }, fans: club.fans, fin: JSON.stringify(finance(s)), prog: JSON.stringify(s.progress ?? null) };
+  const daysDone = Math.min(SEASON_DAYS, joinDay + (todayDone ? 1 : 0));
+  for (let d = 0; d < daysDone; d++) simulateDay(s, d);
   s.day = Math.min(joinDay, SEASON_DAYS - 1);
   if (played > 0) placeHumanInContention(s, 26 - played);
   // arrancás fresco: el plantel no jugó esos partidos de verdad
@@ -397,6 +401,7 @@ export function joinMidSeason(s: GameState, t: number) {
   s.items = snap.items;
   club.fans = snap.fans;
   s.finance = JSON.parse(snap.fin);
+  s.progress = JSON.parse(snap.prog) ?? undefined;
   s.lastMatch = undefined;
   s.lastSync = t;
   s.recoveryAnchor = t;
@@ -415,6 +420,7 @@ function placeHumanInContention(s: GameState, remaining: number) {
   const rng = rngOf(s);
   const target = (options.length ? rng.pick(options) : tbl[1].clubId === human ? tbl[2] : tbl[1]).clubId;
   saveRng(s, rng);
+  swapClubInCups(s, human, target);
   for (const f of s.fixtures) {
     if (f.homeId === human) f.homeId = target;
     else if (f.homeId === target) f.homeId = human;
@@ -657,6 +663,12 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Re
     if (!club) continue;
     if (cid === human) {
       const res = g > c ? 'W' : g < c ? 'L' : 'D';
+      const pr = progress(s);
+      pr.goals += g;
+      if (res === 'W') pr.wins++;
+      if (g - c >= 4) pr.bigWins++;
+      pr.unbeaten = res === 'L' ? 0 : pr.unbeaten + 1;
+      pr.bestUnbeaten = Math.max(pr.bestUnbeaten, pr.unbeaten);
       const fin = finance(s);
       club.fans = fansAfterMatch(club.fans, res, fin.mood, marketingActive(s));
       changeMood(s, res === 'W' ? 3 + (g - c >= 3 ? 2 : 0) : res === 'L' ? -3 - (c - g >= 3 ? 2 : 0) : 0);
@@ -827,6 +839,7 @@ export function trainSquad(s: GameState, drillId: string, playerIds: string[], r
   const club = humanClub(s);
   const players = playerIds.map((id) => s.players[id]).filter((p) => p && club.playerIds.includes(p.id));
   const gains = train(rng, players, drill, trainingBonus(club), reports);
+  bump(s, 'trainings');
   for (const r of reports) {
     const p = s.players[r.playerId];
     if (r.injuredDays && p) addNews(s, 'trainingInjury', { player: `${p.firstName} ${p.lastName}`, days: r.injuredDays });
@@ -984,6 +997,7 @@ function resolveAuctions(s: GameState): boolean {
 
 export function signPlayer(s: GameState, p: Player) {
   const club = humanClub(s);
+  if (p.rarity === 'legend') bump(s, 'phenoms');
   p.stats = emptyStats();
   p.condition = Math.max(p.condition, 80);
   p.morale = 70;
@@ -1042,6 +1056,8 @@ export function endSeason(s: GameState) {
   const oldLevel = s.leagueLevel;
   if (pos <= promotionSpots(oldLevel)) {
     outcome = pos === 1 ? 'champion' : 'promoted';
+    bump(s, 'promotions');
+    if (pos === 1) bump(s, 'leagueTitles');
     s.leagueLevel++;
     if (s.leagueLevel === CUP_UNLOCK_LEVEL) addNews(s, 'cupsUnlocked', {});
   } else if (pos > LEAGUE_SIZE - RELEGATION_SPOTS && s.leagueLevel > 1) {
@@ -1174,6 +1190,11 @@ export function ensureCups(s: GameState) {
   if (!fin.offers.length && Object.keys(fin.sponsors).length < 3) {
     const free = (['main', 'stadium', 'kit'] as const).filter((sl) => !fin.sponsors[sl]);
     for (const sl of free) fin.offers.push(...generateOffers(s, sl));
+  }
+  // Copa de Ascenso para partidas existentes en la División 1 (si todavía no empezó)
+  if (s.leagueLevel === 1 && s.cups && !s.cups.promo && s.day < 2) {
+    createPromoCup(s);
+    rescheduleFixtures(s);
   }
   // partidas existentes: si corresponde torneo de selecciones y todavía hay tiempo, se arma
   if (!s.intl && intlKindFor(s.season, s.leagueLevel) && s.day < CALLUP_DAY) createIntl(s);

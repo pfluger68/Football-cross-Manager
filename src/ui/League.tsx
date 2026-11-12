@@ -20,11 +20,11 @@ export function League() {
         <span className="chip">{t('league.division', { n: g.leagueLevel })}</span>
       </div>
       <div className="comp-switch section">
-        {(['league', 'elite', 'continental', 'national', 'intl'] as Comp[]).map((c) => (
+        {((g.leagueLevel === 1 ? ['league', 'promo', 'elite', 'continental', 'national', 'intl'] : ['league', 'elite', 'continental', 'national', 'intl']) as Comp[]).map((c) => (
           <button key={c} className={`comp-btn ${c} ${comp === c ? 'on' : ''}`} onClick={() => setComp(c)}>
-            <span className="comp-ico">{c === 'league' ? '🏟️' : c === 'elite' ? '🏆' : c === 'continental' ? '🥈' : c === 'national' ? '🛡️' : '🌍'}</span>
+            <span className="comp-ico">{c === 'league' ? '🏟️' : c === 'elite' ? '🏆' : c === 'continental' ? '🥈' : c === 'national' ? '🛡️' : c === 'promo' ? '🚀' : '🌍'}</span>
             {c === 'intl' ? t('intl.title') : t(`cups.${c}`)}
-            {c !== 'league' && c !== 'intl' && !cupsUnlocked(g.leagueLevel) && <span aria-label="🔒">🔒</span>}
+            {c !== 'league' && c !== 'intl' && c !== 'promo' && !cupsUnlocked(g.leagueLevel) && <span aria-label="🔒">🔒</span>}
             {c === 'intl' && !g.intl && <span aria-label="🔒">🔒</span>}
           </button>
         ))}

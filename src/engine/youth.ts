@@ -6,6 +6,7 @@
  */
 import { addNews, baseQualityForLevel, humanClub, now, signPlayer, type GameState } from './career';
 import { MAX_SQUAD } from './market';
+import { bump } from './achievements';
 import { generateYouth, overall } from './player';
 import { Rng } from './rng';
 import type { Player } from './types';
@@ -70,6 +71,7 @@ export function promoteYouth(s: GameState, playerId: string): PromoteError | nul
   if (!y || !c) return 'notFound';
   if (humanClub(s).playerIds.length >= MAX_SQUAD) return 'squadFull';
   y.candidates = y.candidates.filter((x) => x !== c);
+  bump(s, 'youthPromoted');
   signPlayer(s, c.player);
   addNews(s, c.player.rarity === 'legend' ? 'youthLegend' : 'youth', { player: `${c.player.firstName} ${c.player.lastName}`, pos: c.player.position });
   return null;

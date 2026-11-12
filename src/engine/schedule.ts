@@ -16,6 +16,7 @@ export const COMPETITION_SCHEDULE: Record<Competition, { hours: number[] }> = {
   // la liga se sortea entre estas horas; las copas van más tarde para no superponerse
   league: { hours: [12, 13, 14, 15, 16, 17, 18, 19] },
   national: { hours: [20] },
+  promo: { hours: [20] },
   elite: { hours: [21] },
   continental: { hours: [21] },
   worldcup: { hours: [16, 20] },
@@ -39,4 +40,6 @@ export const CUP_DAYS: Record<Exclude<CompId, 'league'>, Partial<Record<CupStage
   elite: { groups: [2, 4, 6], r16: [12, 14], qf: [16, 18], sf: [20, 22], third: [24], final: [24] },
   continental: { groups: [2, 4, 6], playoff: [8, 10], r16: [12, 14], qf: [16, 18], sf: [20, 22], final: [24] },
   national: { r32: [3, 5], r16: [7, 9], qf: [11, 13], sf: [15, 17], final: [23] },
+  // Copa de Ascenso (sólo División 1): octavos, cuartos y semis de ida y vuelta, final única
+  promo: { r16: [2, 4], qf: [8, 10], sf: [14, 16], final: [21] },
 };

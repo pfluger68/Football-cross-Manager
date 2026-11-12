@@ -198,10 +198,10 @@ describe('copas', () => {
     expect(promotionSpots(5)).toBe(4);
   });
 
-  it('en la División 1 no hay copas', () => {
+  it('en la División 1 sólo se juega la Copa de Ascenso', () => {
     const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', seed: 4 });
     expect(s.leagueLevel).toBe(1);
-    expect(Object.keys(s.cups ?? {}).length).toBe(0);
+    expect(Object.keys(s.cups ?? {})).toEqual(['promo']);
   });
 });
 
@@ -393,5 +393,42 @@ describe('evento con la hinchada', () => {
     sim.runToEnd();
     applyResult(s, f, sim.result());
     expect(fanEventAvailable(s)).toBe(true);
+  });
+});
+
+describe('Copa de Ascenso, logros y compensaciones', () => {
+  it('la Copa de Ascenso se juega completa en la División 1', () => {
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 71 });
+    const cup = s.cups!.promo!;
+    expect(cup.ties.length).toBe(8);
+    for (let d = 0; d < 27; d++) advanceDay(s);
+    expect(cup.stage).toBe('done');
+    expect(cup.ties.length).toBe(15);
+  }, 120_000);
+
+  it('los logros se desbloquean y dan un recurso', async () => {
+    const { checkAchievements, progress } = await import('../src/engine/achievements');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 72 });
+    const before = s.items.rest + s.items.morale + s.items.medic;
+    progress(s).wins = 1;
+    const fresh = checkAchievements(s);
+    expect(fresh.map((a) => a.id)).toContain('firstWin');
+    expect(s.items.rest + s.items.morale + s.items.medic).toBe(before + fresh.length);
+    expect(checkAchievements(s).length).toBe(0);
+  });
+
+  it('el club cobra por sus jugadores convocados', async () => {
+    const { createIntl, announceCallUps } = await import('../src/engine/national');
+    const { humanClub, squadOf } = await import('../src/engine/career');
+    const { seasonTotals } = await import('../src/engine/finance');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 73 });
+    s.season = 2;
+    s.leagueLevel = 4;
+    const star = squadOf(s, humanClub(s).id).find((p) => p.position === 'ST')!;
+    star.nationality = 'AR';
+    for (const k in star.skills) (star.skills as Record<string, number>)[k] = 95;
+    createIntl(s);
+    announceCallUps(s);
+    expect(seasonTotals(s).intl).toBeGreaterThanOrEqual(50_000 * 4);
   });
 });
