@@ -41,6 +41,9 @@ export function Report() {
           </div>
           <div className="col" style={{ alignItems: 'center', gap: 4 }}>
             {fx && <MatchTag f={fx} />}
+            {!fx && (lm.fixtureId === 'friendly' || lm.fixtureId === 'challenge') && (
+              <span className="comp-tag league">{lm.fixtureId === 'challenge' ? `⚔️ ${t('friendly.challengeLabel')}` : `🤝 ${t('friendly.label')}`}</span>
+            )}
             <div className="score">{r.score[0]} - {r.score[1]}</div>
             {lm.pens && <div className="small warn">{t('cups.pens', { a: lm.pens[0], b: lm.pens[1] })}</div>}
           </div>
@@ -58,6 +61,22 @@ export function Report() {
             </div>
           ))}
         </div>
+        {lm.fixtureId === 'challenge' && (
+          <div className="center" style={{ marginTop: 10 }}>
+            <button
+              className="btn sm accent"
+              onClick={() =>
+                window.open(
+                  `https://wa.me/?text=${encodeURIComponent(t('friendly.resultText', { home: home.name, hg: r.score[0], ag: r.score[1], away: away.name }))}`,
+                  '_blank',
+                  'noopener',
+                )
+              }
+            >
+              📲 {t('friendly.resultShare')}
+            </button>
+          </div>
+        )}
         {mvp && <div className="center small" style={{ marginTop: 10 }}>⭐ MVP: <b>{name(mvp.id)}</b> ({mvp.rating.toFixed(1)})</div>}
       </div>
       <div className="grid2">

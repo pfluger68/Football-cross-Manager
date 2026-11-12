@@ -35,6 +35,10 @@ instalaciones que se mejoran con el tiempo y partidos en 2D en vivo.
 - Recursos (descanso, charla, médico) que se ganan jugando o viendo videos (máx. 5 por día).
 - **Cuentas**: inicio de sesión con Google o email y guardado en la nube (configuración en [docs/CUENTAS.md](docs/CUENTAS.md)).
 - Español e inglés. Todos los nombres son inventados.
+- **Calendario mundial**: todas las temporadas empiezan en la misma fecha para todos (cada 28 días). Quien se une a
+  mitad de temporada entra a una liga de la División 1 en curso, entre el 2º y el 6º puesto y con chance de campeonar.
+- **Amistosos** (rival de tu liga o sorpresa) y **desafíos por link** (por WhatsApp): no suman puntos ni premios,
+  pero cansan, cambian la moral y puede haber lesiones.
 - **Horario fijo**: cada liga juega a una hora que se sortea en cada temporada; los horarios por competencia
   se configuran en `src/engine/schedule.ts` (los define el juego, no los jugadores). Modo pruebas oculto: `?modo=pruebas`.
 - **Escudo y camisetas** a elección: forma, diseño, símbolo y colores del escudo; camiseta titular, suplente y de arquero.

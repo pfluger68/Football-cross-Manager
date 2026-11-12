@@ -13,6 +13,7 @@ import { preMatchTips } from '../engine/advice';
 import { finance, moodLabel } from '../engine/finance';
 import { Resources } from './Resources';
 import { MyCalledPlayers, MyIntlMatches } from './National';
+import { FriendlyCard } from './Friendly';
 import { RecoveryInfo } from './Recovery';
 
 export function newsText(n: NewsItem): string {
@@ -125,6 +126,8 @@ export function Home() {
       {f && <PreMatchTips />}
 
       {g.intl && <IntlHomeCard />}
+
+      <FriendlyCard />
 
       <GuideCard />
 

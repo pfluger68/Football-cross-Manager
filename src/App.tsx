@@ -6,6 +6,7 @@ import { cloudEnabled } from './cloud/client';
 import { Login } from './ui/Login';
 import { Club } from './ui/Club';
 import { FinanceScreen } from './ui/Finance';
+import { ChallengeModal, readChallengeFromUrl } from './ui/Friendly';
 import { Crest, Icon, Toasts } from './ui/common';
 import { Home } from './ui/Home';
 import { League } from './ui/League';
@@ -35,6 +36,9 @@ export default function App() {
   useEffect(() => {
     useGame.getState().load();
     useGame.getState().initAuth();
+    // ¿se abrió un link de desafío?
+    const ct = readChallengeFromUrl();
+    if (ct) useGame.getState().setPendingChallenge(ct);
   }, []);
 
   // reloj: cada 30 s sincroniza (mejoras, subastas, partidos de hora fija) y, en cuanto
@@ -141,6 +145,7 @@ export default function App() {
           </button>
         ))}
       </nav>
+      <ChallengeModal />
       <Toasts />
     </div>
   );

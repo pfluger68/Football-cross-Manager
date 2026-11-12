@@ -8,6 +8,7 @@ import type { Player } from '../engine/types';
 import { setLang, t } from '../i18n';
 import { MatchSim } from '../engine/match';
 import { applyIntlResult, createIntlMatch } from '../engine/national';
+import { applyFriendly, createFriendly, type ChallengeTeam, type FriendlyOpponent } from '../engine/friendly';
 import { countryName } from '../ui/common';
 import { Rng } from '../engine/rng';
 import { generateSquad } from '../engine/squad';
@@ -86,6 +87,12 @@ interface Store {
   practice: boolean;
   /** Partido de selecciones que se mira en vivo (sólo se puede alentar). */
   intlLiveId: string | null;
+  /** Amistoso o desafío en curso. */
+  friendly: { challenge?: ChallengeTeam } | null;
+  startFriendly: (opp: FriendlyOpponent, live: boolean) => void;
+  /** Desafío recibido por link, a la espera de que el jugador lo acepte. */
+  pendingChallenge: ChallengeTeam | null;
+  setPendingChallenge: (c: ChallengeTeam | null) => void;
   startIntlLive: (fixtureId: string) => void;
   finishLive: () => void;
   quickSim: () => void;
@@ -205,6 +212,8 @@ export const useGame = create<Store>((set, get) => ({
   liveFixtureId: null,
   practice: false,
   intlLiveId: null,
+  friendly: null,
+  pendingChallenge: null,
   toasts: [],
   user: null,
   authReady: !cloudEnabled,
@@ -319,7 +328,7 @@ export const useGame = create<Store>((set, get) => ({
     ensureValidLineup(g);
     const sim = createMatch(g, f, true);
     g.liveFixtureId = f.id;
-    set({ live: sim, liveFixtureId: f.id, practice: false, screen: 'match' });
+    set({ live: sim, liveFixtureId: f.id, practice: false, friendly: null, screen: 'match' });
   },
 
   startPractice() {
@@ -337,7 +346,27 @@ export const useGame = create<Store>((set, get) => ({
       kits: defaultKits(colors), crest: defaultCrest(colors, 'SP'),
     };
     const sim = new MatchSim(human, sparring, rng.int(1, 1e9));
-    set({ live: sim, liveFixtureId: null, practice: true, screen: 'match' });
+    set({ live: sim, liveFixtureId: null, practice: true, friendly: null, screen: 'match' });
+  },
+
+  setPendingChallenge(c) {
+    set({ pendingChallenge: c });
+  },
+
+  startFriendly(opp, live) {
+    const g = get().game;
+    if (!g) return;
+    ensureValidLineup(g);
+    const sim = createFriendly(g, opp, live);
+    const friendly = { challenge: opp.kind === 'challenge' ? opp.team : undefined };
+    if (live) {
+      set({ live: sim, friendly, liveFixtureId: null, intlLiveId: null, practice: false, pendingChallenge: null, screen: 'match' });
+      return;
+    }
+    sim.runToEnd();
+    applyFriendly(g, sim, sim.result(), friendly.challenge);
+    persist(g);
+    set({ rev: get().rev + 1, pendingChallenge: null, screen: 'report' });
   },
 
   startIntlLive(fixtureId) {
@@ -346,13 +375,21 @@ export const useGame = create<Store>((set, get) => ({
     if (!g || !f || f.result) return;
     const sim = createIntlMatch(g, f, countryName);
     g.intl!.liveId = f.id;
-    set({ live: sim, intlLiveId: f.id, liveFixtureId: null, practice: false, screen: 'match' });
+    set({ live: sim, intlLiveId: f.id, liveFixtureId: null, practice: false, friendly: null, screen: 'match' });
   },
 
   finishLive() {
     const { game: g, live, liveFixtureId, practice, intlLiveId } = get();
     if (practice) {
       set({ live: null, practice: false, screen: 'home' });
+      return;
+    }
+    const fr = get().friendly;
+    if (fr && g && live) {
+      live.runToEnd();
+      applyFriendly(g, live, live.result(), fr.challenge);
+      persist(g);
+      set({ rev: get().rev + 1, live: null, friendly: null, screen: 'report' });
       return;
     }
     if (intlLiveId && g?.intl && live) {

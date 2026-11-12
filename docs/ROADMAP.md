@@ -24,7 +24,9 @@
 - Ligas con managers reales y la IA completando los lugares vacíos.
 - Partidos a hora fija simulados en el servidor y vistos en vivo por ambos managers.
 - Subastas en tiempo real entre managers reales.
-- **Desafíos por invitación** (link para retar a un amigo).
+- ✅ Desafíos por link (ya disponibles: el amigo juega contra tu equipo dirigido por la IA).
+- Desafíos en vivo entre dos managers conectados (requiere servidor).
+- ✅ Calendario mundial único y entrada a mitad de temporada (entre el 2º y el 6º).
 - Asociaciones/clanes y rankings.
 
 ## Fase 4: Windows y Android

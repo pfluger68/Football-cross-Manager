@@ -313,7 +313,8 @@ export function newGame(o: NewGameOptions): GameState {
     timeOffset: 0,
     lastSync: t,
     season: 1,
-    seasonStart: mode === 'fixed' ? seasonStartFor(t, matchHour) : startOfDay(t),
+    // hora fija: todos comparten el calendario mundial (la temporada en curso)
+    seasonStart: mode === 'fixed' ? globalSeasonStart(t) : startOfDay(t),
     day: 0,
     leagueLevel: 1,
     clubs: {},
@@ -346,7 +347,81 @@ export function newGame(o: NewGameOptions): GameState {
   refreshMarket(s, true);
   processYouth(s);
   addNews(s, 'welcome', { club: o.clubName, manager: o.managerName });
+  if (mode === 'fixed') joinMidSeason(s, t);
   return s;
+}
+
+// ------------------------------------------------------------------ calendario mundial
+
+/**
+ * Fecha de inicio del calendario mundial: todas las temporadas empiezan cada 28 días
+ * desde acá, para todos los jugadores (en el modo online lo fijará el servidor).
+ */
+export const GLOBAL_EPOCH = new Date(2026, 10, 2).getTime();
+
+export function globalSeasonStart(t: number): number {
+  const len = SEASON_DAYS * DAY;
+  return GLOBAL_EPOCH + Math.floor((t - GLOBAL_EPOCH) / len) * len;
+}
+
+/**
+ * Unirse a una liga en curso: se juegan las fechas que ya pasaron y tu club queda
+ * entre el 2º y el 6º puesto (nunca 1º), con chance real de salir campeón si quedan fechas.
+ */
+export function joinMidSeason(s: GameState, t: number) {
+  const joinDay = Math.max(0, Math.floor((t - s.seasonStart) / DAY));
+  if (joinDay === 0 && t < s.seasonStart + (s.matchHour - 1) * HOUR) return;
+  // fechas ya jugadas (la de hoy, si su hora ya pasó o está por pasar)
+  const todayDone = t > s.seasonStart + joinDay * DAY + (s.matchHour - 1) * HOUR;
+  const played = Math.min(26, joinDay + (todayDone ? 1 : 0));
+  // lo que pasó antes de que llegaras no es tuyo: ni noticias, ni plata, ni recursos
+  const club = humanClub(s);
+  const snap = { news: [...s.news], money: club.money, items: { ...s.items }, fans: club.fans, fin: JSON.stringify(finance(s)) };
+  for (let r = 0; r < played; r++) {
+    for (const f of s.fixtures) if (f.round === r && isLeague(f) && !f.result) playFixture(s, f);
+  }
+  s.day = Math.min(joinDay, SEASON_DAYS - 1);
+  if (played > 0) placeHumanInContention(s, 26 - played);
+  // arrancás fresco: el plantel no jugó esos partidos de verdad
+  for (const p of squadOf(s, s.humanClubId)) {
+    p.condition = 100;
+    p.morale = 75;
+    p.stats = emptyStats();
+    p.recent = [];
+    p.yellowCards = 0;
+    p.suspensionMatches = 0;
+    p.injuryDays = 0;
+  }
+  s.news = snap.news;
+  club.money = snap.money;
+  s.items = snap.items;
+  club.fans = snap.fans;
+  s.finance = JSON.parse(snap.fin);
+  s.lastMatch = undefined;
+  s.lastSync = t;
+  s.recoveryAnchor = t;
+  addNews(s, 'joinedMidSeason', { day: s.day + 1 });
+}
+
+/** Ubica tu club entre el 2º y el 6º (con chance de campeonar), intercambiando lugar con otro club. */
+function placeHumanInContention(s: GameState, remaining: number) {
+  const tbl = table(s);
+  const human = s.humanClubId;
+  const leaderPts = tbl[0].points;
+  const canWin = (pts: number) => remaining > 0 ? pts + 3 * remaining > leaderPts || tbl[0].clubId === human : true;
+  const myPos = tbl.findIndex((r) => r.clubId === human);
+  if (myPos >= 1 && myPos <= 5 && canWin(tbl[myPos].points)) return;
+  const options = tbl.slice(1, 6).filter((r) => r.clubId !== human && canWin(r.points));
+  const rng = rngOf(s);
+  const target = (options.length ? rng.pick(options) : tbl[1].clubId === human ? tbl[2] : tbl[1]).clubId;
+  saveRng(s, rng);
+  for (const f of s.fixtures) {
+    if (f.homeId === human) f.homeId = target;
+    else if (f.homeId === target) f.homeId = human;
+    if (f.awayId === human) f.awayId = target;
+    else if (f.awayId === target) f.awayId = human;
+    if (f.result) for (const sc of f.result.scorers) sc.clubId = sc.clubId === human ? target : sc.clubId === target ? human : sc.clubId;
+  }
 }
 
 // ------------------------------------------------------------------ calendario
@@ -1014,7 +1089,8 @@ export function endSeason(s: GameState) {
   s.day = 0;
   // cada temporada la liga recibe una nueva hora al azar
   s.matchHour = pickMatchHour(rng);
-  s.seasonStart = s.scheduleMode === 'fixed' ? seasonStartFor(now(s), s.matchHour) : startOfDay(now(s));
+  // la temporada siguiente arranca en la fecha del calendario mundial
+  s.seasonStart = s.scheduleMode === 'fixed' ? globalSeasonStart(now(s) + HOUR) : startOfDay(now(s));
   populateLeague(s, rng, true);
   buildFixtures(s, rng);
   club.lineup = { ...autoLineup(squadOf(s, club.id), club.lineup.tactics), tactics: club.lineup.tactics };

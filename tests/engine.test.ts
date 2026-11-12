@@ -350,3 +350,32 @@ describe('finanzas e hinchada', () => {
     expect(homeSupport(1, 90)).toBeGreaterThan(homeSupport(0.4, 15));
   });
 });
+
+describe('amistosos y desafíos', () => {
+  it('el link de desafío codifica y decodifica el equipo', async () => {
+    const { encodeChallenge, decodeChallenge } = await import('../src/engine/friendly');
+    const s = newGame({ managerName: 'Pablo', clubName: 'Atlético Cañón', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 51 });
+    const code = encodeChallenge(s);
+    expect(code).toMatch(/^[A-Za-z0-9_-]+$/);
+    const ct = decodeChallenge(code)!;
+    expect(ct.name).toBe('Atlético Cañón');
+    expect(ct.players.length).toBeGreaterThanOrEqual(11);
+    expect(decodeChallenge('basura')).toBeNull();
+  });
+
+  it('un amistoso cansa pero no suma puntos ni premios', async () => {
+    const { createFriendly, applyFriendly } = await import('../src/engine/friendly');
+    const { humanClub, table } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 52 });
+    const money = humanClub(s).money;
+    const items = { ...s.items };
+    const sim = createFriendly(s, { kind: 'surprise' }, false);
+    sim.runToEnd();
+    applyFriendly(s, sim, sim.result());
+    expect(humanClub(s).money).toBe(money);
+    expect(s.items).toEqual(items);
+    expect(table(s).every((r) => r.played === 0)).toBe(true);
+    const starters = humanClub(s).lineup.starters.map((id) => s.players[id]);
+    expect(starters.some((p) => p.condition < 100)).toBe(true);
+  });
+});
