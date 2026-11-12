@@ -4,13 +4,14 @@ import {
 } from '../engine/career';
 import { duration, money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
-import { Crest } from './common';
+import { countryName, Crest } from './common';
 import { clubInfo } from '../engine/clubs';
 import type { CrestDesign, Fixture } from '../engine/types';
 import { useTicker } from './hooks';
 import { OpponentReport } from './OpponentReport';
 import { preMatchTips } from '../engine/advice';
 import { Resources } from './Resources';
+import { MyCalledPlayers, MyIntlMatches } from './National';
 import { RecoveryInfo } from './Recovery';
 
 export function newsText(n: NewsItem): string {
@@ -19,7 +20,8 @@ export function newsText(n: NewsItem): string {
   if (typeof p.money === 'number') p.money = money(p.money);
   if (typeof p.prize === 'number') p.prize = money(p.prize);
   if (p.pos) p.pos = t(`positions.${p.pos}`);
-  if (p.cup) p.cup = t(`cups.${p.cup}`);
+  if (p.cup) p.cup = ['world', 'europe', 'samerica', 'north', 'asia', 'africa'].includes(String(p.cup)) ? t(`intl.${p.cup}`) : t(`cups.${p.cup}`);
+  if (p.nation) p.nation = countryName(String(p.nation));
   if (p.stage) p.stage = t(`cups.stages.${p.stage}`).toLowerCase();
   if (typeof p.pens === 'string' && p.pens) p.pens = t('cups.pens', { a: p.pens.split('-')[0], b: p.pens.split('-')[1] });
   if (p.reason) {
@@ -120,6 +122,8 @@ export function Home() {
       </div>
 
       {f && <PreMatchTips />}
+
+      {g.intl && <IntlHomeCard />}
 
       <GuideCard />
 
@@ -299,6 +303,31 @@ function GuideCard() {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+function IntlHomeCard() {
+  const g = useGameState();
+  const go = useGame((st) => st.go);
+  const intl = g.intl!;
+  const names = intl.tournaments.map((x) => t(`intl.${x.id}`)).join(' · ');
+  return (
+    <div className="card" style={{ borderColor: '#38bdf8' }}>
+      <div className="card-title">
+        <h3>🌍 {intl.kind === 'world' ? t('intl.world') : t('intl.title')}</h3>
+        <button className="btn sm" onClick={() => go('league')}>→</button>
+      </div>
+      {intl.kind === 'continental' && <div className="tiny muted" style={{ marginBottom: 8 }}>{names}</div>}
+      <div className="grid2">
+        <div>
+          <div className="tiny muted" style={{ marginBottom: 4 }}>{t('intl.yourPlayers')}</div>
+          <MyCalledPlayers />
+        </div>
+        <div>
+          <MyIntlMatches limit={3} />
+        </div>
+      </div>
     </div>
   );
 }

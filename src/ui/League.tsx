@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { isLeague, LEAGUE_SIZE, promotionSpots, RELEGATION_SPOTS, table } from '../engine/career';
 import { cupsUnlocked, type CupId } from '../engine/cups';
 import { CupView } from './Cups';
+import { NationalView } from './National';
 import { t } from '../i18n';
 import { useGameState } from '../store/game';
 import { Crest, Tabs } from './common';
 
 type Tab = 'table' | 'fixtures' | 'scorers' | 'history';
-type Comp = 'league' | CupId;
+type Comp = 'league' | CupId | 'intl';
 
 export function League() {
   const g = useGameState();
@@ -19,15 +20,16 @@ export function League() {
         <span className="chip">{t('league.division', { n: g.leagueLevel })}</span>
       </div>
       <div className="comp-switch section">
-        {(['league', 'elite', 'continental', 'national'] as Comp[]).map((c) => (
+        {(['league', 'elite', 'continental', 'national', 'intl'] as Comp[]).map((c) => (
           <button key={c} className={`comp-btn ${c} ${comp === c ? 'on' : ''}`} onClick={() => setComp(c)}>
-            <span className="comp-ico">{c === 'league' ? '🏟️' : c === 'elite' ? '🏆' : c === 'continental' ? '🥈' : '🛡️'}</span>
-            {t(`cups.${c}`)}
-            {c !== 'league' && !cupsUnlocked(g.leagueLevel) && <span aria-label="🔒">🔒</span>}
+            <span className="comp-ico">{c === 'league' ? '🏟️' : c === 'elite' ? '🏆' : c === 'continental' ? '🥈' : c === 'national' ? '🛡️' : '🌍'}</span>
+            {c === 'intl' ? t('intl.title') : t(`cups.${c}`)}
+            {c !== 'league' && c !== 'intl' && !cupsUnlocked(g.leagueLevel) && <span aria-label="🔒">🔒</span>}
+            {c === 'intl' && !g.intl && <span aria-label="🔒">🔒</span>}
           </button>
         ))}
       </div>
-      {comp === 'league' ? <LeagueView /> : <CupView id={comp} />}
+      {comp === 'league' ? <LeagueView /> : comp === 'intl' ? <NationalView /> : <CupView id={comp} />}
     </div>
   );
 }

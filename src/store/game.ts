@@ -7,6 +7,8 @@ import { legacyHeight } from '../engine/player';
 import type { Player } from '../engine/types';
 import { setLang, t } from '../i18n';
 import { MatchSim } from '../engine/match';
+import { applyIntlResult, createIntlMatch } from '../engine/national';
+import { countryName } from '../ui/common';
 import { Rng } from '../engine/rng';
 import { generateSquad } from '../engine/squad';
 import { autoLineup, defaultTactics } from '../engine/tactics';
@@ -82,6 +84,9 @@ interface Store {
   /** Amistoso de práctica con tutorial: no cuenta para nada. */
   startPractice: () => void;
   practice: boolean;
+  /** Partido de selecciones que se mira en vivo (sólo se puede alentar). */
+  intlLiveId: string | null;
+  startIntlLive: (fixtureId: string) => void;
   finishLive: () => void;
   quickSim: () => void;
   toast: (text: string, kind?: Toast['kind']) => void;
@@ -132,6 +137,7 @@ async function pushCloud() {
 
 function prepare(g: GameState) {
   g.liveFixtureId = undefined;
+  if (g.intl) g.intl.liveId = undefined;
   migrate(g);
   ensureCups(g);
   // el horario lo define el juego: hora fija, salvo en modo pruebas
@@ -198,6 +204,7 @@ export const useGame = create<Store>((set, get) => ({
   live: null,
   liveFixtureId: null,
   practice: false,
+  intlLiveId: null,
   toasts: [],
   user: null,
   authReady: !cloudEnabled,
@@ -333,10 +340,32 @@ export const useGame = create<Store>((set, get) => ({
     set({ live: sim, liveFixtureId: null, practice: true, screen: 'match' });
   },
 
+  startIntlLive(fixtureId) {
+    const g = get().game;
+    const f = g?.intl?.fixtures.find((x) => x.id === fixtureId);
+    if (!g || !f || f.result) return;
+    const sim = createIntlMatch(g, f, countryName);
+    g.intl!.liveId = f.id;
+    set({ live: sim, intlLiveId: f.id, liveFixtureId: null, practice: false, screen: 'match' });
+  },
+
   finishLive() {
-    const { game: g, live, liveFixtureId, practice } = get();
+    const { game: g, live, liveFixtureId, practice, intlLiveId } = get();
     if (practice) {
       set({ live: null, practice: false, screen: 'home' });
+      return;
+    }
+    if (intlLiveId && g?.intl && live) {
+      live.runToEnd();
+      const f = g.intl.fixtures.find((x) => x.id === intlLiveId);
+      g.intl.liveId = undefined;
+      if (f && !f.result) {
+        const names: Record<string, string> = {};
+        for (const tm of live.teams) for (const sp of tm.all) names[sp.p.id] = `${sp.p.firstName[0]}. ${sp.p.lastName}`;
+        applyIntlResult(g, f, live.result(), names);
+      }
+      persist(g);
+      set({ rev: get().rev + 1, live: null, intlLiveId: null, screen: 'league' });
       return;
     }
     if (!g || !live || !liveFixtureId) return;

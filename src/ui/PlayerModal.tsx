@@ -64,6 +64,12 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
         />
         <Info label={t('common.morale')} value={`${Math.round(p.morale)}%`} />
       </div>
+      {p.intl && (p.intl.caps > 0 || p.intl.honors.length > 0) && (
+        <div className="small" style={{ marginTop: 8 }}>
+          🌍 {t('intl.caps', { caps: p.intl.caps, goals: p.intl.goals })}
+          {p.intl.honors.length > 0 && <span> · 🏆 {p.intl.honors.map((h) => `${t(`intl.${h.split(':')[0]}`)} (${t('common.season', { n: h.split(':')[1] })})`).join(', ')}</span>}
+        </div>
+      )}
       {p.injuryDays > 0 && <div className="bad small" style={{ marginTop: 8 }}>🩹 {t('common.injured')}: {t('common.days', { n: p.injuryDays })}</div>}
       {p.suspensionMatches > 0 && <div className="bad small">🟥 {t('common.suspended')}</div>}
 

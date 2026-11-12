@@ -19,6 +19,7 @@ import { clubInfo, clubQuality, clubSquad, clubTactics, type ExtClub } from './c
 import { afterCupResult, createCups, CUP_UNLOCK_LEVEL, cupsUnlocked, enforceCupLocks, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
 import { cupHour } from './schedule';
 import { processYouth, type YouthAcademy } from './youth';
+import { CALLUP_DAY, createIntl, INTL_HOUR, intlKindFor, playIntlDay, type IntlState } from './national';
 import { DRILLS, train, type TrainingGain } from './training';
 import type { Club, ClubKits, CrestDesign, Fixture, Lineup, Player, TableRow, Tactics } from './types';
 
@@ -113,6 +114,8 @@ export interface GameState {
   youth?: YouthAcademy;
   /** Reloj de recuperación de condición del plantel propio. */
   recoveryAnchor?: number;
+  /** Torneo de selecciones de la temporada (Copa del Mundo o continentales). */
+  intl?: IntlState;
 }
 
 // ------------------------------------------------------------------ helpers
@@ -312,6 +315,7 @@ export function newGame(o: NewGameOptions): GameState {
   buildFixtures(s, rng);
   saveRng(s, rng);
   createCups(s);
+  createIntl(s);
   refreshMarket(s, true);
   processYouth(s);
   addNews(s, 'welcome', { club: o.clubName, manager: o.managerName });
@@ -580,6 +584,8 @@ export function simulateDay(s: GameState, day: number, due?: number) {
   // liga (todos) y copas del jugador, con el motor completo, en orden de horario
   const list = s.fixtures.filter((f) => pending(f) && (isLeague(f) || f.homeId === human || f.awayId === human)).sort((a, b) => a.scheduledAt - b.scheduledAt);
   for (const f of list) if (!f.result) playFixture(s, f);
+  // selecciones (23:00): convocatorias el día 20 y partidos de la última semana
+  playIntlDay(s, day, due);
 }
 
 /** Después de tu partido: se juegan los demás partidos de esa misma competición y día. */
@@ -950,6 +956,7 @@ export function endSeason(s: GameState) {
   s.lastMatch = undefined;
   saveRng(s, rng);
   createCups(s);
+  createIntl(s);
   refreshMarket(s, true);
 }
 
@@ -1015,11 +1022,14 @@ export function rescheduleFixtures(s: GameState) {
     const hour = isLeague(f) ? s.matchHour : cupHour(f.comp as CupId);
     f.scheduledAt = s.seasonStart + fixtureDay(f) * DAY + hour * HOUR;
   }
+  for (const f of s.intl?.fixtures ?? []) f.scheduledAt = s.seasonStart + f.day * DAY + INTL_HOUR * HOUR;
 }
 
 /** Partidas guardadas antes de las copas: se agregan para la temporada actual. */
 export function ensureCups(s: GameState) {
   if (!s.ext) s.ext = {};
+  // partidas existentes: si corresponde torneo de selecciones y todavía hay tiempo, se arma
+  if (!s.intl && intlKindFor(s.season, s.leagueLevel) && s.day < CALLUP_DAY) createIntl(s);
   if (s.cups) {
     enforceCupLocks(s);
     return;

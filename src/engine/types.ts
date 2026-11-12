@@ -61,6 +61,8 @@ export interface Player {
   stats: PlayerSeasonStats;
   /** Calificaciones de los últimos 5 partidos */
   recent?: number[];
+  /** Selección: partidos, goles y títulos ("world:4") */
+  intl?: { caps: number; goals: number; honors: string[] };
   shirt: number;
 }
 

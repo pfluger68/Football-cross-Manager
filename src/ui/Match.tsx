@@ -27,6 +27,10 @@ export function MatchScreen() {
   const game = useGame((s) => s.game)!;
   const finishLive = useGame((s) => s.finishLive);
   const practice = useGame((s) => s.practice);
+  const intlLive = useGame((s) => s.intlLiveId);
+  const toast = useGame((s) => s.toast);
+  const [lastCheer, setLastCheer] = useState(-9999);
+  const [cheers, setCheers] = useState(0);
   const [step, setStep] = useState(0);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [speed, setSpeed] = useState(practice ? 1 : 2);
@@ -39,7 +43,18 @@ export function MatchScreen() {
   pausedRef.current = paused;
   speedRef.current = speed;
 
-  const humanSide: 0 | 1 = sim && sim.teams[0].input.clubId === game.humanClubId ? 0 : 1;
+  const mineIds = new Set(game.clubs[game.humanClubId]?.playerIds ?? []);
+  const countMine = (side: 0 | 1) => sim?.teams[side].all.filter((sp) => mineIds.has(sp.p.id)).length ?? 0;
+  const humanSide: 0 | 1 = intlLive ? (countMine(0) >= countMine(1) ? 0 : 1) : sim && sim.teams[0].input.clubId === game.humanClubId ? 0 : 1;
+  const CHEER_TICKS = 300; // 10 minutos de juego entre alientos
+  const cheer = () => {
+    if (!sim || sim.finished || sim.tick - lastCheer < CHEER_TICKS) return;
+    // el aliento motiva a tus convocados: sube su moral (y con ella su rendimiento)
+    for (const tm of sim.teams) for (const sp of tm.all) if (mineIds.has(sp.p.id)) sp.p.morale = Math.min(100, sp.p.morale + 6);
+    setLastCheer(sim.tick);
+    setCheers((c) => c + 1);
+    toast(t('intl.cheered'), 'good');
+  };
 
   useEffect(() => {
     if (!sim) return;
@@ -139,10 +154,23 @@ export function MatchScreen() {
             {!sim.finished ? (
               <button className="btn sm ghost" onClick={() => { sim.runToEnd(); setUi((x) => x + 1); }}>⏭ {t('match.skip')}</button>
             ) : (
-              <button className="btn primary" onClick={finishLive}>{practice ? `🏠 ${t('tutorial.backHome')}` : `📋 ${t('match.report')}`}</button>
+              <button className="btn primary" onClick={finishLive}>{practice ? `🏠 ${t('tutorial.backHome')}` : intlLive ? `🌍 ${t('match.continueAfter')}` : `📋 ${t('match.report')}`}</button>
             )}
           </div>
-          {isHalf && <div className="card flat small" style={{ borderColor: 'var(--accent3)' }}>☕ {t('match.halftimeTip')}</div>}
+          {isHalf && !intlLive && <div className="card flat small" style={{ borderColor: 'var(--accent3)' }}>☕ {t('match.halftimeTip')}</div>}
+          {intlLive && (
+            <div className="card flat cheer-box">
+              <div className="row between wrap">
+                <button className="btn primary lg" disabled={sim.finished || sim.tick - lastCheer < CHEER_TICKS} onClick={cheer}>
+                  {t('intl.cheer')} {cheers > 0 && `×${cheers}`}
+                </button>
+                {!sim.finished && sim.tick - lastCheer < CHEER_TICKS && (
+                  <span className="tiny muted">{t('intl.cheerWait', { n: Math.ceil((CHEER_TICKS - (sim.tick - lastCheer)) / TICKS_PER_MINUTE) })}</span>
+                )}
+              </div>
+              <div className="tiny muted" style={{ marginTop: 6 }}>{t('intl.cheerInfo')}</div>
+            </div>
+          )}
         </div>
 
         <div className="card" style={{ padding: 12 }}>
@@ -152,12 +180,13 @@ export function MatchScreen() {
             tabs={[
               { v: 'feed', label: t('match.commentary') },
               { v: 'stats', label: t('match.stats') },
-              { v: 'changes', label: t('match.changes') },
+              intlLive ? { v: 'changes' as const, label: t('intl.yourPlayers') } : { v: 'changes' as const, label: t('match.changes') },
             ]}
           />
           {tab === 'feed' && <Feed sim={sim} />}
           {tab === 'stats' && <StatsView stats={liveStats(sim)} />}
-          {tab === 'changes' && <Changes sim={sim} side={humanSide} onChange={() => setUi((x) => x + 1)} />}
+          {tab === 'changes' && !intlLive && <Changes sim={sim} side={humanSide} onChange={() => setUi((x) => x + 1)} />}
+          {tab === 'changes' && intlLive && <MyCalledUp sim={sim} mine={mineIds} />}
         </div>
       </div>
     </div>
@@ -435,6 +464,28 @@ function TutorialCard({ step, onNext, onSkip }: { step: number; onNext: () => vo
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button className="btn primary sm" onClick={onNext}>{step + 1 >= steps.length ? t('tutorial.done') : `${t('tutorial.next')} →`}</button>
       </div>
+    </div>
+  );
+}
+
+/** Tus jugadores en un partido de selecciones (sólo para seguirlos). */
+function MyCalledUp({ sim, mine }: { sim: MatchSim; mine: Set<string> }) {
+  const list = sim.teams.flatMap((tm) => tm.all.filter((sp) => mine.has(sp.p.id)).map((sp) => ({ sp, team: tm.input.name })));
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      {list.map(({ sp, team }) => (
+        <div key={sp.p.id} className="list-player">
+          <Pos p={sp.p.position} />
+          <span className="grow ellipsis small" style={{ fontWeight: 600 }}>
+            {shortPlayerName(sp.p)} <span className="muted tiny">· {team}</span> {sp.goals > 0 && '⚽'.repeat(sp.goals)}
+          </span>
+          <span className="tiny muted">{sp.onPitch ? sp.rating.toFixed(1) : sp.minutesIn < 0 ? '🪑' : '—'}</span>
+          <div style={{ width: 56 }}>
+            <Bar v={sp.cond} />
+          </div>
+          <span className="tiny" title="moral">💪 {Math.round(sp.p.morale)}</span>
+        </div>
+      ))}
     </div>
   );
 }

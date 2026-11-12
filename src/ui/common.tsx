@@ -14,6 +14,7 @@ export function flag(code: string): string {
 
 /** Nombre del país en el idioma del juego (por ejemplo "Argentina"). */
 export function countryName(code: string): string {
+  if (code === 'GB') return document.documentElement.lang === 'en' ? 'England' : 'Inglaterra';
   try {
     const dn = new Intl.DisplayNames([document.documentElement.lang || 'es'], { type: 'region' });
     return dn.of(code) ?? code;
@@ -36,6 +37,9 @@ export function Nat({ code, full }: { code: string; full?: boolean }) {
 const NAT3: Record<string, string> = {
   AR: 'ARG', UY: 'URU', ES: 'ESP', CO: 'COL', MX: 'MEX', CL: 'CHI', PY: 'PAR', IT: 'ITA', BR: 'BRA', PT: 'POR', FR: 'FRA', DE: 'ALE',
   NL: 'PBA', GB: 'ING', BE: 'BEL', HR: 'CRO', RS: 'SRB', PL: 'POL', DK: 'DIN', SN: 'SEN', CI: 'CIV', GH: 'GHA', NG: 'NGA', MA: 'MAR',
+  SE: 'SUE', CH: 'SUI', AT: 'AUT', UA: 'UCR', EC: 'ECU', PE: 'PER', VE: 'VEN', BO: 'BOL', US: 'USA', CA: 'CAN', JM: 'JAM', CR: 'CRC',
+  PA: 'PAN', HN: 'HON', SV: 'SLV', JP: 'JPN', KR: 'KOR', CN: 'CHN', AU: 'AUS', SA: 'KSA', QA: 'QAT', IR: 'IRN', UZ: 'UZB', EG: 'EGI',
+  DZ: 'ALG', TN: 'TUN', CM: 'CMR', ML: 'MLI', ZA: 'RSA',
 };
 
 export function ovrColor(v: number): string {

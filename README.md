@@ -13,6 +13,9 @@ instalaciones que se mejoran con el tiempo y partidos en 2D en vivo.
   en adelante; descienden 2 (desde la División 2).
 - **Copas** (desde la División 2): Copa Élite (1º-3º), Copa Continental (4º-6º) y Copa Nacional (1º-6º), con grupos, ida y vuelta,
   penales y premios por ronda. Ver [docs/COPAS.md](docs/COPAS.md).
+- **Selecciones**: Copa del Mundo de Naciones (desde la División 4) y copas continentales (desde la 6), alternadas
+  por temporada. Tus mejores jugadores pueden ser convocados; mirás sus partidos en vivo y les das aliento.
+  Ver [docs/SELECCIONES.md](docs/SELECCIONES.md).
 - **Guía** en Inicio, **consejos antes de cada partido** y **partido de práctica con tutorial**.
 - **Motor de partido 2D** con jugadores que se mueven, relato de las jugadas importantes y estadísticas en vivo.
 - **Tácticas que importan**: formación, mentalidad, presión, línea defensiva, estilo de pase, juego por bandas o por el centro,

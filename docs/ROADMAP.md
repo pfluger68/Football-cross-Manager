@@ -10,7 +10,7 @@
 
 ## Fase 2: más profundidad
 - ✅ Copa Élite, Copa Continental y Copa Nacional (ver [COPAS.md](COPAS.md)).
-- Modo selecciones (Mundial): los jugadores ya tienen nacionalidad; falta definir el formato.
+- ✅ Torneos de selecciones: Copa del Mundo de Naciones y copas continentales (ver [SELECCIONES.md](SELECCIONES.md)).
 - Contratos: renovaciones, jugadores que piden aumento, fin de contrato.
 - Química y familiaridad táctica (jugar seguido con la misma formación).
 - Instrucciones de jugador más detalladas y estrategias de pelota parada.

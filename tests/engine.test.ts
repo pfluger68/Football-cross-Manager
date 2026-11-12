@@ -244,3 +244,38 @@ describe('recuperación y mercado', () => {
     expect(s.auctions.length).toBeGreaterThanOrEqual(MIN_AUCTIONS);
   });
 });
+
+describe('selecciones', () => {
+  it('Copa del Mundo en temporadas pares desde la Div. 4; continentales en impares desde la Div. 6', async () => {
+    const { intlKindFor } = await import('../src/engine/national');
+    expect(intlKindFor(2, 3)).toBeNull();
+    expect(intlKindFor(2, 4)).toBe('world');
+    expect(intlKindFor(3, 4)).toBeNull();
+    expect(intlKindFor(3, 5)).toBeNull();
+    expect(intlKindFor(3, 6)).toBe('continental');
+    expect(intlKindFor(4, 6)).toBe('world');
+  });
+
+  it('la Copa del Mundo se juega completa y convoca a tus mejores jugadores', async () => {
+    const { createIntl } = await import('../src/engine/national');
+    const { humanClub, squadOf } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 31 });
+    s.season = 2;
+    s.leagueLevel = 4;
+    const star = squadOf(s, humanClub(s).id).find((p) => p.position === 'ST')!;
+    star.nationality = 'AR';
+    for (const k in star.skills) (star.skills as Record<string, number>)[k] = 95;
+    s.fixtures = s.fixtures.filter((f) => f.comp === 'league');
+    s.cups = {};
+    createIntl(s);
+    expect(s.intl!.tournaments[0].teams.length).toBe(32);
+    for (let d = 0; d < 27; d++) advanceDay(s);
+    // el día 27 (final) se juega al pasar al día siguiente: lo simulamos directo para no cerrar la temporada
+    const { simulateDay } = await import('../src/engine/career');
+    simulateDay(s, 27);
+    expect(s.intl!.called.AR).toContain(star.id);
+    expect(s.intl!.tournaments[0].stage).toBe('done');
+    expect(s.intl!.fixtures.every((f) => f.result)).toBe(true);
+    expect(star.intl?.caps ?? 0).toBeGreaterThanOrEqual(1);
+  }, 120_000);
+});
