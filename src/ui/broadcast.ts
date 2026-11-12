@@ -27,13 +27,16 @@ export const TV_BUDGET_MS = 265_000;
 const HARD_CAP_MS = 290_000;
 /** Modo Jugadas: segundos previos (en cuadros) y velocidad. */
 const PRE = 5;
-const POST = 1;
-const MERGE_GAP = 3;
-const HL_FPS = 1.7;
+const POST = 2;
+/** jugadas: ~1,8 veces la velocidad real (se entiende la jugada) */
+const HL_FPS = 0.9;
+/** entre jugadas: avance rápido (sin cortes) */
+const FF_FPS = 32;
+/** presupuesto del modo Jugadas para los 90 minutos */
+const HL_BUDGET_MS = 250_000;
 const REPLAY_FRAMES = 6;
 const REPLAY_FPS = 1.6;
 const BANNER_MS = 1500;
-const JUMP_MS = 650;
 
 const CHANCE: MatchEventType[] = ['goal', 'penaltyGoal', 'penaltyMiss', 'save', 'miss', 'blocked', 'bigChanceMiss', 'woodwork'];
 
@@ -89,6 +92,8 @@ export interface PitchView {
   replay: boolean;
   /** cambia cuando hay un corte de cámara (salto a otra jugada) */
   cut: number;
+  /** avance rápido (0 = jugada, 1 = a fondo): la cámara 3D se aleja */
+  ff: number;
 }
 
 export interface Kick {
@@ -130,11 +135,11 @@ export class Broadcast {
   private rate = 8;
   replay: { from: number; to: number; pos: number } | null = null;
   banner: { side: 0 | 1; until: number } | null = null;
-  jump: { minute: number; until: number } | null = null;
   private replayed = new Set<number>();
   private halfResumed = false;
   private cutId = 0;
-  private window: { start: number; end: number } | null = null;
+  /** hasta qué cuadro se muestra a velocidad de jugada */
+  private playUntil = -1;
   notice: { key: 'extraTime' | 'shootout'; until: number } | null = null;
   private shoot: { si: number; total: number; shown: number; nextAt: number; over: boolean } | null = null;
 
@@ -193,18 +198,6 @@ export class Broadcast {
     return this.frames[Math.min(this.last, Math.floor(this.head))];
   }
 
-  /** Próxima ocasión desde un cuadro (simulando lo que haga falta). */
-  private nextChance(from: number): number {
-    for (let i = Math.max(0, from); ; i++) {
-      if (i > this.last) {
-        if (!this.canStep()) return -1;
-        this.ensure(i, 900);
-        if (i > this.last) return -1;
-      }
-      if (this.frames[i].chance) return i;
-    }
-  }
-
   resumeHalf() {
     this.halfResumed = true;
   }
@@ -232,15 +225,16 @@ export class Broadcast {
     // repetición de un gol
     if (this.replay) {
       this.replay.pos += real * REPLAY_FPS;
-      if (this.replay.pos >= this.replay.to) this.replay = null;
+      if (this.replay.pos >= this.replay.to) {
+        this.replay = null;
+        this.cutId++;
+      }
       return null;
     }
-    if (this.jump && this.jump.until > now) return null;
-    this.jump = null;
     const before = this.head;
 
     if (pace === 'hl') {
-      this.updateHighlights(real, now);
+      this.updateHighlights(real);
     } else {
       let fps: number;
       if (pace === 'tv') {
@@ -294,50 +288,46 @@ export class Broadcast {
     return null;
   }
 
-  private updateHighlights(real: number, now: number) {
-    // ¿estamos dentro de una jugada?
-    if (this.window && this.head <= this.window.end) {
-      const fps = this.elapsed > 220_000 ? 4 : this.elapsed > 150_000 ? 2.6 : HL_FPS;
-      this.head += real * fps;
-      this.ensure(Math.ceil(this.head) + 2);
-      // si hay otra ocasión enseguida, la jugada sigue
-      if (this.head > this.window.end - 0.5) {
-        const nxt = this.nextChance(this.window.end + 1);
-        if (nxt >= 0 && nxt - this.window.end <= MERGE_GAP + PRE) this.window.end = nxt + POST;
-      }
-      return;
+  /**
+   * Modo Jugadas: mira unos segundos hacia adelante; si viene una ocasión, frena y la muestra
+   * desde el armado; si no, avanza rápido. La velocidad cambia de a poco (sin cortes bruscos).
+   * La simulación va sólo unos segundos por delante: los cambios tácticos se aplican enseguida.
+   */
+  private updateHighlights(real: number) {
+    const h = Math.floor(this.head);
+    // mirar más lejos cuanto más rápido vamos (para alcanzar a frenar antes de la jugada)
+    const look = PRE + 2 + Math.ceil(this.rate * 0.6);
+    this.ensure(h + look);
+    let playFrom = Infinity;
+    for (let i = h + 1; i <= Math.min(this.last, h + look); i++) {
+      if (!this.frames[i].chance) continue;
+      this.playUntil = Math.max(this.playUntil, i + POST);
+      playFrom = Math.min(playFrom, i - PRE);
     }
-    // buscar la próxima jugada de peligro y saltar hasta ahí
-    const c = this.nextChance(Math.floor(this.head) + 1);
-    if (c < 0) {
-      // no hay más ocasiones (o llegamos al entretiempo): ir al final de lo simulado
-      if (this.head < this.last) this.cutTo(this.last, now);
-      this.window = null;
-      return;
-    }
-    const start = Math.max(Math.floor(this.head), c - PRE);
-    // no arrancar la jugada atravesando un saque del medio
-    let s0 = start;
-    for (let i = c; i > start; i--) if (this.frames[i].cut) {
-      s0 = i;
-      break;
-    }
-    this.ensure(c + POST + 2);
-    this.window = { start: s0, end: c + POST };
-    if (s0 - this.head > 2) this.cutTo(s0, now);
+    const brake = this.rate * 0.3; // cuadros que se recorren mientras frena
+    const playing = this.head <= this.playUntil && (this.head >= playFrom - brake || playFrom === Infinity);
+    // si la transmisión viene atrasada respecto del presupuesto, las jugadas van un poco más rápido
+    const f = this.current();
+    const expected = (f.tick / this.sim.endTick) * (HL_BUDGET_MS + (this.sim.extra ? EXTRA_BUDGET_MS : 0));
+    const late = this.elapsed - expected;
+    const playFps = late > 40_000 ? 2.2 : late > 15_000 ? 1.4 : HL_FPS;
+    const target = playing ? playFps : FF_FPS;
+    // frena rápido (llega a tiempo a la jugada) y acelera de a poco
+    const k = target < this.rate ? 7 : 1.6;
+    this.rate += (target - this.rate) * Math.min(1, real * k);
+    this.head += real * this.rate;
   }
 
-  private cutTo(index: number, now: number) {
-    this.head = index;
-    this.cutId++;
-    this.jump = { minute: Math.min(90, Math.floor(this.frames[index].tick / TICKS_PER_MINUTE)), until: now + JUMP_MS };
+  /** Intensidad del avance rápido (0 = jugada, 1 = avance rápido a fondo), para el efecto visual. */
+  get fastForward(): number {
+    return Math.max(0, Math.min(1, (this.rate - 4) / 20));
   }
 
   /** Ir al final del partido. */
   skipToEnd() {
     this.halfResumed = true;
     this.replay = null;
-    this.window = null;
+    this.playUntil = -1;
     while (this.canStep()) this.produce();
     this.head = this.last;
     this.cutId++;
@@ -411,6 +401,7 @@ export class Broadcast {
       holder: t < 0.5 ? f1.holder : f2.holder,
       replay: !!this.replay,
       cut: this.cutId,
+      ff: this.replay ? 0 : this.fastForward,
     };
   }
 }

@@ -520,15 +520,11 @@ describe('transmisión del partido', () => {
     const sim = new MatchSim(team(rng, 60, 'A'), team(rng, 60, 'B'), 4242);
     const b = new Broadcast(sim);
     let ms = 0;
-    let jumps = 0;
-    let lastJump: unknown = null;
+    let ff = 0;
     for (let i = 0; i < 60 * 600 && !b.shown().done; i++) {
       ms += 1000 / fps;
       if (b.update(1 / fps, pace, ms) === 'half') b.resumeHalf();
-      if (b.jump && b.jump !== lastJump) {
-        jumps++;
-        lastJump = b.jump;
-      }
+      if (b.fastForward > 0.5) ff += 1000 / fps;
       // el marcador mostrado nunca adelanta al real
       const sh = b.shown();
       expect(sh.score[0]).toBeLessThanOrEqual(sim.score[0]);
@@ -536,7 +532,7 @@ describe('transmisión del partido', () => {
     }
     expect(b.shown().done).toBe(true);
     expect(b.shown().score).toEqual(sim.score);
-    return { seconds: ms / 1000, jumps };
+    return { seconds: ms / 1000, ff: ff / 1000 };
   }
 
   it('modo TV: el partido completo en 5 minutos como máximo', async () => {
@@ -552,8 +548,9 @@ describe('transmisión del partido', () => {
 
   it('modo Jugadas: sólo las de peligro, mucho más corto', async () => {
     const r = await watch('hl');
-    expect(r.seconds).toBeLessThanOrEqual(240);
-    expect(r.jumps).toBeGreaterThan(5);
+    expect(r.seconds).toBeLessThanOrEqual(300);
+    // entre jugadas, avance rápido (sin cortes)
+    expect(r.ff).toBeGreaterThan(20);
     console.log('jugadas', r);
   }, 60_000);
 });
@@ -620,4 +617,22 @@ describe('alargue y penales', () => {
     }
     throw new Error('ningún partido llegó a penales');
   }, 60_000);
+});
+
+describe('estrategia en vivo', () => {
+  it('el asistente propone arriesgar si vas perdiendo al final y cerrar si ganás por uno', async () => {
+    const { suggest } = await import('../src/ui/Strategy');
+    const rng = new Rng(5);
+    const sim = new MatchSim(team(rng, 60, 'A'), team(rng, 60, 'B'), 9);
+    expect(suggest(sim, 0, 75, [0, 1]).map((s) => s.id)).toContain('allOut');
+    expect(suggest(sim, 0, 80, [2, 1]).map((s) => s.id)).toContain('close');
+    // aplicada la estrategia, ya no la vuelve a sugerir
+    const p = suggest(sim, 0, 75, [0, 1]).find((s) => s.id === 'allOut')!;
+    sim.setTactics(0, { ...sim.teams[0].tactics, ...p.patch });
+    expect(suggest(sim, 0, 75, [0, 1]).map((s) => s.id)).not.toContain('allOut');
+    // lee el estilo del rival: si presiona arriba y salís en corto, pelotazos
+    sim.setTactics(1, { ...sim.teams[1].tactics, pressing: 2 });
+    sim.setTactics(0, { ...sim.teams[0].tactics, passing: 'short', mentality: 0 });
+    expect(suggest(sim, 0, 30, [0, 0]).map((s) => s.id)).toContain('long');
+  });
 });

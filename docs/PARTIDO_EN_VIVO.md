@@ -10,13 +10,25 @@ Eso permite dibujar el movimiento con **curvas suaves** (no se traba ni cambia d
 que el marcador, el minuto y el relato acompañen lo que se ve (nunca adelantan un gol).
 
 ## Modos
-- **⭐ Jugadas** (por defecto en 3D): sólo las jugadas de peligro, con los ~10 segundos previos, a una
-  velocidad natural; lo que no tiene peligro se saltea con un corte ("⏩ 34'"). Dura ~2-3 minutos.
-- **📺 TV** (por defecto en 2D): el partido entero en 5 minutos como máximo; frena en el peligro y
-  acelera (sin pasar de 18 instantes por segundo, para que no salte) en el medio.
+- **⭐ Jugadas** (por defecto): mira unos segundos hacia adelante; cuando viene una ocasión, frena de a poco
+  y la muestra desde el armado (~10 s antes) a ~2 veces la velocidad real; entre jugadas, **avance rápido**
+  ("⏩ 37'"), sin cortes. La simulación va sólo unos segundos adelante: los cambios tácticos se aplican enseguida.
+  Dura ~4-5 minutos.
+- **📺 TV**: el partido entero en 5 minutos como máximo; frena en el peligro y acelera en el medio.
 - **2x / 4x / 8x**: velocidad fija.
-- En ⭐ y 📺: cartel "¡GOOOL!" y **repetición** de cada gol (en 3D, cámara detrás del arco).
+- **Leyendas**: cada remate, atajada, gol, tarjeta o cambio aparece escrito sobre la cancha.
+- **Estela de la pelota** (2D): se ve el recorrido de pases y centros.
+- Cartel "¡GOOOL!" y **repetición** de cada gol (en 3D, cámara detrás del arco).
 - El entretiempo no cuenta en el tiempo: lo decide el mánager.
+
+## Estrategia en vivo
+Debajo de la cancha, siempre a la vista:
+- **Asistente**: lee el partido (resultado y minuto, dominio, estilo del rival, cansancio, tarjetas) y propone
+  hasta 3 cambios con su motivo y un botón "Aplicar" (por ejemplo: "El rival presiona arriba y vos salís en
+  corto: saltéala con pelotazos").
+- **Estrategias de un toque**: Ataque total, Ir al frente, Equilibrio, Contragolpe, Cerrar el partido,
+  Presión alta, Por las bandas, Por el medio, Pelotazos, Toque corto.
+- El ajuste fino (formación, cada parámetro y los cambios de jugadores) sigue en la pestaña "Cambios".
 
 ## Vista 2D (la principal)
 - Se ve toda la cancha: es la mejor para entender la táctica (línea defensiva, presión, espacios).
@@ -25,7 +37,8 @@ que el marcador, el minuto y el relato acompañen lo que se ve (nunca adelantan 
 
 ## Vista 3D (beta)
 - Estadio con tribunas, carteles, arcos con red, cancha con todas las líneas y sombras.
-- Jugadores con la **camiseta real de cada club** (color, diseño y número) y altura distinta.
+- Jugadores con cuerpo redondeado (rodillas, codos, botines, pelo) y la **camiseta real de cada club**
+  (color, diseño y número adelante y atrás); corren con zancada y se inclinan al acelerar.
 - **Tus jugadores** llevan un aro celeste y su apellido encima: se los sigue fácil.
   El que tiene la pelota se marca en amarillo; si es rival, aparece su apellido.
 - La pelota vuela en los pelotazos, centros y despejes.

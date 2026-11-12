@@ -92,37 +92,45 @@ function crowdTexture(colors: string[]) {
 }
 
 /** Camiseta: color, diseño y número (adelante y atrás). */
+/** Camiseta que envuelve el torso: color, diseño y número adelante y atrás. */
 function shirtTexture(kit: Kit, num: number) {
-  return canvasTex(128, 128, (c) => {
+  return canvasTex(256, 128, (c) => {
     c.fillStyle = kit.primary;
-    c.fillRect(0, 0, 128, 128);
+    c.fillRect(0, 0, 256, 128);
     c.fillStyle = kit.secondary;
-    if (kit.pattern === 'vstripes') for (let i = 0; i < 128; i += 32) c.fillRect(i + 8, 0, 16, 128);
-    if (kit.pattern === 'hstripes') for (let i = 0; i < 128; i += 32) c.fillRect(0, i + 8, 128, 16);
-    if (kit.pattern === 'halves') c.fillRect(64, 0, 64, 128);
+    if (kit.pattern === 'vstripes') for (let i = 0; i < 256; i += 32) c.fillRect(i + 8, 0, 14, 128);
+    if (kit.pattern === 'hstripes') for (let i = 0; i < 128; i += 30) c.fillRect(0, i + 6, 256, 14);
+    if (kit.pattern === 'halves') {
+      c.fillRect(64, 0, 64, 128);
+      c.fillRect(192, 0, 64, 128);
+    }
     if (kit.pattern === 'sash') {
       c.beginPath();
-      c.moveTo(0, 20);
-      c.lineTo(20, 0);
-      c.lineTo(128, 108);
-      c.lineTo(108, 128);
+      c.moveTo(0, 14);
+      c.lineTo(14, 0);
+      c.lineTo(128, 114);
+      c.lineTo(114, 128);
       c.fill();
     }
+    // cuello
+    c.fillRect(0, 0, 256, kit.pattern === 'vneck' ? 0 : 6);
     if (kit.pattern === 'vneck') {
       c.beginPath();
-      c.moveTo(40, 0);
-      c.lineTo(64, 30);
-      c.lineTo(88, 0);
+      c.moveTo(44, 0);
+      c.lineTo(64, 22);
+      c.lineTo(84, 0);
       c.fill();
     }
-    c.font = 'bold 60px Inter, Arial, sans-serif';
+    c.font = 'bold 54px Inter, Arial, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.lineWidth = 6;
-    c.strokeStyle = readableOn(kit.number) === '#111827' ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.6)';
-    c.strokeText(String(num), 64, 70);
-    c.fillStyle = kit.number;
-    c.fillText(String(num), 64, 70);
+    c.lineWidth = 5;
+    c.strokeStyle = readableOn(kit.number) === '#111827' ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.55)';
+    for (const x of [64, 192]) {
+      c.strokeText(String(num), x, 70);
+      c.fillStyle = kit.number;
+      c.fillText(String(num), x, 70);
+    }
   });
 }
 
@@ -149,8 +157,11 @@ interface Figure {
   root: THREE.Group;
   legL: THREE.Object3D;
   legR: THREE.Object3D;
+  kneeL: THREE.Object3D;
+  kneeR: THREE.Object3D;
   armL: THREE.Object3D;
   armR: THREE.Object3D;
+  torso: THREE.Object3D;
   label?: THREE.Sprite;
   ring?: THREE.Mesh;
   phase: number;
@@ -251,8 +262,9 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   };
   stand(PW + 20, 0, PH / 2 + 8, 0);
   stand(PW + 20, 0, -PH / 2 - 8, Math.PI);
-  stand(PH + 12, PW / 2 + 9, 0, -Math.PI / 2);
-  stand(PH + 12, -PW / 2 - 9, 0, Math.PI / 2);
+  // (las gradas crecen hacia afuera de la cancha)
+  stand(PH + 12, PW / 2 + 9, 0, Math.PI / 2);
+  stand(PH + 12, -PW / 2 - 9, 0, -Math.PI / 2);
 
   // pelota y su sombra
   const ballTex = canvasTex(128, 64, (c) => {
@@ -275,47 +287,106 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   // jugadores
   const humanSide = home.input.clubId === humanClubId ? 0 : away.input.clubId === humanClubId ? 1 : -1;
   const figures = new Map<SimPlayer, Figure>();
-  const box = (w: number, h: number, d: number, mat: THREE.Material) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  // ---- cuerpos redondeados (cápsulas y cilindros), con rodillas y codos
+  const capsule = (r: number, len: number, mat: THREE.Material) => {
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 12), mat);
     m.castShadow = true;
     return m;
   };
-  const limb = (w: number, h: number, mat: THREE.Material, y: number, x: number) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(x, y, 0);
-    const m = box(w, h, w, mat);
-    m.position.y = -h / 2;
-    pivot.add(m);
-    return pivot;
-  };
+  const HAIR = ['#1f1b16', '#3b2a1a', '#6b4423', '#b8860b', '#111111', '#7a5230'];
   const figureOf = (sp: SimPlayer): Figure => {
     let f = figures.get(sp);
     if (f) return f;
     const team = sim.teams[sp.side];
     const isGK = FORMATIONS[team.tactics.formation][sp.slot]?.pos === 'GK';
     const kit = sp.side === 0 ? (isGK ? kits.homeGk : kits.home) : isGK ? kits.awayGk : kits.away;
-    const shirt = new THREE.MeshLambertMaterial({ map: shirtTexture(kit, sp.p.shirt) });
-    const plain = new THREE.MeshLambertMaterial({ color: kit.primary });
-    const shorts = new THREE.MeshLambertMaterial({ color: kit.secondary });
-    const skin = new THREE.MeshLambertMaterial({ color: SKIN[hash(sp.p.id) % SKIN.length] });
+    const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, ...o });
+    const shirt = std({ map: shirtTexture(kit, sp.p.shirt) });
+    const sleeve = std({ color: kit.primary });
+    const shorts = std({ color: kit.secondary });
+    const socks = std({ color: kit.primary });
+    const skin = std({ color: SKIN[hash(sp.p.id) % SKIN.length], roughness: 0.6 });
+    const hairMat = std({ color: HAIR[hash(sp.p.id + 'h') % HAIR.length], roughness: 0.9 });
+    const boots = std({ color: hash(sp.p.id) % 3 === 0 ? '#f8fafc' : '#111827', roughness: 0.4 });
     const root = new THREE.Group();
-    const s = 0.94 + ((hash(sp.p.id) % 9) / 100) * ((sp.p.height ?? 180) > 185 ? 1.3 : 1);
-    const legL = limb(0.2, 0.88, plain, 0.92, -0.13);
-    const legR = limb(0.2, 0.88, plain, 0.92, 0.13);
-    const hips = box(0.48, 0.3, 0.28, shorts);
-    hips.position.y = 0.98;
-    const torso = box(0.52, 0.62, 0.3, shirt);
-    torso.position.y = 1.43;
-    const armL = limb(0.14, 0.62, shirt, 1.68, -0.34);
-    const armR = limb(0.14, 0.62, shirt, 1.68, 0.34);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), skin);
-    head.position.y = 1.92;
+    const s = 0.92 + Math.max(-0.06, Math.min(0.1, ((sp.p.height ?? 180) - 180) / 120));
+
+    // piernas: muslo (piel) + rodilla + canilla con media + botín
+    const leg = (x: number) => {
+      const hip = new THREE.Group();
+      hip.position.set(x, 0.93, 0);
+      const thigh = capsule(0.085, 0.3, skin);
+      thigh.position.y = -0.2;
+      hip.add(thigh);
+      const knee = new THREE.Group();
+      knee.position.y = -0.42;
+      const shin = capsule(0.07, 0.3, socks);
+      shin.position.y = -0.2;
+      knee.add(shin);
+      const boot = capsule(0.065, 0.12, boots);
+      boot.rotation.x = Math.PI / 2;
+      boot.position.set(0, -0.43, 0.06);
+      knee.add(boot);
+      hip.add(knee);
+      return { hip, knee };
+    };
+    const L = leg(-0.11);
+    const R = leg(0.11);
+    // short
+    const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.26, 16), shorts);
+    hips.position.y = 0.97;
+    hips.castShadow = true;
+    // torso: más ancho en los hombros
+    const torso = new THREE.Group();
+    torso.position.y = 1.1;
+    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.19, 0.56, 18, 1), shirt);
+    chest.position.y = 0.3;
+    chest.castShadow = true;
+    torso.add(chest);
+    const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), sleeve);
+    shoulders.scale.set(1, 0.45, 0.8);
+    shoulders.position.y = 0.57;
+    torso.add(shoulders);
+    // brazos: manga + antebrazo, con el codo un poco flexionado
+    const arm = (x: number) => {
+      const sh = new THREE.Group();
+      sh.position.set(x, 0.52, 0);
+      const upper = capsule(0.062, 0.18, sleeve);
+      upper.position.y = -0.14;
+      sh.add(upper);
+      const elbow = new THREE.Group();
+      elbow.position.y = -0.3;
+      elbow.rotation.x = -0.45;
+      const fore = capsule(0.05, 0.2, skin);
+      fore.position.y = -0.14;
+      elbow.add(fore);
+      sh.add(elbow);
+      sh.rotation.z = x < 0 ? 0.1 : -0.1;
+      torso.add(sh);
+      return sh;
+    };
+    const armL = arm(-0.29);
+    const armR = arm(0.29);
+    // cuello, cabeza y pelo
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 10), skin);
+    neck.position.y = 0.65;
+    torso.add(neck);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 16), skin);
+    head.scale.set(0.95, 1.1, 1);
+    head.position.y = 0.82;
     head.castShadow = true;
+    torso.add(head);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.136, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+    hair.scale.set(0.97, 1.12, 1.03);
+    hair.position.set(0, 0.83, -0.01);
+    hair.rotation.x = -0.25;
+    torso.add(hair);
+
     const body = new THREE.Group();
-    body.add(legL, legR, hips, torso, armL, armR, head);
-    body.scale.setScalar(s * 1.25); // un poco más grandes para verlos desde la cámara de TV
+    body.add(L.hip, R.hip, hips, torso);
+    body.scale.setScalar(s * 1.3); // un poco más grandes para verlos desde la cámara de TV
     root.add(body);
-    f = { root, legL, legR, armL, armR, phase: hash(sp.p.id) % 7, heading: sp.side === 0 ? 0 : Math.PI };
+    f = { root, legL: L.hip, legR: R.hip, kneeL: L.knee, kneeR: R.knee, armL, armR, torso, phase: hash(sp.p.id) % 7, heading: sp.side === 0 ? 0 : Math.PI };
     if (sp.side === humanSide) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 28), new THREE.MeshBasicMaterial({ color: MINE, transparent: true, opacity: 0.85 }));
       ring.rotation.x = -Math.PI / 2;
@@ -391,8 +462,13 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
         const sw = Math.sin(fig.phase) * (0.15 + run * 0.75);
         fig.legL.rotation.x = sw;
         fig.legR.rotation.x = -sw;
-        fig.armL.rotation.x = -sw * 0.8;
-        fig.armR.rotation.x = sw * 0.8;
+        // la rodilla se dobla cuando la pierna va hacia atrás
+        fig.kneeL.rotation.x = Math.max(0, -Math.sin(fig.phase)) * (0.25 + run * 1.1);
+        fig.kneeR.rotation.x = Math.max(0, Math.sin(fig.phase)) * (0.25 + run * 1.1);
+        fig.armL.rotation.x = -sw * 0.75;
+        fig.armR.rotation.x = sw * 0.75;
+        // al correr, el cuerpo se inclina un poco hacia adelante
+        fig.torso.rotation.x = run * 0.18;
       }
     }
     for (const [sp, f] of figures) if (!seen.has(sp)) f.root.visible = false;
@@ -425,28 +501,28 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     ballShadow.position.set(bx, 0.02, bz);
     ballShadow.scale.setScalar(1 + bh * 0.08);
 
-    // cámara de TV: de costado, siguiendo la pelota; en la repetición, detrás del arco
+    // cámara de TV: de costado, siguiendo la pelota; más cerca en las jugadas y más lejos en el avance rápido.
+    // En la repetición: detrás del arco (delante de la tribuna), mirando la jugada.
+    const near = 1 - Math.min(1, view.ff * 1.5);
+    const tvPos = (fx: number) => new THREE.Vector3(fx * 0.9, 20 - near * 7, -PH / 2 - 22 + near * 11 + Math.abs(bz) * 0.1);
+    const tvTarget = (fx: number) => new THREE.Vector3(fx, 0, bz * (0.45 + near * 0.2));
+    const goalX = bx >= 0 ? PW / 2 : -PW / 2;
+    const sgn = Math.sign(goalX) || 1;
+    const rpPos = new THREE.Vector3(goalX + sgn * 4, 6.5, bz * 0.35);
+    const rpTarget = new THREE.Vector3(bx - sgn * 9, 1, bz * 0.8);
+    const fx = THREE.MathUtils.clamp(bx, -40, 40);
     if (view.replay) {
-      const goalX = bx >= 0 ? PW / 2 : -PW / 2;
-      camPos.lerp(new THREE.Vector3(goalX + Math.sign(goalX) * 16, 9, bz * 0.5 + 12), Math.min(1, dt * 2));
-      camTarget.lerp(new THREE.Vector3(bx - Math.sign(goalX) * 6, 1, bz), Math.min(1, dt * 3));
+      camPos.lerp(rpPos, Math.min(1, dt * 2));
+      camTarget.lerp(rpTarget, Math.min(1, dt * 3));
     } else {
-      const fx = THREE.MathUtils.clamp(bx, -40, 40);
-      camPos.lerp(new THREE.Vector3(fx * 0.9, 19, -PH / 2 - 22 + Math.abs(bz) * 0.1), Math.min(1, dt * 1.6));
-      camTarget.lerp(new THREE.Vector3(fx, 0, bz * 0.45), Math.min(1, dt * 2.2));
+      camPos.lerp(tvPos(fx), Math.min(1, dt * 1.6));
+      camTarget.lerp(tvTarget(fx), Math.min(1, dt * 2.2));
     }
-    // corte de cámara: al saltar a otra jugada, la cámara no "vuela" por la cancha
+    // corte de cámara (comienzo o fin de una repetición): sin "vuelo" por la cancha
     if (view.cut !== lastCut) {
       lastCut = view.cut;
-      if (view.replay) {
-        const gx = bx >= 0 ? PW / 2 : -PW / 2;
-        camPos.set(gx + Math.sign(gx) * 16, 9, bz * 0.5 + 12);
-        camTarget.set(bx - Math.sign(gx) * 6, 1, bz);
-      } else {
-        const fx = THREE.MathUtils.clamp(bx, -40, 40);
-        camPos.set(fx * 0.9, 19, -PH / 2 - 22 + Math.abs(bz) * 0.1);
-        camTarget.set(fx, 0, bz * 0.45);
-      }
+      camPos.copy(view.replay ? rpPos : tvPos(fx));
+      camTarget.copy(view.replay ? rpTarget : tvTarget(fx));
     }
     camera.position.copy(camPos);
     camera.lookAt(camTarget);

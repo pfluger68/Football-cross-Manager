@@ -10,6 +10,7 @@ import { useGame } from '../store/game';
 import { Bar, Crest, Pos, Seg, Tabs } from './common';
 import { TacticsControls } from './TacticsControls';
 import { Broadcast, type Kick, type Pace, type PitchView } from './broadcast';
+import { StrategyPanel } from './Strategy';
 
 type Renderer3D = { render: (v: PitchView, humanSide: 0 | 1) => void; dispose: () => void };
 
@@ -45,12 +46,9 @@ export function MatchScreen() {
       return '2d';
     }
   });
-  // en 3D, por defecto sólo las jugadas de peligro (se ve más fluido)
-  const [speed, setSpeed] = useState<Pace>(() => (mode === '3d' ? 'hl' : 'tv'));
-  const setMode = (m: '2d' | '3d') => {
-    setModeRaw(m);
-    setSpeed(m === '3d' ? 'hl' : 'tv');
-  };
+  // por defecto: ⭐ Jugadas (las de peligro a velocidad para entenderlas y avance rápido entre ellas)
+  const [speed, setSpeed] = useState<Pace>('hl');
+  const setMode = setModeRaw;
   const box3d = useRef<HTMLDivElement>(null);
   const r3d = useRef<Renderer3D | null>(null);
   const [loading3d, setLoading3d] = useState(false);
@@ -60,6 +58,9 @@ export function MatchScreen() {
   const [halfShown, setHalfShown] = useState(false);
   const [, setUi] = useState(0);
   const [tab, setTab] = useState<'feed' | 'stats' | 'changes'>('feed');
+  // leyenda de lo que acaba de pasar (gol, atajada, remate, tarjeta, cambio...)
+  const [caption, setCaption] = useState<{ text: string; icon: string; minute: number; side: 0 | 1; until: number } | null>(null);
+  const seenEv = useRef(0);
   const pausedRef = useRef(paused);
   const speedRef = useRef(speed);
   pausedRef.current = paused;
@@ -96,9 +97,17 @@ export function MatchScreen() {
       }
       const view = b.view();
       if (r3d.current) r3d.current.render(view, humanSide);
-      else if (canvas.current) draw(canvas.current, view, humanSide);
+      else if (canvas.current) draw(canvas.current, view, humanSide, b.fastForward < 0.35);
       if (ts - lastUi > 150) {
         lastUi = ts;
+        // leyenda para el evento importante más reciente que ya se mostró
+        const sh = b.shown();
+        if (sh.events > seenEv.current) {
+          const fresh = sim.events.slice(seenEv.current, sh.events).filter((e) => CAPTION.has(e.type));
+          seenEv.current = sh.events;
+          const e = fresh[fresh.length - 1];
+          if (e) setCaption({ text: eventText(sim, e, playerNames(sim)), icon: ICON[e.type] ?? '', minute: e.minute, side: e.side, until: ts + 3200 });
+        }
         setUi((x) => x + 1);
       }
       raf = requestAnimationFrame(loop);
@@ -138,6 +147,7 @@ export function MatchScreen() {
   const b = tv.current!;
   const now = performance.now();
   const shown = b.shown();
+  const cap = caption && caption.until > now ? caption : null;
   const minute = shown.minute;
   const isHalf = paused && halfShown && sim.tick === HALF_TICK && !sim.finished;
 
@@ -191,14 +201,25 @@ export function MatchScreen() {
               </div>
             )}
             {speed === 'tv' && !b.replay && !shown.done && shown.danger && <div className="tv-badge danger">🔥 {t('match.danger')}</div>}
-            {speed === 'hl' && !b.replay && !shown.done && <div className="tv-badge danger">⭐ {t('match.highlights')}</div>}
-            {b.jump && b.jump.until > now && <div className="tv-jump">⏩ {b.jump.minute}'</div>}
+            {speed === 'hl' && !b.replay && !shown.done && b.fastForward < 0.1 && <div className="tv-badge danger">⭐ {t('match.highlights')}</div>}
+            {speed === 'hl' && !b.replay && !shown.done && b.fastForward > 0.05 && (
+              <div className="tv-ff" style={{ opacity: Math.min(1, b.fastForward * 1.4) }}>
+                <span>⏩ {minute}'</span>
+              </div>
+            )}
             {b.notice && b.notice.until > now && (
               <div className="tv-goal">
                 <span>{t(b.notice.key === 'extraTime' ? 'match.extraTimeBanner' : 'match.shootoutBanner')}</span>
               </div>
             )}
             {shown.kicks && <Shootout sim={sim} kicks={shown.kicks} />}
+            {cap && !shown.kicks && !b.replay && (
+              <div key={cap.until} className="tv-caption" style={{ borderLeftColor: cap.side === 0 ? kitsFor(sim).home.primary : kitsFor(sim).away.primary }}>
+                <span className="m">{cap.minute}'</span>
+                <span>{cap.icon}</span>
+                <span>{cap.text}</span>
+              </div>
+            )}
           </div>
           <div className="bar" style={{ height: 4 }}>
             <i style={{ width: `${(shown.tick / shown.endTick) * 100}%`, background: 'var(--grad)' }} />
@@ -226,6 +247,9 @@ export function MatchScreen() {
             )}
           </div>
           {isHalf && !intlLive && <div className="card flat small" style={{ borderColor: 'var(--accent3)' }}>☕ {t('match.halftimeTip')}</div>}
+          {!intlLive && !shown.done && (
+            <StrategyPanel sim={sim} side={humanSide} minute={minute} score={shown.score} onChange={() => setUi((x) => x + 1)} onSubs={() => setTab('changes')} />
+          )}
           {intlLive && (
             <div className="card flat cheer-box">
               <div className="row between wrap">
@@ -308,6 +332,9 @@ function playerNames(sim: MatchSim): Map<string, string> {
   for (const team of sim.teams) for (const sp of team.all) m.set(sp.p.id, shortPlayerName(sp.p));
   return m;
 }
+
+/** Eventos que merecen una leyenda sobre la cancha. */
+const CAPTION = new Set<MatchEvent['type']>(['goal', 'penaltyGoal', 'penaltyMiss', 'save', 'miss', 'blocked', 'bigChanceMiss', 'woodwork', 'red', 'secondYellow', 'yellow', 'injury', 'sub', 'tactics', 'counter', 'pressBroken']);
 
 const ICON: Partial<Record<MatchEvent['type'], string>> = {
   goal: '⚽', penaltyGoal: '⚽', penaltyMiss: '❌', save: '🧤', miss: '↗️', blocked: '🛡️', bigChanceMiss: '😱', woodwork: '🪵',
@@ -448,7 +475,10 @@ function kitsFor(sim: MatchSim) {
   return k;
 }
 
-function draw(c: HTMLCanvasElement, view: PitchView, humanSide: 0 | 1) {
+/** Estela de la pelota (últimas posiciones dibujadas), para seguir pases y centros. */
+const trails = new WeakMap<MatchSim, { cut: number; replay: boolean; pts: [number, number][] }>();
+
+function draw(c: HTMLCanvasElement, view: PitchView, humanSide: 0 | 1, showTrail = true) {
   const sim = view.sim;
   const ctx = c.getContext('2d');
   if (!ctx) return;
@@ -551,6 +581,27 @@ function draw(c: HTMLCanvasElement, view: PitchView, humanSide: 0 | 1) {
   // vista de arriba: la pelota alta se ve más grande y su sombra se separa
   const bx = X(view.ball[0]);
   const by = Y(view.ball[1]);
+  let tr = trails.get(sim);
+  if (!tr || tr.cut !== view.cut || tr.replay !== view.replay) {
+    tr = { cut: view.cut, replay: view.replay, pts: [] };
+    trails.set(sim, tr);
+  }
+  const lastPt = tr.pts[tr.pts.length - 1];
+  if (!lastPt || Math.hypot(lastPt[0] - bx, lastPt[1] - by) > 1.5) tr.pts.push([bx, by]);
+  if (tr.pts.length > 26) tr.pts.shift();
+  if (!showTrail) tr.pts = tr.pts.slice(-2);
+  if (showTrail && tr.pts.length > 2) {
+    ctx.lineCap = 'round';
+    for (let i = 1; i < tr.pts.length; i++) {
+      const a = i / tr.pts.length;
+      ctx.beginPath();
+      ctx.moveTo(tr.pts[i - 1][0], tr.pts[i - 1][1]);
+      ctx.lineTo(tr.pts[i][0], tr.pts[i][1]);
+      ctx.strokeStyle = `rgba(255,255,255,${(a * 0.55).toFixed(3)})`;
+      ctx.lineWidth = 1 + a * 3;
+      ctx.stroke();
+    }
+  }
   const hgt = view.ball[2];
   ctx.beginPath();
   const BR = (R / 2) * (1 + hgt / 14);
