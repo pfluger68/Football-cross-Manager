@@ -688,6 +688,10 @@ export const en: Dict = {
     paceGood: '⚡ Your forwards are faster than their defenders: counters and through balls favour you.',
   },
   match: {
+    replay: 'Replay',
+    goalBanner: 'GOAL!',
+    danger: 'Dangerous attack',
+    loading3d: 'Loading 3D stadium…',
     live: 'LIVE',
     halftime: 'Half time',
     fulltime: 'Full time',

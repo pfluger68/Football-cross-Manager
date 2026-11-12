@@ -367,3 +367,11 @@ input:focus, select:focus { border-color: var(--accent); }
 .badge.done.gold { border-color: var(--accent3); box-shadow: inset 0 0 0 1px #ffb02066; background: linear-gradient(160deg, rgba(255, 176, 32, 0.14), var(--bg2)); }
 .badge-ico { font-size: 1.8rem; }
 .vitrina-row { padding: 8px 10px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); }
+.pitch3d { width: 100%; min-height: 240px; border-radius: 12px; overflow: hidden; background: #0b1020; }
+.tv-badge { position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; background: rgba(10, 14, 25, 0.75); color: #fff; pointer-events: none; }
+.tv-badge.replay { color: #fde047; letter-spacing: 0.08em; text-transform: uppercase; }
+.tv-badge.danger { left: auto; right: 10px; color: #fb923c; }
+.tv-goal { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; animation: tvgoal 1.4s ease-out forwards; }
+.tv-goal span { font-size: clamp(2rem, 7vw, 4.5rem); font-weight: 900; color: #fff; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.7), 0 0 30px var(--accent); letter-spacing: 0.04em; }
+.tv-goal small { font-weight: 700; color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); }
+@keyframes tvgoal { 0% { transform: scale(0.6); opacity: 0; } 15% { transform: scale(1.1); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }

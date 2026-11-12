@@ -9,9 +9,13 @@ import { t, tl } from '../i18n';
 import { useGame } from '../store/game';
 import { Bar, Crest, Pos, Seg, Tabs } from './common';
 import { TacticsControls } from './TacticsControls';
+import { Broadcast, type PitchView } from './broadcast';
 
+type Renderer3D = { render: (v: PitchView, humanSide: 0 | 1) => void; dispose: () => void };
+
+// 0 = modo TV (5 minutos como máximo, con jugadas destacadas y repeticiones)
 const SPEEDS = [
-  { v: 1, tps: 5, label: '1x' },
+  { v: 0, tps: 10, label: '📺 TV' },
   { v: 2, tps: 10, label: '2x' },
   { v: 4, tps: 24, label: '4x' },
   { v: 8, tps: 60, label: '8x' },
@@ -33,7 +37,19 @@ export function MatchScreen() {
   const [cheers, setCheers] = useState(0);
   const [step, setStep] = useState(0);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [speed, setSpeed] = useState(practice ? 1 : 2);
+  const [speed, setSpeed] = useState(0);
+  const [mode, setMode] = useState<'2d' | '3d'>(() => {
+    try {
+      return localStorage.getItem('fcm-view') === '3d' ? '3d' : '2d';
+    } catch {
+      return '2d';
+    }
+  });
+  const box3d = useRef<HTMLDivElement>(null);
+  const r3d = useRef<Renderer3D | null>(null);
+  const [loading3d, setLoading3d] = useState(false);
+  const tv = useRef<Broadcast | null>(null);
+  if (sim && (!tv.current || tv.current.sim !== sim)) tv.current = new Broadcast(sim);
   const [paused, setPaused] = useState(false);
   const [halfShown, setHalfShown] = useState(false);
   const [, setUi] = useState(0);
@@ -64,11 +80,20 @@ export function MatchScreen() {
     let lastUi = 0;
     let halfDone = false;
     const loop = (ts: number) => {
-      const dt = Math.min(0.25, (ts - last) / 1000);
+      // tiempo real transcurrido (si la pantalla se traba, el reloj del modo TV igual avanza)
+      const real = Math.min(1, (ts - last) / 1000);
+      const dt = Math.min(0.25, real);
       last = ts;
-      if (!pausedRef.current && !sim.finished) {
-        const tps = SPEEDS.find((s) => s.v === speedRef.current)!.tps;
-        acc += dt * tps;
+      const b = tv.current!;
+      const isTv = speedRef.current === 0;
+      if (b.replay && !pausedRef.current) {
+        // repetición del gol (no avanza el partido)
+        b.elapsed += real * 1000;
+        b.stepReplay(dt);
+      } else if (!pausedRef.current && !sim.finished) {
+        b.elapsed += real * 1000;
+        const tps = isTv ? b.tvTps(dt) : SPEEDS.find((s) => s.v === speedRef.current)!.tps;
+        acc += real * tps;
         while (acc >= 1 && !sim.finished) {
           if (sim.tick === HALF_TICK && !halfDone) {
             halfDone = true;
@@ -80,10 +105,16 @@ export function MatchScreen() {
           }
           sim.step();
           acc -= 1;
+          if (b.afterStep(ts, isTv)) {
+            acc = 0;
+            break;
+          }
         }
       }
       const alpha = pausedRef.current || sim.finished ? 1 : Math.min(1, acc);
-      if (canvas.current) draw(canvas.current, sim, alpha, humanSide);
+      const view = b.view(alpha);
+      if (r3d.current) r3d.current.render(view, humanSide);
+      else if (canvas.current) draw(canvas.current, view, humanSide);
       if (ts - lastUi > 150) {
         lastUi = ts;
         setUi((x) => x + 1);
@@ -94,8 +125,36 @@ export function MatchScreen() {
     return () => cancelAnimationFrame(raf);
   }, [sim, humanSide]);
 
+  // vista 3D: se carga sólo cuando se elige (three.js pesa bastante)
+  useEffect(() => {
+    try {
+      localStorage.setItem('fcm-view', mode);
+    } catch {
+      /* sin almacenamiento */
+    }
+    if (mode !== '3d' || !sim) return;
+    let alive = true;
+    let r: Renderer3D | null = null;
+    setLoading3d(true);
+    import('./Match3D')
+      .then(({ createRenderer3D }) => {
+        if (!alive || !box3d.current) return;
+        r = createRenderer3D(box3d.current, sim, game.humanClubId);
+        r3d.current = r;
+      })
+      .catch(() => setMode('2d'))
+      .finally(() => setLoading3d(false));
+    return () => {
+      alive = false;
+      r3d.current = null;
+      r?.dispose();
+    };
+  }, [mode, sim, game.humanClubId]);
+
   if (!sim) return null;
   const [home, away] = sim.teams;
+  const b = tv.current!;
+  const now = performance.now();
   const minute = Math.min(90, Math.floor(sim.tick / TICKS_PER_MINUTE));
   const isHalf = paused && halfShown && sim.tick === HALF_TICK;
 
@@ -136,14 +195,24 @@ export function MatchScreen() {
 
       <div className="match-wrap">
         <div className="col">
-          <div className="canvas-box">
-            <canvas ref={canvas} width={W + PAD * 2} height={H + PAD * 2} />
+          <div className="canvas-box" style={{ position: 'relative' }}>
+            {mode === '2d' ? <canvas ref={canvas} width={W + PAD * 2} height={H + PAD * 2} /> : <div ref={box3d} className="pitch3d" />}
+            {loading3d && <div className="tv-badge" style={{ left: '50%', top: '45%', transform: 'translateX(-50%)' }}>{t('match.loading3d')}</div>}
+            {b.replay && <div className="tv-badge replay">⟲ {t('match.replay')}</div>}
+            {b.banner && b.banner.until > now && (
+              <div className="tv-goal">
+                <span>{t('match.goalBanner')}</span>
+                <small>{sim.teams[b.banner.side].input.name}</small>
+              </div>
+            )}
+            {speed === 0 && !b.replay && !sim.finished && b.danger() && <div className="tv-badge danger">🔥 {t('match.danger')}</div>}
           </div>
           <div className="bar" style={{ height: 4 }}>
             <i style={{ width: `${(sim.tick / MATCH_TICKS) * 100}%`, background: 'var(--grad)' }} />
           </div>
           <div className="row wrap between">
             <div className="row wrap">
+              <Seg value={mode} onChange={setMode} options={[{ v: '2d' as const, label: '2D' }, { v: '3d' as const, label: '3D' }]} />
               <Seg value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ v: s.v, label: s.label }))} />
               {!sim.finished && (
                 <button className="btn sm" onClick={() => setPaused(!paused)}>
@@ -347,7 +416,8 @@ function kitsFor(sim: MatchSim) {
   return k;
 }
 
-function draw(c: HTMLCanvasElement, sim: MatchSim, alpha: number, humanSide: 0 | 1) {
+function draw(c: HTMLCanvasElement, view: PitchView, humanSide: 0 | 1) {
+  const sim = view.sim;
   const ctx = c.getContext('2d');
   if (!ctx) return;
   const X = (x: number) => PAD + x * W;
@@ -390,23 +460,23 @@ function draw(c: HTMLCanvasElement, sim: MatchSim, alpha: number, humanSide: 0 |
     ctx.fillRect(dir > 0 ? x0 - 2.2 * m : x0, Y(0.5) - 3.66 * m, 2.2 * m, 7.32 * m);
   }
 
-  const lerp = (a: number, b: number) => a + (b - a) * alpha;
-
   // jugadores (con la camiseta que corresponde: titular o suplente según el rival)
   const kits = kitsFor(sim);
   for (const team of sim.teams) {
     const formation = FORMATIONS[team.tactics.formation];
     for (const sp of team.slots) {
-      if (!sp || !sp.onPitch) continue;
-      const x = X(lerp(sp.px, sp.x));
-      const y = Y(lerp(sp.py, sp.y));
+      if (!sp) continue;
+      const at = view.pos(sp);
+      if (!at) continue;
+      const x = X(at[0]);
+      const y = Y(at[1]);
       const isGK = formation[sp.slot]?.pos === 'GK';
       const kit = team.side === 0 ? (isGK ? kits.homeGk : kits.home) : isGK ? kits.awayGk : kits.away;
       ctx.beginPath();
       ctx.arc(x + 2, y + 3, R, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
       ctx.fill();
-      drawKitDisc(ctx, x, y, R, kit, sim.holder === sp);
+      drawKitDisc(ctx, x, y, R, kit, view.holder === sp);
       ctx.font = `bold ${Math.round(R)}px Inter, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -418,7 +488,7 @@ function draw(c: HTMLCanvasElement, sim: MatchSim, alpha: number, humanSide: 0 |
       ctx.fillStyle = kit.number;
       ctx.fillText(String(sp.p.shirt), x, y + 0.5);
       // nombre del poseedor y de los nuestros con poca condición
-      if (sim.holder === sp) {
+      if (view.holder === sp) {
         ctx.font = `bold ${Math.round(R * 1.1)}px Inter, sans-serif`;
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
         const name = sp.p.lastName;
@@ -446,11 +516,13 @@ function draw(c: HTMLCanvasElement, sim: MatchSim, alpha: number, humanSide: 0 |
   }
 
   // pelota
-  const bx = X(lerp(sim.prevBallX, sim.ballX));
-  const by = Y(lerp(sim.prevBallY, sim.ballY));
+  // vista de arriba: la pelota alta se ve más grande y su sombra se separa
+  const bx = X(view.ball[0]);
+  const by = Y(view.ball[1]);
+  const hgt = view.ball[2];
   ctx.beginPath();
-  const BR = R / 2;
-  ctx.arc(bx + 2, by + 3, BR, 0, Math.PI * 2);
+  const BR = (R / 2) * (1 + hgt / 14);
+  ctx.arc(bx + 2 + hgt * 1.6, by + 3 + hgt * 2.2, R / 2, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.fill();
   ctx.beginPath();
