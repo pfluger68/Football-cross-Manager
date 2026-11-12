@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { HALF_TICK, MATCH_TICKS, MAX_SUBS, TICKS_PER_MINUTE, type MatchEvent, type MatchSim, type SimPlayer } from '../engine/match';
+import { EXHAUSTED_COND, HALF_TICK, MATCH_TICKS, MAX_SUBS, TICKS_PER_MINUTE, type MatchEvent, type MatchSim, type SimPlayer } from '../engine/match';
 import { defaultKits, matchKits, readableOn } from '../engine/design';
 import { FORMATIONS } from '../engine/formations';
 import { drawKitDisc } from './design';
@@ -310,6 +310,7 @@ function Changes({ sim, side, onChange }: { sim: MatchSim; side: 0 | 1; onChange
               <Pos p={out ? sp.p.position : formation[sp.slot]?.pos ?? sp.p.position} />
               <span className="grow ellipsis small" style={{ fontWeight: 600 }}>
                 {sp.p.shirt}. {shortPlayerName(sp.p)} {sp.yellow > 0 && '🟨'} {sp.injured && '🩹'}
+                {sp.cond < EXHAUSTED_COND && <span className="tired-badge">😵 {t('training.exhausted')}</span>}
               </span>
               {!out && <span className="tiny muted">{sp.rating.toFixed(1)}</span>}
               <div style={{ width: 56 }}>
@@ -427,10 +428,19 @@ function draw(c: HTMLCanvasElement, sim: MatchSim, alpha: number, humanSide: 0 |
         ctx.fillText(name, x, y - R - 24 + R * 0.75);
       }
       if (team.side === humanSide && sp.cond < 55) {
-        ctx.fillStyle = '#ff4d6d';
+        // naranja: cansado · rojo con aro: agotado (rinde mucho menos y se puede lesionar)
+        const exhausted = sp.cond < EXHAUSTED_COND;
+        ctx.fillStyle = exhausted ? '#ff4d6d' : '#fb923c';
         ctx.beginPath();
         ctx.arc(x + R * 0.8, y - R * 0.8, R / 3, 0, Math.PI * 2);
         ctx.fill();
+        if (exhausted) {
+          ctx.beginPath();
+          ctx.arc(x, y, R + 4 + Math.sin(performance.now() / 180) * 1.5, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255, 77, 109, 0.85)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
       }
     }
   }

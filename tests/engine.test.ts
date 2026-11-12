@@ -303,3 +303,29 @@ describe('entrenamiento', () => {
     expect(reps.every((r) => !r.injuredDays)).toBe(true);
   });
 });
+
+describe('cansancio en partidos', () => {
+  it('el agotado rinde mucho menos y se lesiona más', async () => {
+    const { conditionFactor, injuryRiskPerMinute } = await import('../src/engine/match');
+    expect(conditionFactor(100)).toBeCloseTo(1, 5);
+    expect(conditionFactor(30)).toBeCloseTo(0.685, 3);
+    expect(conditionFactor(10)).toBeLessThan(0.5);
+    expect(injuryRiskPerMinute(15)).toBeGreaterThan(injuryRiskPerMinute(80) * 3);
+  });
+
+  it('un equipo agotado pierde contra uno descansado de igual calidad', () => {
+    const rng = new Rng(77);
+    let w = 0, l = 0;
+    for (let i = 0; i < 80; i++) {
+      const A = team(rng, 60, 'A');
+      const B = team(rng, 60, 'B');
+      A.squad.forEach((p) => (p.condition = 25));
+      const sim = new MatchSim(i % 2 ? B : A, i % 2 ? A : B, rng.int(1, 1e9));
+      sim.runToEnd();
+      const [h, a] = sim.score;
+      const ga = i % 2 ? a : h, gb = i % 2 ? h : a;
+      if (ga > gb) w++; else if (ga < gb) l++;
+    }
+    expect(l).toBeGreaterThan(w * 2);
+  }, 60_000);
+});

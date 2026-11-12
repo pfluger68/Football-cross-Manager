@@ -346,3 +346,4 @@ input:focus, select:focus { border-color: var(--accent); }
 .progress-dual i { position: absolute; top: 0; bottom: 0; border-radius: 99px; }
 .progress-dual i.old { left: 0; background: var(--accent2); opacity: 0.55; }
 .progress-dual i.new { background: var(--good); }
+.slot .tired-pos { position: absolute; top: -6px; left: -8px; font-size: 0.8rem; }

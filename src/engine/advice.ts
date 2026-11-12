@@ -8,7 +8,7 @@ import { FORMATIONS } from './formations';
 import { positionFamiliarity } from './player';
 
 export interface Tip {
-  kind: 'tired' | 'unavailable' | 'outOfPosition' | 'lowMorale' | 'doubleDay' | 'useRest' | 'allGood' | 'thinBench';
+  kind: 'exhausted' | 'tired' | 'unavailable' | 'outOfPosition' | 'lowMorale' | 'doubleDay' | 'useRest' | 'allGood' | 'thinBench';
   level: 'bad' | 'warn' | 'good' | 'info';
   players?: string[];
   n?: number;
@@ -25,7 +25,9 @@ export function preMatchTips(s: GameState): Tip[] {
   const unavailable = starters.filter((p) => p.injuryDays > 0 || p.suspensionMatches > 0);
   if (unavailable.length) tips.push({ kind: 'unavailable', level: 'bad', players: unavailable.map(name) });
 
-  const tired = starters.filter((p) => p.condition < 70 && p.injuryDays <= 0);
+  const exhausted = starters.filter((p) => p.condition < 30 && p.injuryDays <= 0);
+  if (exhausted.length) tips.push({ kind: 'exhausted', level: 'bad', players: exhausted.map(name), n: exhausted.length });
+  const tired = starters.filter((p) => p.condition < 70 && p.condition >= 30 && p.injuryDays <= 0);
   if (tired.length) tips.push({ kind: 'tired', level: tired.some((p) => p.condition < 55) ? 'bad' : 'warn', players: tired.slice(0, 4).map(name), n: tired.length });
 
   const oop = l.starters

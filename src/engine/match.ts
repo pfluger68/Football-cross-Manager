@@ -29,6 +29,24 @@ export const TICKS_PER_MINUTE = 30;
 export const MATCH_TICKS = 90 * TICKS_PER_MINUTE;
 export const HALF_TICK = 45 * TICKS_PER_MINUTE;
 export const MAX_SUBS = 5;
+/** Por debajo de esta condición el jugador está agotado: rinde mucho menos y se lesiona más. */
+export const EXHAUSTED_COND = 30;
+
+/**
+ * Cuánto rinde un jugador según su condición física (1 = al 100%).
+ * Hasta el 30% baja de a poco (al 30% rinde ~69%); por debajo cae fuerte (al 10%, ~48%).
+ */
+export function conditionFactor(cond: number): number {
+  const base = 0.55 + 0.45 * (Math.max(cond, EXHAUSTED_COND) / 100);
+  if (cond >= EXHAUSTED_COND) return base;
+  return base * (0.55 + 0.45 * (Math.max(0, cond) / EXHAUSTED_COND));
+}
+
+/** Riesgo de lesión por minuto según la condición (agotado: de 3 a 6 veces más). */
+export function injuryRiskPerMinute(cond: number): number {
+  const base = 0.00028 * (1.6 - cond / 100);
+  return cond >= EXHAUSTED_COND ? base : base * (1 + (EXHAUSTED_COND - cond) / 6);
+}
 /** Cuánto pesa la diferencia de calidad (1 = todo, 0 = nada). */
 export const SKILL_COMPRESSION = 0.5;
 
@@ -259,7 +277,7 @@ export class MatchSim {
     const team = this.teams[sp.side];
     const pos: Position = this.slotOf(team, sp).pos;
     const fam = positionFamiliarity(sp.p, pos);
-    const cond = 0.55 + 0.45 * (sp.cond / 100);
+    const cond = conditionFactor(sp.cond);
     const morale = 0.92 + 0.16 * (sp.p.morale / 100);
     const injured = sp.injured ? 0.6 : 1;
     const home = sp.side === 0 ? 1.03 : 1;
@@ -546,7 +564,7 @@ export class MatchSim {
     for (const team of this.teams) {
       for (const sp of this.onPitch(team.side)) {
         if (sp.injured) continue;
-        const risk = 0.00028 * (1.6 - sp.cond / 100) * (1 + 0.3 * this.teams[1 - team.side].tactics.tackling);
+        const risk = injuryRiskPerMinute(sp.cond) * (1 + 0.3 * this.teams[1 - team.side].tactics.tackling);
         if (this.rng.chance(risk)) {
           sp.injured = true;
           this.push('injury', team.side, sp.p.id);
@@ -1231,6 +1249,11 @@ export class MatchSim {
     if (m === 45 && diff < 0 && this.rng.chance(team.input.adaptChance ?? 0)) {
       const ct = counterTactics(team.tactics, this.teams[1 - team.side].tactics, (n) => this.rng.int(0, n - 1));
       if (ct) this.setTactics(team.side, ct);
+    }
+    // un agotado sale cuanto antes (rinde poco y se puede lesionar)
+    if (m % 5 === 0 && team.subsUsed < MAX_SUBS) {
+      const dead = this.onPitch(team.side).find((s) => s.cond < EXHAUSTED_COND && this.slotOf(team, s).pos !== 'GK');
+      if (dead) this.autoReplace(team, dead);
     }
     if (m >= 58 && m % 5 === 0 && team.subsUsed < MAX_SUBS) {
       const tired = this.onPitch(team.side)

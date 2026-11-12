@@ -109,6 +109,7 @@ export function TacticsScreen() {
                       {p?.shirt ?? '?'}
                       {INSTR_ICON[instr] && <span className="instr">{INSTR_ICON[instr]}</span>}
                       {fam < 1 && <span className="warn-pos" title={t('tactics.outOfPosition')}>⚠️</span>}
+                      {p && p.condition < 30 && <span className="tired-pos" title={t('training.exhaustedHint')}>😵</span>}
                     </div>
                     <div className="nm ellipsis">{p ? p.lastName : '—'}</div>
                     <div className="meta">
