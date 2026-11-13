@@ -120,11 +120,15 @@ interface Frame {
   shot?: boolean;
   /** el arquero que ataja este remate */
   saveBy?: SimPlayer;
+  /** en el paso a este cuadro llega la pelota: quién la recibe (o la intercepta) y cómo */
+  recvBy?: SimPlayer;
+  recvKind?: 'control' | 'chest' | 'intercept';
+  recvFrom?: [number, number];
 }
 
 /** Una acción con la pelota que se está mostrando (para animar al jugador). */
 export interface Touch {
-  kind: 'pass' | 'shot' | 'header' | 'save';
+  kind: 'pass' | 'shot' | 'header' | 'save' | 'control' | 'chest' | 'intercept';
   /** avance de la acción (0 a 1) */
   p: number;
   /** hacia dónde va la pelota */
@@ -264,6 +268,13 @@ export class Broadcast {
     }
     const f = this.snapshot(ev, chance, cut);
     if (fresh.some((e) => e.type === 'extraTime')) f.notice = 'extraTime';
+    // llegó un pase: el compañero la controla (con el pie o el pecho) o un rival la intercepta
+    if (actBefore && !s.action && s.holder && actBefore.by && actBefore.by !== s.holder && KICKS.has(actBefore.kind)) {
+      const own = s.holder.side === actBefore.by.side;
+      last.recvBy = s.holder;
+      last.recvKind = !own ? 'intercept' : last.ball[2] > 1.1 ? 'chest' : 'control';
+      last.recvFrom = [actBefore.fromX, actBefore.fromY];
+    }
     // empezó un pase, centro o despeje: le pegan en el paso a este cuadro
     const a = s.action;
     if (a && a !== actBefore && KICKS.has(a.kind) && a.by) {
@@ -627,6 +638,8 @@ export class Broadcast {
       if (f1.kickBy === sp && f1.kickTo) return { kind: f1.kickKind ?? 'pass', p: 0.3 + t * 0.7, to: f1.kickTo };
       if (f2.kickBy === sp && f2.kickTo && t > 0.6) return { kind: f2.kickKind ?? 'pass', p: ((t - 0.6) / 0.4) * 0.3, to: f2.kickTo };
       if (f2.saveBy === sp) return { kind: 'save', p: t, to: [f2.ball[0], f2.ball[1]] };
+      // el que recibe se perfila hacia la pelota y la para (o la corta)
+      if (f1.recvBy === sp && f1.recvKind && f1.recvFrom) return { kind: f1.recvKind, p: t, to: f1.recvFrom };
       if (f1.saveBy === sp && t < 0.5) return { kind: 'save', p: 1, to: [f1.ball[0], f1.ball[1]] };
       return null;
     };

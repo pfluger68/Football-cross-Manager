@@ -226,6 +226,34 @@ function animateTouch(f: Figure, t: Touch, side: 1 | -1) {
     f.armR.rotation.z = -0.1 - 1.1 * up;
     f.armL.rotation.x = -0.9 * up;
     f.armR.rotation.x = -0.9 * up;
+  } else if (t.kind === 'control' || t.kind === 'chest' || t.kind === 'intercept') {
+    // recepción: se perfila, amortigua la pelota al llegar y la deja lista para jugar
+    const bell = Math.sin(clamp01((p - 0.45) / 0.55) * Math.PI);
+    if (t.kind === 'control') {
+      f.legR.rotation.x = -0.6 * bell;
+      f.kneeR.rotation.x = 0.25 + 0.55 * bell;
+      f.kneeL.rotation.x = 0.3 * bell;
+      f.torso.rotation.x = -0.1 * bell;
+      f.armL.rotation.z = 0.1 + 0.5 * bell;
+      f.armR.rotation.z = -0.1 - 0.5 * bell;
+    } else if (t.kind === 'chest') {
+      // de pecho: se tira hacia atrás y abre los brazos
+      f.torso.rotation.x = -0.5 * bell;
+      f.kneeL.rotation.x = 0.35 * bell;
+      f.kneeR.rotation.x = 0.35 * bell;
+      f.body.position.y = -0.05 * bell;
+      f.armL.rotation.z = 0.1 + 1.0 * bell;
+      f.armR.rotation.z = -0.1 - 1.0 * bell;
+    } else {
+      // corte: estira la pierna para robarla
+      f.legR.rotation.x = -1.05 * bell;
+      f.kneeR.rotation.x = 0.15;
+      f.kneeL.rotation.x = 0.9 * bell;
+      f.body.position.y = -0.18 * bell;
+      f.torso.rotation.x = 0.35 * bell;
+      f.body.rotation.z = 0.2 * bell;
+      f.armL.rotation.z = 0.1 + 0.8 * bell;
+    }
   } else if (t.kind === 'save') {
     // estirada en el aire hacia el lado de la pelota, con los brazos extendidos
     const dive = ease(p * 1.5);
