@@ -136,7 +136,7 @@ function SponsorsCard() {
   const fin = finance(g);
   const slots: SponsorSlot[] = ['main', 'stadium', 'kit'];
   return (
-    <div className="card">
+    <div className="card" data-tour="sponsors">
       <h3 style={{ marginBottom: 4 }}>🤝 {t('sponsors.title')}</h3>
       <div className="tiny muted" style={{ marginBottom: 10 }}>{t('sponsors.hint')}</div>
       <div className="grid3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>

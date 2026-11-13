@@ -203,7 +203,7 @@ export function Home() {
 
       <Resources />
 
-      <div className="card">
+      <div className="card" data-tour="news">
         <div className="card-title"><h3>{t('home.news')}</h3></div>
         {g.news.length === 0 && <div className="muted small">{t('home.noNews')}</div>}
         <div className="col" style={{ gap: 6 }}>

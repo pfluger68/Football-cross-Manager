@@ -143,7 +143,7 @@ export default function App() {
           </div>
           <div className="row">
             <button className="chip money" data-tour="money" style={{ cursor: 'pointer' }} onClick={() => go('finance')} title={t('nav.finance')}>💰 {money(club.money)}</button>
-            <button className="btn sm ghost" onClick={() => go('settings')} aria-label={t('nav.settings')}>
+            <button className="btn sm ghost" data-tour="settings" onClick={() => go('settings')} aria-label={t('nav.settings')}>
               <Icon name="settings" className="nav-ico" />
             </button>
           </div>

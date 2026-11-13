@@ -33,7 +33,7 @@ export function Resources() {
   };
 
   return (
-    <div className="card">
+    <div className="card" data-tour="resources">
       <div className="card-title">
         <h3>{t('items.title')}</h3>
         <span className="tiny muted">{t('items.videosLeft', { n: left })}</span>

@@ -16,15 +16,40 @@ interface Step {
 
 export const TOUR: Step[] = [
   { id: 'welcome', screen: 'home' },
+  // Inicio
   { id: 'next', screen: 'home', target: 'next' },
   { id: 'round', screen: 'home', target: 'round' },
+  { id: 'resources', screen: 'home', target: 'resources' },
+  { id: 'news', screen: 'home', target: 'news' },
+  // Plantel
   { id: 'squad', screen: 'squad', target: 'nav-squad' },
+  { id: 'squadTable', screen: 'squad', target: 'squad-table' },
+  { id: 'youth', screen: 'squad', target: 'squad-switch' },
+  // Tácticas
   { id: 'tactics', screen: 'tactics', target: 'nav-tactics' },
+  { id: 'prep', screen: 'tactics', target: 'prep' },
+  { id: 'autopick', screen: 'tactics', target: 'autopick' },
+  { id: 'pitch', screen: 'tactics', target: 'pitch' },
+  { id: 'controls', screen: 'tactics', target: 'tactic-controls' },
+  // Entrenar
   { id: 'training', screen: 'training', target: 'nav-training' },
+  { id: 'drills', screen: 'training', target: 'drills' },
+  { id: 'trainPlayers', screen: 'training', target: 'train-players' },
+  // Liga
   { id: 'league', screen: 'league', target: 'nav-league' },
+  { id: 'comps', screen: 'league', target: 'comps' },
+  { id: 'leagueTabs', screen: 'league', target: 'league-tabs' },
+  // Mercado
   { id: 'market', screen: 'market', target: 'nav-market' },
+  { id: 'marketTabs', screen: 'market', target: 'market-tabs' },
+  { id: 'auction', screen: 'market', target: 'auction' },
+  // Club y finanzas
   { id: 'club', screen: 'club', target: 'nav-club' },
+  { id: 'facilities', screen: 'club', target: 'facilities' },
   { id: 'money', screen: 'finance', target: 'money' },
+  { id: 'sponsors', screen: 'finance', target: 'sponsors' },
+  { id: 'settings', screen: 'home', target: 'settings' },
+  // para disfrutar
   { id: 'academy', screen: 'home', target: 'academy' },
   { id: 'friends', screen: 'home', target: 'friends' },
   { id: 'end', screen: 'home' },

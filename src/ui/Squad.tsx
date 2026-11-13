@@ -18,7 +18,7 @@ export function Squad() {
   const n = g.youth?.candidates.length ?? 0;
   return (
     <div>
-      <div className="comp-switch section" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+      <div className="comp-switch section" data-tour="squad-switch" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
         <button className={`comp-btn league ${view === 'squad' ? 'on' : ''}`} onClick={() => setView('squad')}>👥 {t('squad.title')}</button>
         <button className={`comp-btn elite ${view === 'youth' ? 'on' : ''}`} onClick={() => setView('youth')}>
           🌱 {t('youth.title')} {n > 0 && <span className="count-badge">{n}</span>}
@@ -60,7 +60,7 @@ function SquadList() {
           { v: 'ATT', label: t('skillGroups.attack') },
         ]}
       />
-      <div className="card scroll-x" style={{ padding: 8 }}>
+      <div className="card scroll-x" data-tour="squad-table" style={{ padding: 8 }}>
         <table className="table">
           <thead>
             <tr>

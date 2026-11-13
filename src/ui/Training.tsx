@@ -112,7 +112,7 @@ export function Training() {
         <div className="muted small">{t('training.desc')}</div>
         <div style={{ marginTop: 8 }}><RecoveryInfo /></div>
       </div>
-      <div className="grid3 section" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+      <div className="grid3 section" data-tour="drills" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
         {DRILLS.map((d) => (
           <button
             key={d.id}
@@ -130,7 +130,7 @@ export function Training() {
         ))}
       </div>
 
-      <div className="card section">
+      <div className="card section" data-tour="train-players">
         <div className="row between wrap" style={{ marginBottom: 10 }}>
           <div className="col" style={{ gap: 8 }}>
             <div className="row wrap">

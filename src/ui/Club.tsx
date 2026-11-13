@@ -48,7 +48,7 @@ export function Club() {
       <IdentityCard />
       <VitrinaCard />
       <AchievementsCard />
-      <div>
+      <div data-tour="facilities">
         <h2 className="section">{t('club.facilities')}</h2>
         <div className="grid3">
           {FACILITY_KINDS.map((k) => (

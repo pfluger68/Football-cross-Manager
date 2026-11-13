@@ -52,6 +52,7 @@ export function Market() {
         <h1>{t('market.title')}</h1>
         <span className="tiny muted">{t('market.refreshNote')}</span>
       </div>
+      <div data-tour="market-tabs">
       <Tabs
         value={tab}
         onChange={setTab}
@@ -61,6 +62,7 @@ export function Market() {
           { v: 'sell', label: `🏷️ ${t('market.sell')}` },
         ]}
       />
+      </div>
       {tab === 'auctions' && (
         <>
           <div className="row wrap between section" style={{ gap: 8 }}>
@@ -128,7 +130,7 @@ function AuctionCard({ a, onView }: { a: Auction; onView: () => void }) {
   const leading = a.leader === 'human';
 
   return (
-    <div className="card" style={{ borderColor: leading ? 'var(--good)' : undefined }}>
+    <div className="card" data-tour="auction" style={{ borderColor: leading ? 'var(--good)' : undefined }}>
       <PlayerHead p={a.player} onView={onView} />
       <div className="row between" style={{ marginTop: 12 }}>
         <div>

@@ -21,7 +21,7 @@ export function League() {
         <h1>{t('league.title')}</h1>
         <span className="chip">{t('league.division', { n: g.leagueLevel })}</span>
       </div>
-      <div className="comp-switch section">
+      <div className="comp-switch section" data-tour="comps">
         {((g.leagueLevel === 1 ? ['league', 'promo', 'elite', 'continental', 'national', 'intl'] : ['league', 'elite', 'continental', 'national', 'intl']) as Comp[]).map((c) => (
           <button key={c} className={`comp-btn ${c} ${comp === c ? 'on' : ''}`} onClick={() => setComp(c)}>
             <span className="comp-ico">{c === 'league' ? '🏟️' : c === 'elite' ? '🏆' : c === 'continental' ? '🥈' : c === 'national' ? '🛡️' : c === 'promo' ? '🚀' : '🌍'}</span>
@@ -45,6 +45,7 @@ function LeagueView() {
 
   return (
     <div>
+      <div data-tour="league-tabs">
       <Tabs
         value={tab}
         onChange={setTab}
@@ -55,6 +56,7 @@ function LeagueView() {
           { v: 'history', label: t('league.history') },
         ]}
       />
+      </div>
       {tab === 'table' && (
         <div className="card scroll-x" style={{ padding: 8 }}>
           <table className="table">

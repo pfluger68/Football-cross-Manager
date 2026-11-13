@@ -79,6 +79,7 @@ export function TacticsScreen() {
         <h1>{t('tactics.title')}</h1>
         <button
           className="btn accent"
+          data-tour="autopick"
           onClick={() =>
             mutate((s) => {
               const c = humanClub(s);
@@ -90,10 +91,12 @@ export function TacticsScreen() {
           ✨ {t('tactics.autoPick')}
         </button>
       </div>
-      <MatchPrep />
+      <div data-tour="prep">
+        <MatchPrep />
+      </div>
       <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
         <div className="col">
-          <div className="card" style={{ padding: 10 }}>
+          <div className="card" data-tour="pitch" style={{ padding: 10 }}>
             <Pitch>
               {slots.map((slot, i) => {
                 const p = byId.get(lineup.starters[i]);
@@ -153,7 +156,7 @@ export function TacticsScreen() {
             <PlayerList players={reserves} sel={sel} onClick={clickPlayer} />
           </div>
         </div>
-        <div className="card" style={{ alignSelf: 'start' }}>
+        <div className="card" data-tour="tactic-controls" style={{ alignSelf: 'start' }}>
           <TacticsControls
             value={lineup.tactics}
             onChange={(tc) =>
