@@ -5,6 +5,7 @@ import {
 } from '../engine/career';
 import { legacyHeight } from '../engine/player';
 import type { Player, Tactics } from '../engine/types';
+import { addFriend } from '../engine/friends';
 import { ACADEMY, createAcademyMatch, recordAcademy, type AcademyOutcome } from '../engine/academy';
 import { setLang, t } from '../i18n';
 import { MatchSim } from '../engine/match';
@@ -390,6 +391,8 @@ export const useGame = create<Store>((set, get) => ({
     ensureValidLineup(g);
     const sim = createFriendly(g, opp, live);
     const friendly = { challenge: opp.kind === 'challenge' ? opp.team : undefined };
+    // quien te desafía queda en tu lista de amigos (o se actualiza su equipo)
+    if (opp.kind === 'challenge') addFriend(g, opp.team);
     if (live) {
       set({ live: sim, friendly, liveFixtureId: null, intlLiveId: null, practice: false, pendingChallenge: null, screen: 'match' });
       return;

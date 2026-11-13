@@ -715,3 +715,28 @@ describe('academia de estrategas', () => {
     expect(got).toEqual(expect.arrayContaining(['academyFirst', 'strategist', 'grandmaster']));
   });
 });
+
+describe('amigos', () => {
+  it('se agregan por link, se actualizan, guardan el historial y el partido sólo afecta a tu equipo', async () => {
+    const { encodeChallenge, decodeChallenge, createFriendly, applyFriendly } = await import('../src/engine/friendly');
+    const { addFriend, codeFromText, friendsOf } = await import('../src/engine/friends');
+    const { humanClub, squadOf } = await import('../src/engine/career');
+    const friend = newGame({ managerName: 'Ana', clubName: 'Ana FC', colors: ['#00f', '#fff'], lang: 'es', scheduleMode: 'free', seed: 91 });
+    const me = newGame({ managerName: 'Yo', clubName: 'Yo FC', colors: ['#f00', '#fff'], lang: 'es', scheduleMode: 'free', seed: 92 });
+    const link = `https://x.app/#desafio=${encodeChallenge(friend)}`;
+    const ct = decodeChallenge(codeFromText(`Mirá: ${link}`))!;
+    expect(addFriend(me, ct)).toBe('added');
+    expect(addFriend(me, ct)).toBe('updated');
+    expect(addFriend(friend, ct)).toBe('self');
+    expect(friendsOf(me).length).toBe(1);
+    const sim = createFriendly(me, { kind: 'challenge', team: ct }, false);
+    sim.runToEnd();
+    const r = sim.result();
+    applyFriendly(me, sim, r, ct);
+    const f = friendsOf(me)[0];
+    expect(f.w + f.d + f.l).toBe(1);
+    // mi equipo se cansa; el equipo del amigo (su partida) no cambia
+    expect(squadOf(me, humanClub(me).id).some((p) => p.condition < 100)).toBe(true);
+    expect(squadOf(friend, humanClub(friend).id).every((p) => p.condition === 100)).toBe(true);
+  });
+});

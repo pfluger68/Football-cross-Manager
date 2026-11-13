@@ -23,6 +23,7 @@ import { cupHour } from './schedule';
 import { processYouth, type YouthAcademy } from './youth';
 import { bump, progress, type Progress } from './achievements';
 import type { AcademyState } from './academy';
+import type { Friend } from './friends';
 import { awardTopScorer, clubCompEntries, closeCabinetSeason, type CabinetSeason, type SeasonAward } from './scorers';
 import { CALLUP_DAY, createIntl, INTL_HOUR, intlKindFor, playIntlDay, type IntlState } from './national';
 import { DRILLS, train, type TrainingGain, type TrainingReport } from './training';
@@ -127,6 +128,8 @@ export interface GameState {
   progress?: Progress;
   /** Academia de estrategas: estrellas por rival y premios */
   academy?: AcademyState;
+  /** amigos (con la última foto de su equipo e historial) */
+  friends?: Friend[];
   /** Logros desbloqueados (id → fecha). */
   achievements?: Record<string, number>;
   /** Goleadores premiados en la temporada en curso. */
