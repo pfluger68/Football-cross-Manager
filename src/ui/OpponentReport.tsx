@@ -1,6 +1,45 @@
+import { humanClub } from '../engine/career';
 import { scoutReport } from '../engine/scouting';
+import type { Tactics } from '../engine/types';
 import { t, tl } from '../i18n';
-import { useGameState } from '../store/game';
+import { useGame, useGameState } from '../store/game';
+
+type Patch = Partial<Omit<Tactics, 'instructions' | 'formation'>>;
+
+/** Qué cambio de táctica corresponde a cada consejo del informe. */
+const ADVICE_PATCH: Record<string, Patch> = {
+  vsPress: { passing: 'long' },
+  vsShort: { pressing: 2 },
+  vsLong: { passing: 'short' },
+  vsAttacking: { counterAttack: true },
+  vsNarrow: { focus: 'wings' },
+  vsCenter: { defWidth: 0 },
+  vsWings: { defWidth: 2 },
+  aerial: { focus: 'center', passing: 'short' },
+  pace: { counterAttack: true },
+};
+
+function ApplyBtn({ patch }: { patch: Patch }) {
+  const g = useGameState();
+  const { mutate, toast } = useGame.getState();
+  const tc = humanClub(g).lineup.tactics;
+  const done = (Object.keys(patch) as (keyof Patch)[]).every((k) => (tc[k] ?? 1) === patch[k]);
+  if (done) return <span className="tiny good" style={{ whiteSpace: 'nowrap' }}>✔ {t('scout.applied')}</span>;
+  return (
+    <button
+      className="btn sm primary"
+      onClick={() => {
+        mutate((s) => {
+          const l = humanClub(s).lineup;
+          l.tactics = { ...l.tactics, ...patch, instructions: [...l.tactics.instructions] };
+        });
+        toast(t('scout.appliedToast'), 'good');
+      }}
+    >
+      {t('strategy.apply')}
+    </button>
+  );
+}
 
 /** Altura en metros con el separador decimal del idioma (1,82 m / 1.82 m). */
 export function cm(h: number) {
@@ -10,7 +49,7 @@ export function cm(h: number) {
 }
 
 /** Informe del rival: cómo juega, comparación física y consejo táctico. */
-export function OpponentReport({ oppId }: { oppId: string }) {
+export function OpponentReport({ oppId, actions }: { oppId: string; actions?: boolean }) {
   const g = useGameState();
   const r = scoutReport(g, oppId, g.humanClubId);
   const tc = r.tactics;
@@ -49,10 +88,23 @@ export function OpponentReport({ oppId }: { oppId: string }) {
           <div className="tiny muted" style={{ marginBottom: 4 }}>{t('scout.advice')}</div>
           <div className="col" style={{ gap: 6 }}>
             {r.advice.map((a) => (
-              <div key={a} className="small">💡 {t(`scout.tips.${a}`)}</div>
+              <div key={a} className="small row between" style={{ gap: 8, alignItems: 'flex-start' }}>
+                <span>💡 {t(`scout.tips.${a}`)}</span>
+                {actions && ADVICE_PATCH[a] && <ApplyBtn patch={ADVICE_PATCH[a]} />}
+              </div>
             ))}
-            {r.aerialDisadvantage && <div className="small warn">{t('scout.aerialWarn')}</div>}
-            {r.paceAdvantage && <div className="small good">{t('scout.paceGood')}</div>}
+            {r.aerialDisadvantage && (
+              <div className="small warn row between" style={{ gap: 8, alignItems: 'flex-start' }}>
+                <span>{t('scout.aerialWarn')}</span>
+                {actions && <ApplyBtn patch={ADVICE_PATCH.aerial} />}
+              </div>
+            )}
+            {r.paceAdvantage && (
+              <div className="small good row between" style={{ gap: 8, alignItems: 'flex-start' }}>
+                <span>{t('scout.paceGood')}</span>
+                {actions && <ApplyBtn patch={ADVICE_PATCH.pace} />}
+              </div>
+            )}
             {r.adaptChance > 0 && <div className="small" style={{ color: 'var(--accent2)' }}>{t('scout.adapts', { n: Math.round(r.adaptChance * 100) })}</div>}
           </div>
         </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MatchPrep } from './MatchPrep';
 import { humanClub, squadOf } from '../engine/career';
 import { kitsOf } from '../engine/design';
 import { FORMATIONS } from '../engine/formations';
@@ -89,6 +90,7 @@ export function TacticsScreen() {
           ✨ {t('tactics.autoPick')}
         </button>
       </div>
+      <MatchPrep />
       <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
         <div className="col">
           <div className="card" style={{ padding: 10 }}>

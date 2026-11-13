@@ -499,6 +499,11 @@ export const es = {
     yours: 'Tu partido',
     waiting: 'Miralo en vivo; si no, se juega solo a las {time}.',
   },
+  prep: {
+    title: 'Preparar el partido',
+    fix: 'Armar el mejor once',
+    autoDone: 'Armé el mejor once disponible (descansados y en su puesto).',
+  },
   recovery: {
     rate: '+1 de condición cada {m} min (Centro médico nv {level})',
     short: '+1 cada {m} min',
@@ -730,6 +735,8 @@ export const es = {
     },
     aerialWarn: '⚠️ Tus delanteros son más bajos que sus defensores: los pelotazos y centros te van a costar.',
     adapts: '🧠 Su técnico estudia tu último partido: el {n}% de las veces cambia su plan para contrarrestarte. ¡Variá tu táctica!',
+    applied: 'Aplicado',
+    appliedToast: 'Táctica actualizada para este rival.',
     paceGood: '⚡ Tus delanteros son más rápidos que sus defensores: el contraataque y los pases al hueco te favorecen.',
   },
   match: {

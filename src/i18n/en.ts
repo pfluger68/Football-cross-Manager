@@ -501,6 +501,11 @@ export const en: Dict = {
     yours: 'Your match',
     waiting: 'Watch it live; otherwise it is played automatically at {time}.',
   },
+  prep: {
+    title: 'Match prep',
+    fix: 'Pick the best XI',
+    autoDone: 'Best available XI picked (rested and in position).',
+  },
   recovery: {
     rate: '+1 condition every {m} min (Medical center lv {level})',
     short: '+1 every {m} min',
@@ -732,6 +737,8 @@ export const en: Dict = {
     },
     aerialWarn: '⚠️ Your forwards are shorter than their defenders: long balls and crosses will be hard.',
     adapts: '🧠 Their coach studies your last match: {n}% of the time he changes his plan to counter you. Mix up your tactics!',
+    applied: 'Applied',
+    appliedToast: 'Tactics updated for this opponent.',
     paceGood: '⚡ Your forwards are faster than their defenders: counters and through balls favour you.',
   },
   match: {
