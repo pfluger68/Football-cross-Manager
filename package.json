@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "calibrate": "npx tsx scripts/calibrate.ts",
-    "balance": "vite-node scripts/balance.ts"
+    "balance": "vite-node scripts/balance.ts",
+    "audit": "vite-node scripts/audit.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

@@ -47,3 +47,22 @@ Las estrellas comparan a cada jugador con el nivel de tu división actual: un ti
 2,5★ y 12 puntos por encima ya es 5★. Al ascender las estrellas bajan (≈1★ por división) porque los rivales son
 mejores, pero **las habilidades no cambian**: no se pierde nada de lo entrenado. Así se entiende que la nueva
 división es más difícil sin castigar al que gana.
+
+## Auditoría completa (después de todos los cambios)
+Se corre con `npm run audit` (200-300 partidos por escenario) y `npm run balance -- 1|4|6`.
+
+| Qué se mide | Resultado | ¿Equilibrado? |
+|---|---|---|
+| Ventaja de local (equipos iguales) | local gana 46%, empata 25%, pierde 30% | Sí (parecido al fútbol real) |
+| Calidad +3 / +6 / +10 de media | gana 47% / 55% / 65% | Sí: pesa, pero no decide todo |
+| Ciclo táctico (usar la contra del rival) | +12 a +26 puntos de diferencia a favor | Sí: la táctica importa |
+| Estrategias de un toque vs rival equilibrado | entre 34% y 48% de victorias | Sí: ninguna domina |
+| Asistente en vivo | pierde 8 puntos menos de partidos | Sí: ayuda sin decidir |
+| Llaves empatadas | alargue 24%, penales 10% | Sí (como el fútbol real) |
+| Campeón de todo vs 7º de la división siguiente | Div 1: 1,2-1,5× · Div 4: 2,6-2,8× | Sí (tope buscado: ~3×) |
+| Academia de Estrategas | sin cansancio, dinero ni puntos | Sí: sólo orgullo y aprendizaje |
+| Mercado (subastas cada ~30 s) | para ganar hay que superar el máximo oculto de la IA (0,55-1,35× el valor) | Sí: no hay compras regaladas |
+
+Para tener en cuenta: un equipo que no toca su táctica pierde más seguido contra la IA que se adapta
+(34% G · 47% P contra un rival que presiona). Es intencional: el mánager que se adapta gana; cuando no
+mirás el partido, tu equipo también se adapta solo.
