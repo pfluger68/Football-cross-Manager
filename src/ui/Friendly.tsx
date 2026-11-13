@@ -29,7 +29,7 @@ export function FriendlyCard() {
   const { startFriendly, toast } = useGame.getState();
   const club = humanClub(g);
   const rivals = Object.values(g.clubs).filter((c) => !c.isHuman).sort((a, b) => a.name.localeCompare(b.name));
-  const [opp, setOpp] = useState<string>('surprise');
+  const [opp, setOpp] = useState<string>(() => rivals[0]?.id ?? '');
   const avail = matchAvailability(g);
   const noOfficial = avail !== 'ready';
   const tired = tiredStarters(g);
@@ -58,13 +58,12 @@ export function FriendlyCard() {
       <div className="tiny muted" style={{ marginBottom: 10 }}>{t('friendly.rules')}</div>
       <div className="row wrap" style={{ gap: 8 }}>
         <select id="friendly-opp" value={opp} onChange={(e) => setOpp(e.target.value)} style={{ maxWidth: 280 }} aria-label={t('friendly.rival')}>
-          <option value="surprise">🎲 {t('friendly.surprise')}</option>
           {rivals.map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </select>
-        <button className="btn primary sm" onClick={() => startFriendly(opp === 'surprise' ? { kind: 'surprise' } : { kind: 'club', id: opp }, true)}>▶ {t('home.playLive')}</button>
-        <button className="btn sm" onClick={() => startFriendly(opp === 'surprise' ? { kind: 'surprise' } : { kind: 'club', id: opp }, false)}>⏩ {t('home.simulate')}</button>
+        <button className="btn primary sm" onClick={() => startFriendly({ kind: 'club', id: opp }, true)}>▶ {t('home.playLive')}</button>
+        <button className="btn sm" onClick={() => startFriendly({ kind: 'club', id: opp }, false)}>⏩ {t('home.simulate')}</button>
       </div>
       {tired > 0 && <div className="tiny warn" style={{ marginTop: 6 }}>⚠️ {t('friendly.tired', { n: tired })}</div>}
       <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '14px 0' }} />

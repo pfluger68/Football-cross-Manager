@@ -4,7 +4,8 @@ import {
   type GameState, type NewGameOptions,
 } from '../engine/career';
 import { legacyHeight } from '../engine/player';
-import type { Player } from '../engine/types';
+import type { Player, Tactics } from '../engine/types';
+import { ACADEMY, createAcademyMatch, recordAcademy, type AcademyOutcome } from '../engine/academy';
 import { setLang, t } from '../i18n';
 import { MatchSim } from '../engine/match';
 import { applyIntlResult, createIntlMatch } from '../engine/national';
@@ -62,7 +63,7 @@ function lsSet(k: string, v: string | null) {
   }
 }
 
-export type Screen = 'home' | 'squad' | 'tactics' | 'training' | 'league' | 'market' | 'club' | 'finance' | 'settings' | 'match' | 'report';
+export type Screen = 'academy' | 'home' | 'squad' | 'tactics' | 'training' | 'league' | 'market' | 'club' | 'finance' | 'settings' | 'match' | 'report';
 
 export interface Toast {
   id: number;
@@ -90,6 +91,10 @@ interface Store {
   intlLiveId: string | null;
   /** Amistoso o desafío en curso. */
   friendly: { challenge?: ChallengeTeam } | null;
+  /** partido de la Academia en curso y su resultado (para el informe) */
+  academyRun: { rivalId: string } | null;
+  academyResult: (AcademyOutcome & { rivalId: string }) | null;
+  startAcademy: (rivalId: string, plan: Tactics, rivalName: string, live: boolean) => void;
   startFriendly: (opp: FriendlyOpponent, live: boolean) => void;
   /** Desafío recibido por link, a la espera de que el jugador lo acepte. */
   pendingChallenge: ChallengeTeam | null;
@@ -210,6 +215,19 @@ function celebrate(g: GameState) {
   for (const a of checkAchievements(g)) useGame.getState().toast(`🏅 ${t('achievements.unlocked')}: ${t(`achievements.list.${a.id}.name`)}`, 'good');
 }
 
+/** Fin de un partido de la Academia: sin cansancio ni lesiones; estrellas y premios. */
+function finishAcademy(g: GameState, sim: MatchSim, rivalId: string) {
+  const r = ACADEMY.find((x) => x.id === rivalId)!;
+  const res = sim.result();
+  const names: Record<string, string> = {};
+  for (const tm of sim.teams) for (const sp of tm.all) names[sp.p.id] = `${sp.p.firstName[0]}. ${sp.p.lastName}`;
+  g.lastMatch = { fixtureId: 'academy', result: res, homeId: g.humanClubId, awayId: sim.teams[1].input.clubId, names };
+  const outcome = recordAcademy(g, r, res.score[0], res.score[1]);
+  useGame.setState({ academyResult: { ...outcome, rivalId } });
+  celebrate(g);
+  persist(g);
+}
+
 export const useGame = create<Store>((set, get) => ({
   game: null,
   rev: 0,
@@ -219,6 +237,8 @@ export const useGame = create<Store>((set, get) => ({
   practice: false,
   intlLiveId: null,
   friendly: null,
+  academyRun: null,
+  academyResult: null,
   pendingChallenge: null,
   toasts: [],
   user: null,
@@ -381,6 +401,21 @@ export const useGame = create<Store>((set, get) => ({
     set({ rev: get().rev + 1, pendingChallenge: null, screen: 'report' });
   },
 
+  startAcademy(rivalId, plan, rivalName, live) {
+    const g = get().game;
+    const r = ACADEMY.find((x) => x.id === rivalId);
+    if (!g || !r) return;
+    ensureValidLineup(g);
+    const sim = createAcademyMatch(g, r, plan, rivalName, live);
+    if (live) {
+      set({ live: sim, academyRun: { rivalId }, academyResult: null, friendly: null, liveFixtureId: null, intlLiveId: null, practice: false, screen: 'match' });
+      return;
+    }
+    sim.runToEnd();
+    finishAcademy(g, sim, rivalId);
+    set({ rev: get().rev + 1, screen: 'report' });
+  },
+
   startIntlLive(fixtureId) {
     const g = get().game;
     const f = g?.intl?.fixtures.find((x) => x.id === fixtureId);
@@ -394,6 +429,13 @@ export const useGame = create<Store>((set, get) => ({
     const { game: g, live, liveFixtureId, practice, intlLiveId } = get();
     if (practice) {
       set({ live: null, practice: false, screen: 'home' });
+      return;
+    }
+    const ar = get().academyRun;
+    if (ar && g && live) {
+      live.runToEnd();
+      finishAcademy(g, live, ar.rivalId);
+      set({ rev: get().rev + 1, live: null, academyRun: null, screen: 'report' });
       return;
     }
     const fr = get().friendly;

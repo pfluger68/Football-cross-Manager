@@ -9,6 +9,7 @@ import { FinanceScreen } from './ui/Finance';
 import { ChallengeModal, readChallengeFromUrl } from './ui/Friendly';
 import { Crest, Icon, Toasts } from './ui/common';
 import { Home } from './ui/Home';
+import { AcademyScreen } from './ui/Academy';
 import { League } from './ui/League';
 import { Market } from './ui/Market';
 import { MatchScreen } from './ui/Match';
@@ -97,6 +98,7 @@ export default function App() {
       case 'market': return <Market />;
       case 'club': return <Club />;
       case 'finance': return <FinanceScreen />;
+      case 'academy': return <AcademyScreen />;
       case 'settings': return <Settings />;
       case 'report': return <Report />;
       default: return <Home />;
@@ -122,7 +124,10 @@ export default function App() {
           <div className="row" style={{ minWidth: 0 }}>
             <Crest c={club} size={30} />
             <div style={{ minWidth: 0 }}>
-              <div className="ellipsis" style={{ fontWeight: 800 }}>{club.name}</div>
+              <div className="ellipsis" style={{ fontWeight: 800 }}>
+                {club.name}
+                {game.academy?.master ? <span className="title-chip">🧠 {t('academy.masterTitle')}</span> : game.academy?.cup ? <span className="title-chip">🏆 {t('academy.strategistTitle')}</span> : null}
+              </div>
               <div className="tiny muted">
                 {t('common.season', { n: game.season })} · {t('league.division', { n: game.leagueLevel })} · {t('common.day', { n: Math.min(game.day + 1, 28) })}
               </div>

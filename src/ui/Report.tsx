@@ -5,6 +5,7 @@ import { Crest } from './common';
 import { clubInfo } from '../engine/clubs';
 import { MatchTag } from './Home';
 import { StatsView } from './Match';
+import { AcademyResult } from './Academy';
 
 export function Report() {
   const g = useGameState();
@@ -33,6 +34,7 @@ export function Report() {
         <h1>{t('match.report')}</h1>
         <button className="btn primary" onClick={() => go('home')}>{t('match.backHome')}</button>
       </div>
+      <AcademyResult />
       <div className="card hero">
         <div className="scoreboard" style={{ padding: 0 }}>
           <div className="col" style={{ alignItems: 'center' }}>
@@ -41,8 +43,8 @@ export function Report() {
           </div>
           <div className="col" style={{ alignItems: 'center', gap: 4 }}>
             {fx && <MatchTag f={fx} />}
-            {!fx && (lm.fixtureId === 'friendly' || lm.fixtureId === 'challenge') && (
-              <span className="comp-tag league">{lm.fixtureId === 'challenge' ? `⚔️ ${t('friendly.challengeLabel')}` : `🤝 ${t('friendly.label')}`}</span>
+            {!fx && (lm.fixtureId === 'friendly' || lm.fixtureId === 'challenge' || lm.fixtureId === 'academy') && (
+              <span className="comp-tag league">{lm.fixtureId === 'challenge' ? `⚔️ ${t('friendly.challengeLabel')}` : lm.fixtureId === 'academy' ? `🎓 ${t('academy.title')}` : `🤝 ${t('friendly.label')}`}</span>
             )}
             <div className="score">{r.score[0]} - {r.score[1]}</div>
             {r.extraTime && <div className="tiny muted">⏱️ {t('match.et')}</div>}

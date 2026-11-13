@@ -27,6 +27,8 @@ export interface Progress {
   maxLevel: number;
   /** premios de goleador ganados por jugadores tuyos */
   topScorers?: number;
+  /** victorias en la Academia de estrategas */
+  academyWins?: number;
 }
 
 export function progress(s: GameState): Progress {
@@ -83,6 +85,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'fans20k', icon: '📣', tier: 'silver', check: (s) => [club(s).fans, 20_000] },
   { id: 'millionaire', icon: '💰', tier: 'silver', check: (s) => [club(s).money, 10_000_000] },
   { id: 'friendly', icon: '🤝', tier: 'bronze', check: (_s, p) => [p.friendlyWins, 1] },
+  { id: 'academyFirst', icon: '🎓', tier: 'bronze', check: (_s, p) => [p.academyWins ?? 0, 1] },
+  { id: 'strategist', icon: '🏆', tier: 'gold', check: (s) => [s.academy?.cup ? 1 : 0, 1] },
+  { id: 'grandmaster', icon: '🧠', tier: 'gold', check: (s) => [s.academy?.master ? 1 : 0, 1] },
   { id: 'challenger', icon: '⚔️', tier: 'bronze', check: (_s, p) => [p.challenges, 1] },
 ];
 

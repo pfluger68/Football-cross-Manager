@@ -17,6 +17,7 @@ import { MyCalledPlayers, MyIntlMatches } from './National';
 import { FriendlyCard } from './Friendly';
 import { RecoveryInfo } from './Recovery';
 import { RoundCard } from './RoundCard';
+import { AcademyCard } from './Academy';
 
 export function newsText(n: NewsItem): string {
   const p: Record<string, string | number> = { ...n.params };
@@ -27,6 +28,7 @@ export function newsText(n: NewsItem): string {
   if (p.cup) p.cup = ['world', 'europe', 'samerica', 'north', 'asia', 'africa'].includes(String(p.cup)) ? t(`intl.${p.cup}`) : t(`cups.${p.cup}`);
   if (p.comp) p.comp = ['world', 'europe', 'samerica', 'north', 'asia', 'africa'].includes(String(p.comp)) ? t(`intl.${p.comp}`) : t(`cups.${p.comp}`);
   if (p.nation) p.nation = countryName(String(p.nation));
+  if (p.rival) p.rival = t(`academy.rivals.${p.rival}.name`);
   if (p.place) p.place = t(`intl.places.${p.place}`);
   if (n.type === 'achievement' && p.id) {
     p.name = t(`achievements.list.${p.id}.name`);
@@ -132,6 +134,8 @@ export function Home() {
       </div>
 
       <RoundCard />
+
+      <AcademyCard />
 
       {f && <PreMatchTips />}
 

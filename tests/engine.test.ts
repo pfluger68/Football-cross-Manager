@@ -687,3 +687,31 @@ describe('mercado fluido', () => {
     expect(fresh.length).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe('academia de estrategas', () => {
+  it('estrellas, desbloqueo en orden, copa y título; no cansa ni cambia la táctica oficial', async () => {
+    const { ACADEMY, academyUnlocked, createAcademyMatch, recordAcademy, starsFor, suggestedPlan, totalStars } = await import('../src/engine/academy');
+    const { humanClub, squadOf } = await import('../src/engine/career');
+    const { checkAchievements } = await import('../src/engine/achievements');
+    expect([starsFor(1, 1), starsFor(2, 1), starsFor(3, 1), starsFor(2, 0)]).toEqual([0, 1, 2, 3]);
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 81 });
+    expect(academyUnlocked(s, 1)).toBe(false);
+    // un partido real: no cambia la condición ni la táctica oficial
+    const before = squadOf(s, s.humanClubId).map((p) => p.condition);
+    const official = JSON.stringify(humanClub(s).lineup.tactics);
+    const r = ACADEMY[0];
+    const sim = createAcademyMatch(s, r, suggestedPlan(humanClub(s).lineup.tactics, r), 'La Muralla', false);
+    expect(sim.teams[0].tactics.formation).toBe(r.counter.formation);
+    sim.runToEnd();
+    expect(squadOf(s, s.humanClubId).map((p) => p.condition)).toEqual(before);
+    expect(JSON.stringify(humanClub(s).lineup.tactics)).toBe(official);
+    // vencer a los 8 con 3 estrellas: copa y gran maestro
+    for (const x of ACADEMY) recordAcademy(s, x, 3, 0);
+    expect(academyUnlocked(s, 7)).toBe(true);
+    expect(totalStars(s)).toBe(24);
+    expect(s.academy?.cup).toBeTruthy();
+    expect(s.academy?.master).toBeTruthy();
+    const got = checkAchievements(s).map((a) => a.id);
+    expect(got).toEqual(expect.arrayContaining(['academyFirst', 'strategist', 'grandmaster']));
+  });
+});

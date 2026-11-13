@@ -433,3 +433,11 @@ input:focus, select:focus { border-color: var(--accent); }
 .ff-card-kind { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent3); }
 .ff-card-stat { font-weight: 800; }
 @media (max-width: 520px) { .ffboard { padding: 8px; gap: 6px; } .ff-rate { min-width: 24px; font-size: 0.6rem; } .ff-foot { grid-template-columns: 1fr; gap: 6px; } .ff-card { padding: 4px 10px; } }
+.academy-card { border-color: rgba(251, 191, 36, 0.45); background: linear-gradient(135deg, rgba(251, 191, 36, 0.08), transparent 60%), var(--card); }
+.academy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.academy-rival { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); color: var(--text); cursor: pointer; text-align: center; }
+.academy-rival.sel { border-color: #fbbf24; box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35); }
+.academy-rival.locked { opacity: 0.45; cursor: not-allowed; }
+.academy-tips { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.35); }
+.academy-prize { margin-top: 8px; padding: 8px 14px; border-radius: 12px; display: inline-block; background: linear-gradient(90deg, rgba(251, 191, 36, 0.25), rgba(251, 191, 36, 0.08)); border: 1px solid #fbbf24; font-weight: 800; }
+.title-chip { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; color: #0b1020; background: linear-gradient(90deg, #fbbf24, #f59e0b); vertical-align: middle; }
