@@ -98,6 +98,8 @@ interface Store {
   /** Amistoso de práctica con tutorial: no cuenta para nada. */
   startPractice: () => void;
   practice: boolean;
+  /** paso del recorrido guiado (null: no se está mostrando) */
+  tour: number | null;
   /** Partido de selecciones que se mira en vivo (sólo se puede alentar). */
   intlLiveId: string | null;
   /** Amistoso o desafío en curso. */
@@ -252,6 +254,7 @@ export const useGame = create<Store>((set, get) => ({
   live: null,
   liveFixtureId: null,
   practice: false,
+  tour: null,
   intlLiveId: null,
   friendly: null,
   academyRun: null,
@@ -351,7 +354,8 @@ export const useGame = create<Store>((set, get) => ({
     const g = newGame(o);
     setLang(g.lang);
     persist(g);
-    set({ game: g, rev: get().rev + 1, screen: 'home' });
+    // partida nueva: arranca el recorrido por el juego
+    set({ game: g, rev: get().rev + 1, screen: 'home', tour: 0 });
   },
 
   mutate(fn) {
@@ -539,7 +543,8 @@ export const useGame = create<Store>((set, get) => ({
       if (g.version !== SAVE_VERSION || !g.clubs || !g.humanClubId) return false;
       prepare(g);
       persist(g);
-      set({ game: g, rev: get().rev + 1, screen: 'home' });
+      // partida nueva: arranca el recorrido por el juego
+    set({ game: g, rev: get().rev + 1, screen: 'home', tour: 0 });
       return true;
     } catch {
       return false;

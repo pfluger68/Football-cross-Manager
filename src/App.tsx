@@ -11,6 +11,7 @@ import { Crest, Icon, Toasts } from './ui/common';
 import { Home } from './ui/Home';
 import { AuctionWatchBar, SigningModal, useAuctionWatch } from './ui/AuctionWatch';
 import { LiveChallengeModals } from './ui/LiveChallenge';
+import { Tour } from './ui/Tour';
 import { useNetLink } from './net/challenges';
 import { AcademyScreen } from './ui/Academy';
 import { League } from './ui/League';
@@ -120,7 +121,7 @@ export default function App() {
           <div className="brand-name">FOOTBALL CROSS<br />MANAGER</div>
         </div>
         {NAV.map((n) => (
-          <button key={n} className={`nav-btn ${screen === n ? 'active' : ''}`} onClick={() => go(n)}>
+          <button key={n} data-tour={`nav-${n}`} className={`nav-btn ${screen === n ? 'active' : ''}`} onClick={() => go(n)}>
             <Icon name={n} />
             {t(`nav.${n}`)}
           </button>
@@ -141,7 +142,7 @@ export default function App() {
             </div>
           </div>
           <div className="row">
-            <button className="chip money" style={{ cursor: 'pointer' }} onClick={() => go('finance')} title={t('nav.finance')}>💰 {money(club.money)}</button>
+            <button className="chip money" data-tour="money" style={{ cursor: 'pointer' }} onClick={() => go('finance')} title={t('nav.finance')}>💰 {money(club.money)}</button>
             <button className="btn sm ghost" onClick={() => go('settings')} aria-label={t('nav.settings')}>
               <Icon name="settings" className="nav-ico" />
             </button>
@@ -152,7 +153,7 @@ export default function App() {
       </main>
       <nav className="bottom-nav">
         {MOBILE_NAV.map((n) => (
-          <button key={n} className={`nav-btn ${screen === n ? 'active' : ''}`} onClick={() => go(n)}>
+          <button key={n} data-tour={`nav-${n}`} className={`nav-btn ${screen === n ? 'active' : ''}`} onClick={() => go(n)}>
             <Icon name={n} />
             {t(`nav.${n}`)}
           </button>
@@ -161,6 +162,7 @@ export default function App() {
       <ChallengeModal />
       <LiveChallengeModals />
       <SigningModal />
+      <Tour />
       <Toasts />
     </div>
   );

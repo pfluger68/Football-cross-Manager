@@ -37,7 +37,7 @@ export function AcademyCard() {
   const st = academy(g);
   const next = ACADEMY.find((r, i) => academyUnlocked(g, i) && !(st.stars[r.id] ?? 0)) ?? null;
   return (
-    <div className="card academy-card">
+    <div className="card academy-card" data-tour="academy">
       <div className="card-title">
         <h3>🎓 {t('academy.title')}</h3>
         <span className="chip">★ {totalStars(g)} / {ACADEMY.length * 3}</span>

@@ -15,7 +15,7 @@ export function RoundCard() {
   const live = list.filter((m) => m.status === 'live').length;
   const all = cup ? [cup, ...list] : list;
   return (
-    <div className="card round-card">
+    <div className="card round-card" data-tour="round">
       <div className="card-title">
         <h3>📅 {t('round.title', { n: currentRound(g) + 1 })}</h3>
         {live > 0 ? <span className="chip live-chip">🔴 {t('round.liveNow', { n: live })}</span> : <span className="tiny muted">{t('round.hint')}</span>}

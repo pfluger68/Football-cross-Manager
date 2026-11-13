@@ -55,7 +55,7 @@ export function FriendlyCard() {
   };
 
   return (
-    <div className="card" style={{ borderColor: noOfficial ? 'var(--accent)' : undefined }}>
+    <div className="card" data-tour="friends" style={{ borderColor: noOfficial ? 'var(--accent)' : undefined }}>
       <div className="card-title">
         <h3>🤝 {t('friendly.title')}</h3>
       </div>

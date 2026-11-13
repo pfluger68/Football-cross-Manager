@@ -3,6 +3,7 @@ import {
   advanceDay, humanClub, matchAvailability, nextHumanFixture, now, squadOf, squadOverall, table, type NewsItem,
 } from '../engine/career';
 import { duration, money, t } from '../i18n';
+import { startTour } from './Tour';
 import { useGame, useGameState } from '../store/game';
 import { countryName, Crest } from './common';
 import { clubInfo } from '../engine/clubs';
@@ -65,7 +66,7 @@ export function Home() {
 
   return (
     <div className="col" style={{ gap: 16 }}>
-      <div className="card hero">
+      <div className="card hero" data-tour="next">
         <div className="row between wrap" style={{ marginBottom: 12 }}>
           <h2>{t('home.nextMatch')}</h2>
           <div className="row wrap" style={{ gap: 6 }}>
@@ -309,6 +310,7 @@ function GuideCard() {
             ))}
           </div>
           <div className="row wrap" style={{ marginTop: 12 }}>
+            <button className="btn primary" onClick={startTour}>🧭 {t('tour.again')}</button>
             <button className="btn accent" onClick={startPractice}>🎓 {t('guide.practice')}</button>
             <span className="tiny muted">{t('guide.practiceDesc')}</span>
           </div>
