@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { humanClub, now, signPlayer, tickAuctions } from '../engine/career';
 import { minIncrement, offerContract, placeHumanBid, type Auction, type FreeAgent } from '../engine/market';
-import { overall } from '../engine/player';
+import { overall, positionLine, type PosLine } from '../engine/player';
 import { Rng } from '../engine/rng';
 import { duration, money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
-import { Nat, Ovr, Pos, Rarity, Stars, Tabs } from './common';
+import { Nat, Ovr, Pos, Rarity, Seg, Stars, Tabs } from './common';
 import { useTicker } from './hooks';
 import { PlayerCardModal } from './PlayerCardModal';
 
@@ -15,6 +15,9 @@ export function Market() {
   const g = useGameState();
   const [tab, setTab] = useState<Tab>('auctions');
   const [view, setView] = useState<string | null>(null);
+  // filtro por línea (arqueros, defensores, mediocampistas, delanteros)
+  const [line, setLine] = useState<'all' | PosLine>('all');
+  const fits = (p: { position: Auction['player']['position'] }) => line === 'all' || positionLine(p.position) === line;
   useTicker(1000);
 
   useEffect(() => {
@@ -25,7 +28,20 @@ export function Market() {
     return () => window.clearInterval(id);
   }, []);
 
-  const buying = g.auctions.filter((a) => !a.sellerIsHuman).sort((a, b) => a.endsAt - b.endsAt);
+  const buying = g.auctions.filter((a) => !a.sellerIsHuman && fits(a.player)).sort((a, b) => a.endsAt - b.endsAt);
+  const lineFilter = (
+    <Seg
+      value={line}
+      onChange={setLine}
+      options={[
+        { v: 'all' as const, label: t('market.lines.all') },
+        { v: 'GK' as const, label: t('market.lines.GK') },
+        { v: 'DEF' as const, label: t('market.lines.DEF') },
+        { v: 'MID' as const, label: t('market.lines.MID') },
+        { v: 'ATT' as const, label: t('market.lines.ATT') },
+      ]}
+    />
+  );
   const selling = g.auctions.filter((a) => a.sellerIsHuman);
   const viewed = view ? [...g.auctions.map((a) => a.player), ...g.freeAgents.map((f) => f.player)].find((p) => p.id === view) : null;
 
@@ -46,7 +62,11 @@ export function Market() {
       />
       {tab === 'auctions' && (
         <>
-          <div className="tiny muted section">⏱️ {t('market.antiSnipe')}</div>
+          <div className="row wrap between section" style={{ gap: 8 }}>
+            {lineFilter}
+            <span className="tiny muted">⏱️ {t('market.antiSnipe')}</span>
+          </div>
+          {buying.length === 0 && <div className="card muted small">{t('market.noneOfLine')}</div>}
           <div className="grid2">
             {buying.map((a) => (
               <AuctionCard key={a.id} a={a} onView={() => setView(a.player.id)} />
@@ -56,7 +76,8 @@ export function Market() {
       )}
       {tab === 'free' && (
         <div className="grid2">
-          {g.freeAgents.map((fa) => (
+          <div style={{ gridColumn: '1 / -1' }}>{lineFilter}</div>
+          {g.freeAgents.filter((fa) => fits(fa.player)).map((fa) => (
             <FreeAgentCard key={fa.player.id} fa={fa} onView={() => setView(fa.player.id)} />
           ))}
         </div>

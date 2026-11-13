@@ -667,3 +667,23 @@ describe('la fecha en vivo', () => {
     expect(tableOf(s, nowOf(s)).reduce((x, row) => x + row.played, 0)).toBe(playedBefore + 12);
   });
 });
+
+describe('mercado fluido', () => {
+  it('10 subastas escalonadas (2, 3 y 5 min), se reponen al terminar y con puestos variados', async () => {
+    const { refreshMarket, tickAuctions, now: nowOf } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 61 });
+    s.auctions = [];
+    refreshMarket(s);
+    const t0 = nowOf(s);
+    const mins = s.auctions.map((a) => Math.round((a.endsAt - t0) / 60_000)).sort((a, b) => a - b);
+    expect(mins).toEqual([2, 2, 2, 3, 3, 3, 5, 5, 5, 5]);
+    expect(new Set(s.auctions.map((a) => a.player.position)).size).toBeGreaterThanOrEqual(6);
+    // pasan 2 minutos y medio: terminan las 3 primeras y aparecen 3 nuevas de 5 minutos
+    s.timeOffset += 150_000;
+    tickAuctions(s);
+    const open = s.auctions.filter((a) => !a.sellerIsHuman && a.endsAt > nowOf(s));
+    expect(open.length).toBe(10);
+    const fresh = open.filter((a) => a.endsAt - nowOf(s) > 4 * 60_000);
+    expect(fresh.length).toBeGreaterThanOrEqual(3);
+  });
+});

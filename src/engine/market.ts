@@ -32,7 +32,16 @@ export interface FreeAgent {
   mood: number;
 }
 
-export const ANTI_SNIPE_MS = 30_000;
+/** si alguien puja, siempre quedan al menos estos segundos para responder */
+export const ANTI_SNIPE_MS = 45_000;
+
+/**
+ * Ritmo del mercado: al llenarse la lista, los 3 primeros terminan a los 2 min, del 4 al 6 a los 3 min y
+ * del 7 al 10 a los 5 min; cada uno que termina se reemplaza por uno nuevo de 5 min. Así aparecen
+ * jugadores todo el tiempo (uno cada ~30 s).
+ */
+export const AUCTION_TIERS_MIN = [2, 2, 2, 3, 3, 3, 5, 5, 5, 5];
+export const AUCTION_NEW_MIN = 5;
 export const MIN_SQUAD = 16;
 export const MAX_SQUAD = 32;
 
@@ -42,13 +51,23 @@ export function minIncrement(bid: number): number {
   return Math.max(10_000, Math.round((bid * 0.05) / 5_000) * 5_000);
 }
 
-export function generateAuctions(rng: Rng, baseQuality: number, scouting: number, now: number, count: number, aiClubNames: string[]): Auction[] {
+export function generateAuctions(
+  rng: Rng, baseQuality: number, scouting: number, now: number, count: number, aiClubNames: string[],
+  /** minutos de cada subasta nueva (si no se indica, el ritmo normal del mercado) */
+  minutes?: number[],
+  /** puestos que ya están en venta (se prefieren los que faltan) */
+  present: Position[] = [],
+): Auction[] {
   const list: Auction[] = [];
+  const have = [...present];
   for (let i = 0; i < count; i++) {
     const rarity = rollRarity(rng, scouting);
     const age = rarity === 'legend' ? rng.int(17, 20) : rng.int(18, 32);
     const q = baseQuality + rng.gauss() * 5 + 2 + (rarity === 'legend' ? 8 : rarity === 'talent' ? 3 : 0);
-    const player = generatePlayer(rng, { position: rng.pick(SQUAD_SHAPE), quality: q, age, rarity, idPrefix: 'm' });
+    // variedad: los puestos que no están en la lista tienen más chances de aparecer
+    const pos = SQUAD_SHAPE[rng.weighted(SQUAD_SHAPE.map((x) => (x === 'ST' || x === 'DC' ? 1.4 : 1) / (1 + 2 * have.filter((h) => h === x).length)))];
+    have.push(pos);
+    const player = generatePlayer(rng, { position: pos, quality: q, age, rarity, idPrefix: 'm' });
     const value = playerValue(player);
     const startPrice = Math.max(20_000, Math.round((value * 0.45) / 5_000) * 5_000);
     // el interés de la IA es aleatorio: a veces nadie lo quiere, a veces se vuelve una guerra
@@ -59,8 +78,8 @@ export function generateAuctions(rng: Rng, baseQuality: number, scouting: number
       startPrice,
       currentBid: 0,
       leader: null,
-      // finales escalonados: siempre hay subastas por terminar pronto y otras más largas
-      endsAt: now + (10 + rng.int(0, 230)) * 60_000,
+      // finales escalonados (con unos segundos de diferencia para que no terminen todas juntas)
+      endsAt: now + (minutes?.[i] ?? AUCTION_NEW_MIN) * 60_000 + rng.int(-15, 15) * 1000,
       aiMax,
       bids: 0,
       leaderName: rng.pick(aiClubNames),

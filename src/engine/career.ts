@@ -7,7 +7,7 @@
 import { changeMood, dailySponsorIncome, homeSupport, fansAfterMatch, finance, generateOffers, marketingActive, moodAttendance, record, sponsorsSeasonEnd, sponsorWinBonus, TICKET, type FinanceState } from './finance';
 import { startUpgrade, type UpgradeError } from './facilities';
 import { defaultFacilities, processUpgrades, recoveryIntervalMs, recoveryPerHour, STADIUM_CAPACITY, trainingBonus } from './facilities';
-import { aiReact, generateAuctions, generateFreeAgents, settle, type Auction, type FreeAgent } from './market';
+import { aiReact, AUCTION_NEW_MIN, AUCTION_TIERS_MIN, generateAuctions, generateFreeAgents, settle, type Auction, type FreeAgent } from './market';
 import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
 import { CLUB_COLORS, randomClubName, shortName } from './names';
 import { crestOf, initialsOf, kitsOf, randomIdentity } from './design';
@@ -939,8 +939,13 @@ export function refreshMarket(s: GameState, force = false) {
     s.freeAgents = generateFreeAgents(rng, base, club.facilities.scouting.level, 8);
     s.marketDay = s.day;
   }
-  const active = s.auctions.filter((a) => !a.sellerIsHuman && a.endsAt > t).length;
-  if (active < MIN_AUCTIONS) s.auctions.push(...generateAuctions(rng, base, club.facilities.scouting.level, t, MIN_AUCTIONS - active, aiClubNames(s)));
+  const open = s.auctions.filter((a) => !a.sellerIsHuman && a.endsAt > t);
+  const missing = MIN_AUCTIONS - open.length;
+  if (missing > 0) {
+    // lista vacía (partida nueva o volviste después de un rato): escalonada 2-3-5 min; si no, cada nueva dura 5 min
+    const minutes = open.length === 0 ? AUCTION_TIERS_MIN : Array(missing).fill(AUCTION_NEW_MIN);
+    s.auctions.push(...generateAuctions(rng, base, club.facilities.scouting.level, t, missing, aiClubNames(s), minutes, open.map((a) => a.player.position)));
+  }
   if (s.freeAgents.length < MIN_FREE_AGENTS) s.freeAgents.push(...generateFreeAgents(rng, base, club.facilities.scouting.level, MIN_FREE_AGENTS - s.freeAgents.length));
   saveRng(s, rng);
 }
