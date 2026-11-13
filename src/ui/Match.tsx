@@ -11,6 +11,8 @@ import { Bar, Crest, Pos, Seg, Tabs } from './common';
 import { TacticsControls } from './TacticsControls';
 import { Broadcast, type Kick, type Pace, type PitchView } from './broadcast';
 import { StrategyPanel } from './Strategy';
+import { MatchList } from './RoundCard';
+import { siblingMatches } from '../engine/round';
 
 type Renderer3D = { render: (v: PitchView, humanSide: 0 | 1) => void; dispose: () => void };
 
@@ -57,7 +59,8 @@ export function MatchScreen() {
   const [paused, setPaused] = useState(false);
   const [halfShown, setHalfShown] = useState(false);
   const [, setUi] = useState(0);
-  const [tab, setTab] = useState<'feed' | 'stats' | 'changes'>('feed');
+  const [tab, setTab] = useState<'feed' | 'stats' | 'changes' | 'others'>('feed');
+  const liveFixtureId = useGame((s) => s.liveFixtureId);
   // leyenda de lo que acaba de pasar (gol, atajada, remate, tarjeta, cambio...)
   const [caption, setCaption] = useState<{ text: string; icon: string; minute: number; side: 0 | 1; until: number } | null>(null);
   const seenEv = useRef(0);
@@ -148,6 +151,9 @@ export function MatchScreen() {
   const now = performance.now();
   const shown = b.shown();
   const cap = caption && caption.until > now ? caption : null;
+  // los otros partidos de tu fecha, en vivo (sólo en partidos oficiales)
+  const others = liveFixtureId && !practice && !intlLive ? siblingMatches(game, liveFixtureId) : [];
+  const othersLive = others.filter((m) => m.status === 'live').length;
   const minute = shown.minute;
   const isHalf = paused && halfShown && sim.tick === HALF_TICK && !sim.finished;
 
@@ -273,12 +279,14 @@ export function MatchScreen() {
               { v: 'feed', label: t('match.commentary') },
               { v: 'stats', label: t('match.stats') },
               intlLive ? { v: 'changes' as const, label: t('intl.yourPlayers') } : { v: 'changes' as const, label: t('match.changes') },
+              ...(others.length ? [{ v: 'others' as const, label: `${t('match.others')}${othersLive ? ` 🔴${othersLive}` : ''}` }] : []),
             ]}
           />
           {tab === 'feed' && <Feed sim={sim} count={shown.events} />}
           {tab === 'stats' && <StatsView stats={liveStats(sim)} />}
           {tab === 'changes' && !intlLive && <Changes sim={sim} side={humanSide} onChange={() => setUi((x) => x + 1)} />}
           {tab === 'changes' && intlLive && <MyCalledUp sim={sim} mine={mineIds} />}
+          {tab === 'others' && <MatchList matches={others} />}
         </div>
       </div>
     </div>

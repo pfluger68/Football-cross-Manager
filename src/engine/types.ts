@@ -186,6 +186,8 @@ export interface Fixture {
   group?: string;
   tieId?: string;
   leg?: 1 | 2;
+  /** desde cuándo se muestra "en vivo" (si arrancó junto con tu partido y no a su hora) */
+  shownFrom?: number;
   homeId: string;
   awayId: string;
   /** Hora programada (timestamp ms). */

@@ -745,6 +745,17 @@ export function simulateDay(s: GameState, day: number, due?: number) {
   playIntlDay(s, day, due);
 }
 
+/**
+ * Al empezar tu partido en vivo: los demás de esa competición y día que todavía no se jugaron
+ * arrancan junto con el tuyo (se van mostrando en vivo desde ahora).
+ */
+export function kickoffSiblings(s: GameState, f: Fixture) {
+  const before = new Set(s.fixtures.filter((x) => x.result).map((x) => x.id));
+  simulateSiblings(s, f);
+  const t = now(s);
+  for (const x of s.fixtures) if (x.result && !before.has(x.id) && x.id !== f.id) x.shownFrom = Math.max(t, x.scheduledAt);
+}
+
 /** Después de tu partido: se juegan los demás partidos de esa misma competición y día. */
 export function simulateSiblings(s: GameState, f: Fixture) {
   const day = fixtureDay(f);

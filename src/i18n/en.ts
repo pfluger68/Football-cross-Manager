@@ -736,6 +736,7 @@ export const en: Dict = {
   },
   match: {
     replay: 'Replay',
+    others: 'Other matches',
     highlights: 'Key chances',
     hlShort: 'Highlights',
     goalBanner: 'GOAL!',

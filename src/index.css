@@ -405,3 +405,5 @@ input:focus, select:focus { border-color: var(--accent); }
 @media (max-width: 520px) { .round-main { grid-template-columns: 1fr auto 1fr 40px; gap: 4px; } .round-team { font-size: 0.78rem; } }
 .round-team .short-name { display: none; }
 @media (max-width: 520px) { .round-team .long-name { display: none; } .round-team .short-name { display: inline; } }
+.compact-round .round-team .long-name { display: none; }
+.compact-round .round-team .short-name { display: inline; }

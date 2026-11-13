@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import {
-  applyResult, createMatch, ensureCups, matchInput, squadOverall, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, SAVE_VERSION, simNames, simulateSiblings, sync,
+  applyResult, createMatch, ensureCups, matchInput, squadOverall, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, SAVE_VERSION, simNames, simulateSiblings, kickoffSiblings, sync,
   type GameState, type NewGameOptions,
 } from '../engine/career';
 import { legacyHeight } from '../engine/player';
@@ -330,11 +330,15 @@ export const useGame = create<Store>((set, get) => ({
   startLive() {
     const g = get().game;
     if (!g) return;
+    // ponerse al día con el reloj (partidos de los demás que ya empezaron)
+    if (g.scheduleMode === 'fixed') sync(g);
     const f = nextHumanFixture(g);
     if (!f) return;
     ensureValidLineup(g);
     const sim = createMatch(g, f, true);
     g.liveFixtureId = f.id;
+    // los demás partidos de tu fecha arrancan junto con el tuyo
+    kickoffSiblings(g, f);
     set({ live: sim, liveFixtureId: f.id, practice: false, friendly: null, screen: 'match' });
   },
 

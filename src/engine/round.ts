@@ -37,7 +37,7 @@ export function roundState(s: GameState, f: Fixture, at = now(s)): RoundMatch {
     return { ...base, status: mine ? 'waiting' : 'live', autoAt: mine ? f.scheduledAt + 2 * HOUR : undefined };
   }
   const full = r.et ? 120 : 90;
-  const elapsed = at - f.scheduledAt;
+  const elapsed = at - (f.shownFrom ?? f.scheduledAt);
   // el tuyo (o uno simulado más tarde) ya terminó: se muestra completo
   const showLive = !mine && elapsed >= 0 && elapsed < LIVE_SHOW_MS * (full / 90);
   const minute = showLive ? Math.min(full, Math.floor((elapsed / (LIVE_SHOW_MS * (full / 90))) * full) + 1) : full;
@@ -61,6 +61,19 @@ export function roundMatches(s: GameState): RoundMatch[] {
     .filter((f) => (f.comp ?? 'league') === 'league' && f.round === round)
     .map((f) => roundState(s, f, at))
     .sort((a, b) => Number(b.mine) - Number(a.mine) || a.f.scheduledAt - b.f.scheduledAt);
+}
+
+/** Los otros partidos de la misma competición y día que tu partido (para mirarlos mientras jugás). */
+export function siblingMatches(s: GameState, fixtureId: string): RoundMatch[] {
+  const f = s.fixtures.find((x) => x.id === fixtureId);
+  if (!f) return [];
+  const comp = f.comp ?? 'league';
+  const day = fixtureDay(f);
+  const at = now(s);
+  return s.fixtures
+    .filter((x) => x.id !== f.id && (x.comp ?? 'league') === comp && fixtureDay(x) === day)
+    .map((x) => roundState(s, x, at))
+    .sort((a, b) => a.f.scheduledAt - b.f.scheduledAt || a.f.id.localeCompare(b.f.id));
 }
 
 /** Tu partido de copa de hoy (si hay), para mostrarlo junto a la fecha. */

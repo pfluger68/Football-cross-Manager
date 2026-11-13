@@ -734,6 +734,7 @@ export const es = {
   },
   match: {
     replay: 'Repetición',
+    others: 'Otros partidos',
     highlights: 'Jugadas de peligro',
     hlShort: 'Jugadas',
     goalBanner: '¡GOOOL!',

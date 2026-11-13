@@ -29,6 +29,18 @@ export function RoundCard() {
   );
 }
 
+/** Lista de partidos (con goles al tocarlos), para la pantalla del partido. */
+export function MatchList({ matches }: { matches: RoundMatch[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <div className="col compact-round" style={{ gap: 4 }}>
+      {matches.map((m) => (
+        <Row key={m.f.id} m={m} open={open === m.f.id} onToggle={() => setOpen(open === m.f.id ? null : m.f.id)} />
+      ))}
+    </div>
+  );
+}
+
 function Row({ m, open, onToggle }: { m: RoundMatch; open: boolean; onToggle: () => void }) {
   const g = useGameState();
   const h = clubInfo(g, m.f.homeId);
