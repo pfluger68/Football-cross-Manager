@@ -407,3 +407,6 @@ input:focus, select:focus { border-color: var(--accent); }
 @media (max-width: 520px) { .round-team .long-name { display: none; } .round-team .short-name { display: inline; } }
 .compact-round .round-team .long-name { display: none; }
 .compact-round .round-team .short-name { display: inline; }
+.goal-card { position: absolute; left: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 2px; padding: 10px 16px; border-radius: 12px; background: linear-gradient(90deg, rgba(10, 14, 25, 0.92), rgba(10, 14, 25, 0.75)); color: #fff; border-left: 6px solid var(--accent); pointer-events: none; animation: tvcap 0.4s ease-out; max-width: calc(100% - 24px); }
+.goal-card .goal-word { font-size: 0.8rem; font-weight: 900; letter-spacing: 0.12em; color: var(--accent3); }
+.goal-card .goal-name { font-size: 1.35rem; font-weight: 900; }

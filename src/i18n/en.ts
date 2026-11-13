@@ -744,6 +744,8 @@ export const en: Dict = {
   match: {
     replay: 'Replay',
     others: 'Other matches',
+    goalWord: 'GOAL',
+    assistBy: 'Assist by {name}',
     highlights: 'Key chances',
     hlShort: 'Highlights',
     goalBanner: 'GOAL!',

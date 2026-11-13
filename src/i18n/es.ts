@@ -742,6 +742,8 @@ export const es = {
   match: {
     replay: 'Repetición',
     others: 'Otros partidos',
+    goalWord: 'GOL',
+    assistBy: 'Asistencia de {name}',
     highlights: 'Jugadas de peligro',
     hlShort: 'Jugadas',
     goalBanner: '¡GOOOL!',

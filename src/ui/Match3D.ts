@@ -126,7 +126,7 @@ function shirtTexture(kit: Kit, num: number) {
     c.textBaseline = 'middle';
     c.lineWidth = 5;
     c.strokeStyle = readableOn(kit.number) === '#111827' ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.55)';
-    for (const x of [64, 192]) {
+    for (const x of num > 0 ? [64, 192] : []) {
       c.strokeText(String(num), x, 70);
       c.fillStyle = kit.number;
       c.fillText(String(num), x, 70);
@@ -134,21 +134,30 @@ function shirtTexture(kit: Kit, num: number) {
   });
 }
 
-function labelSprite(text: string, color: string) {
-  const tex = canvasTex(256, 64, (c) => {
-    c.font = 'bold 34px Inter, Arial, sans-serif';
+/** Cartel con el nombre (y una flechita si es el que tiene la pelota). */
+function labelSprite(text: string, color: string, arrow = false) {
+  const tex = canvasTex(256, 80, (c) => {
+    c.font = 'bold 32px Inter, Arial, sans-serif';
     const w = Math.min(250, c.measureText(text).width + 24);
-    c.fillStyle = 'rgba(10,14,25,0.78)';
+    c.fillStyle = 'rgba(10,14,25,0.8)';
     c.beginPath();
-    c.roundRect(128 - w / 2, 8, w, 48, 14);
+    c.roundRect(128 - w / 2, 6, w, 46, 12);
     c.fill();
     c.fillStyle = color;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(text, 128, 33);
+    c.fillText(text, 128, 30);
+    if (arrow) {
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.moveTo(116, 58);
+      c.lineTo(140, 58);
+      c.lineTo(128, 76);
+      c.fill();
+    }
   });
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  sp.scale.set(3.6, 0.9, 1);
+  sp.scale.set(3.6, 1.12, 1);
   sp.renderOrder = 10;
   return sp;
 }
@@ -254,6 +263,14 @@ function animateTouch(f: Figure, t: Touch, side: 1 | -1) {
       f.body.rotation.z = 0.2 * bell;
       f.armL.rotation.z = 0.1 + 0.8 * bell;
     }
+  } else if (t.kind === 'celebrate') {
+    // festejo: brazos abiertos como un avión, pecho inflado y saltitos
+    f.armL.rotation.z = 1.45;
+    f.armR.rotation.z = -1.45;
+    f.armL.rotation.x = -0.2;
+    f.armR.rotation.x = -0.2;
+    f.torso.rotation.x = -0.15;
+    f.body.position.y += Math.abs(Math.sin(p * Math.PI * 4)) * 0.12;
   } else if (t.kind === 'save') {
     // estirada en el aire hacia el lado de la pelota, con los brazos extendidos
     const dive = ease(p * 1.5);
@@ -396,22 +413,18 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     return m;
   };
   const HAIR = ['#1f1b16', '#3b2a1a', '#6b4423', '#b8860b', '#111111', '#7a5230'];
-  const figureOf = (sp: SimPlayer): Figure => {
-    let f = figures.get(sp);
-    if (f) return f;
-    const team = sim.teams[sp.side];
-    const isGK = FORMATIONS[team.tactics.formation][sp.slot]?.pos === 'GK';
-    const kit = sp.side === 0 ? (isGK ? kits.homeGk : kits.home) : isGK ? kits.awayGk : kits.away;
+  /** Arma el cuerpo de un jugador (o del árbitro) con su ropa. */
+  const makeBody = (kit: Kit, num: number, id: string, height: number): Figure => {
     const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, ...o });
-    const shirt = std({ map: shirtTexture(kit, sp.p.shirt) });
+    const shirt = std({ map: shirtTexture(kit, num) });
     const sleeve = std({ color: kit.primary });
     const shorts = std({ color: kit.secondary });
     const socks = std({ color: kit.primary });
-    const skin = std({ color: SKIN[hash(sp.p.id) % SKIN.length], roughness: 0.6 });
-    const hairMat = std({ color: HAIR[hash(sp.p.id + 'h') % HAIR.length], roughness: 0.9 });
-    const boots = std({ color: hash(sp.p.id) % 3 === 0 ? '#f8fafc' : '#111827', roughness: 0.4 });
+    const skin = std({ color: SKIN[hash(id) % SKIN.length], roughness: 0.6 });
+    const hairMat = std({ color: HAIR[hash(id + 'h') % HAIR.length], roughness: 0.9 });
+    const boots = std({ color: hash(id) % 3 === 0 ? '#f8fafc' : '#111827', roughness: 0.4 });
     const root = new THREE.Group();
-    const s = 0.92 + Math.max(-0.06, Math.min(0.1, ((sp.p.height ?? 180) - 180) / 120));
+    const s = 0.92 + Math.max(-0.06, Math.min(0.1, (height - 180) / 120));
 
     // piernas: muslo (piel) + rodilla + canilla con media + botín
     const leg = (x: number) => {
@@ -488,24 +501,68 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     body.add(L.hip, R.hip, hips, torso);
     body.scale.setScalar(s * 1.3); // un poco más grandes para verlos desde la cámara de TV
     root.add(body);
-    f = { root, body, legL: L.hip, legR: R.hip, kneeL: L.knee, kneeR: R.knee, armL, armR, torso, phase: hash(sp.p.id) % 7, heading: sp.side === 0 ? 0 : Math.PI };
+    return { root, body, legL: L.hip, legR: R.hip, kneeL: L.knee, kneeR: R.knee, armL, armR, torso, phase: hash(id) % 7, heading: 0 };
+  };
+  const figureOf = (sp: SimPlayer): Figure => {
+    let f = figures.get(sp);
+    if (f) return f;
+    const team = sim.teams[sp.side];
+    const isGK = FORMATIONS[team.tactics.formation][sp.slot]?.pos === 'GK';
+    const kit = sp.side === 0 ? (isGK ? kits.homeGk : kits.home) : isGK ? kits.awayGk : kits.away;
+    f = makeBody(kit, sp.p.shirt, sp.p.id, sp.p.height ?? 180);
+    f.heading = sp.side === 0 ? 0 : Math.PI;
     if (sp.side === humanSide) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 28), new THREE.MeshBasicMaterial({ color: MINE, transparent: true, opacity: 0.85 }));
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.03;
-      root.add(ring);
+      f.root.add(ring);
       f.ring = ring;
-      const label = labelSprite(sp.p.lastName, MINE);
+      const label = labelSprite(`${sp.p.shirt} ${sp.p.lastName}`, MINE);
       label.position.y = 3.2;
-      root.add(label);
+      f.root.add(label);
       f.label = label;
     }
-    scene.add(root);
+    scene.add(f.root);
     figures.set(sp, f);
     return f;
   };
   let holderLabel: THREE.Sprite | null = null;
   let holderFor: SimPlayer | null = null;
+
+  // árbitro: sigue la jugada a unos metros, en diagonal (no interviene en la simulación)
+  const referee = makeBody({ pattern: 'plain', primary: '#facc15', secondary: '#111827', number: '#111827' }, 0, 'arbitro', 178);
+  referee.root.position.set(0, 0, 10);
+  scene.add(referee.root);
+  const moveReferee = (bx: number, bz: number, dt: number) => {
+    const r = referee.root.position;
+    const tx = THREE.MathUtils.clamp(bx * 0.8, -44, 44);
+    const tz = THREE.MathUtils.clamp(bz * 0.5 + (bz > 0 ? -11 : 11), -30, 30);
+    const dx = tx - r.x;
+    const dz = tz - r.z;
+    const dist = Math.hypot(dx, dz);
+    const step = Math.min(dist, Math.max(6, dist * 1.8) * dt);
+    if (dist > 0.01) {
+      r.x += (dx / dist) * step;
+      r.z += (dz / dist) * step;
+    }
+    const v = step / Math.max(dt, 1e-3);
+    const want = v > 1 ? Math.atan2(dx, dz) : Math.atan2(bx - r.x, bz - r.z);
+    let d = want - referee.heading;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    referee.heading += d * Math.min(1, dt * 5);
+    referee.root.rotation.y = referee.heading;
+    const run = Math.min(1, v / 7);
+    referee.phase += dt * (3 + run * 9);
+    const sw = Math.sin(referee.phase) * (0.12 + run * 0.7);
+    referee.legL.rotation.x = sw;
+    referee.legR.rotation.x = -sw;
+    referee.kneeL.rotation.x = Math.max(0, -Math.sin(referee.phase)) * (0.2 + run);
+    referee.kneeR.rotation.x = Math.max(0, Math.sin(referee.phase)) * (0.2 + run);
+    referee.armL.rotation.x = -sw;
+    referee.armR.rotation.x = sw;
+    referee.torso.rotation.x = run * 0.2;
+  };
 
   // tamaño
   const resize = () => {
@@ -552,7 +609,7 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
         const touch = view.touch(sp);
         let want = fig.heading;
         // al pegarle a la pelota (o atajar) mira hacia donde va
-        if (touch && touch.kind !== 'save') want = Math.atan2(wx(touch.to[0]) - wx(at[0]), wz(touch.to[1]) - wz(at[1]));
+        if (touch && touch.kind !== 'save' && touch.kind !== 'celebrate') want = Math.atan2(wx(touch.to[0]) - wx(at[0]), wz(touch.to[1]) - wz(at[1]));
         else if (speed > 0.4) want = Math.atan2(dx, dz);
         else {
           const bxd = wx(view.ball[0]) - fig.root.position.x;
@@ -607,11 +664,15 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
         holderLabel = null;
       }
       holderFor = view.holder;
-      if (holderFor && holderFor.side !== humanSide) {
-        holderLabel = labelSprite(holderFor.p.lastName, '#ffffff');
-        holderLabel.position.y = 3.3;
-        figures.get(holderFor)?.root.add(holderLabel);
+      // el que tiene la pelota: número | apellido con una flechita (los tuyos ya tienen su nombre)
+      if (holderFor) {
+        const fh = figures.get(holderFor);
+        if (fh?.label) fh.label.visible = false;
+        holderLabel = labelSprite(`${holderFor.p.shirt} | ${holderFor.p.lastName}`, holderFor.side === humanSide ? MINE : '#ffffff', true);
+        holderLabel.position.y = 3.35;
+        fh?.root.add(holderLabel);
       }
+      for (const [sp, f] of figures) if (f.label && sp !== holderFor) f.label.visible = true;
     }
     for (const [sp, f] of figures) {
       if (f.ring) (f.ring.material as THREE.MeshBasicMaterial).color.set(sp === view.holder ? '#fde047' : MINE);
@@ -625,6 +686,7 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     ball.rotation.x += dt * 6;
     ballShadow.position.set(bx, 0.02, bz);
     ballShadow.scale.setScalar(1 + bh * 0.08);
+    moveReferee(bx, bz, dt);
 
     // cámara de TV: de costado, siguiendo la pelota; más cerca en las jugadas y más lejos en el avance rápido.
     // En la repetición: detrás del arco (delante de la tribuna), mirando la jugada.
@@ -646,7 +708,14 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     const rpPos = new THREE.Vector3(goalX + sgn * 4, 6.5, bz * 0.35);
     const rpTarget = new THREE.Vector3(bx - sgn * 9, 1, bz * 0.8);
     const fx = cornerZone ? Math.sign(bx) * (PW / 2 - 12) : THREE.MathUtils.clamp(bx, -40, 40);
-    if (view.replay) {
+    // festejo del gol: primer plano del goleador (la cámara se pone del lado de la cancha)
+    const cel = view.celebrating && !view.replay ? figures.get(view.celebrating) : undefined;
+    if (cel) {
+      const P = cel.root.position;
+      const toC = new THREE.Vector3(-P.x, 0, -P.z).normalize();
+      camPos.lerp(new THREE.Vector3(P.x + toC.x * 7, 2.6, P.z + toC.z * 7), Math.min(1, dt * 2.5));
+      camTarget.lerp(new THREE.Vector3(P.x, 1.4, P.z), Math.min(1, dt * 4));
+    } else if (view.replay) {
       camPos.lerp(rpPos, Math.min(1, dt * 2));
       camTarget.lerp(rpTarget, Math.min(1, dt * 3));
     } else {

@@ -62,7 +62,7 @@ export function MatchScreen() {
   const [tab, setTab] = useState<'feed' | 'stats' | 'changes' | 'others'>('feed');
   const liveFixtureId = useGame((s) => s.liveFixtureId);
   // leyenda de lo que acaba de pasar (gol, atajada, remate, tarjeta, cambio...)
-  const [caption, setCaption] = useState<{ text: string; icon: string; minute: number; side: 0 | 1; until: number } | null>(null);
+  const [caption, setCaption] = useState<{ text: string; icon: string; minute: number; side: 0 | 1; until: number; goal?: { scorer: string; assist?: string } } | null>(null);
   const seenEv = useRef(0);
   const pausedRef = useRef(paused);
   const speedRef = useRef(speed);
@@ -109,7 +109,14 @@ export function MatchScreen() {
           const fresh = sim.events.slice(seenEv.current, sh.events).filter((e) => CAPTION.has(e.type));
           seenEv.current = sh.events;
           const e = fresh[fresh.length - 1];
-          if (e) setCaption({ text: eventText(sim, e, playerNames(sim)), icon: ICON[e.type] ?? '', minute: e.minute, side: e.side, until: ts + 3200 });
+          if (e) {
+            const names = playerNames(sim);
+            const isGoal = e.type === 'goal' || e.type === 'penaltyGoal';
+            setCaption({
+              text: eventText(sim, e, names), icon: ICON[e.type] ?? '', minute: e.minute, side: e.side, until: ts + (isGoal ? 6000 : 3200),
+              goal: isGoal ? { scorer: e.playerId ? names.get(e.playerId) ?? '' : '', assist: e.otherId ? names.get(e.otherId) : undefined } : undefined,
+            });
+          }
         }
         setUi((x) => x + 1);
       }
@@ -219,7 +226,16 @@ export function MatchScreen() {
               </div>
             )}
             {shown.kicks && <Shootout sim={sim} kicks={shown.kicks} />}
-            {cap && !shown.kicks && !b.replay && (
+            {cap?.goal && !shown.kicks && (
+              <div key={`g${cap.until}`} className="goal-card" style={{ borderLeftColor: cap.side === 0 ? kitsFor(sim).home.primary : kitsFor(sim).away.primary }}>
+                <span className="goal-word">⚽ {t('match.goalWord')}</span>
+                <b className="goal-name">{cap.goal.scorer}</b>
+                <span className="small">
+                  {cap.goal.assist ? `${t('match.assistBy', { name: cap.goal.assist })} · ` : ''}{sim.teams[cap.side].input.name} · {cap.minute}'
+                </span>
+              </div>
+            )}
+            {cap && !cap.goal && !shown.kicks && !b.replay && (
               <div key={cap.until} className="tv-caption" style={{ borderLeftColor: cap.side === 0 ? kitsFor(sim).home.primary : kitsFor(sim).away.primary }}>
                 <span className="m">{cap.minute}'</span>
                 <span>{cap.icon}</span>

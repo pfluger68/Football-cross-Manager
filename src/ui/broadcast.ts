@@ -120,6 +120,10 @@ interface Frame {
   shot?: boolean;
   /** el arquero que ataja este remate */
   saveBy?: SimPlayer;
+  /** festejo del gol: el goleador (la cámara 3D se acerca) */
+  celebrate?: SimPlayer;
+  /** al llegar acá se muestra la repetición del gol que terminó en este cuadro */
+  replayTo?: number;
   /** en el paso a este cuadro llega la pelota: quién la recibe (o la intercepta) y cómo */
   recvBy?: SimPlayer;
   recvKind?: 'control' | 'chest' | 'intercept';
@@ -128,7 +132,7 @@ interface Frame {
 
 /** Una acción con la pelota que se está mostrando (para animar al jugador). */
 export interface Touch {
-  kind: 'pass' | 'shot' | 'header' | 'save' | 'control' | 'chest' | 'intercept';
+  kind: 'pass' | 'shot' | 'header' | 'save' | 'control' | 'chest' | 'intercept' | 'celebrate';
   /** avance de la acción (0 a 1) */
   p: number;
   /** hacia dónde va la pelota */
@@ -150,6 +154,8 @@ export interface PitchView {
   ff: number;
   /** qué está haciendo con la pelota cada jugador en este instante (pase, remate, cabezazo, atajada) */
   touch(sp: SimPlayer): Touch | null;
+  /** el goleador que está festejando (para el primer plano) */
+  celebrating: SimPlayer | null;
 }
 
 export interface Kick {
@@ -302,9 +308,40 @@ export class Broadcast {
       goal: goal ? shot.side : undefined, saveBy: keeper ?? undefined,
     };
     this.frames.push(sf);
+    // gol: festejo (el goleador corre al banderín y lo van a abrazar) y después la repetición
+    if (goal && shooter) this.celebration(sf, shooter, shot.side);
     // después de un gol, saque del medio; si no, los jugadores vuelven de a poco a su lugar
     if (!goal && !after.cut) this.frames.push(this.blend(sf, after));
     this.frames.push(after);
+  }
+
+  private celebration(sf: Frame, scorer: SimPlayer, side: 0 | 1) {
+    const goalIdx = this.frames.length - 1;
+    const start = sf.pos.get(scorer) ?? [sf.ball[0], sf.ball[1]];
+    const relY = side === 0 ? start[1] : 1 - start[1];
+    const flag: [number, number] = side === 0 ? [0.965, relY < 0.5 ? 0.06 : 0.94] : [0.035, relY < 0.5 ? 0.94 : 0.06];
+    const mates = this.sim.teams[side].slots
+      .filter((x): x is SimPlayer => !!x && x.onPitch && x !== scorer)
+      .map((x) => ({ x, d: Math.hypot(((sf.pos.get(x)?.[0] ?? 0.5) - start[0]) * 105, ((sf.pos.get(x)?.[1] ?? 0.5) - start[1]) * 68) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 3)
+      .map((m) => m.x);
+    const frame = (k: number, hug: number): Frame => {
+      const pos = new Map(sf.pos);
+      const sp: [number, number] = [start[0] + (flag[0] - start[0]) * k, start[1] + (flag[1] - start[1]) * k];
+      pos.set(scorer, sp);
+      mates.forEach((m, i) => {
+        const p0 = sf.pos.get(m) ?? sp;
+        const tx = sp[0] + (i - 1) * 0.008;
+        const ty = sp[1] + (i % 2 ? 0.015 : -0.015);
+        pos.set(m, [p0[0] + (tx - p0[0]) * hug, p0[1] + (ty - p0[1]) * hug]);
+      });
+      return { ...sf, pos, shot: false, goal: undefined, saveBy: undefined, chance: false, celebrate: scorer, holder: null };
+    };
+    this.frames.push(frame(0.45, 0.35));
+    const last = frame(0.85, 0.8);
+    last.replayTo = goalIdx;
+    this.frames.push(last);
   }
 
   /** Un cuadro intermedio entre dos posiciones (los jugadores vuelven caminando, no se teletransportan). */
@@ -500,13 +537,18 @@ export class Broadcast {
         this.cutId++;
         break;
       }
-      if (f?.goal === undefined || this.replayed.has(i)) continue;
-      this.replayed.add(i);
-      this.banner = { side: f.goal, until: now + BANNER_MS };
+      if (f?.goal !== undefined && !this.replayed.has(i)) {
+        // la pelota entró: cartel de gol (la repetición va después del festejo)
+        this.replayed.add(i);
+        this.banner = { side: f.goal, until: now + BANNER_MS };
+      }
+      if (f?.replayTo === undefined || this.replayed.has(-i - 1)) continue;
+      this.replayed.add(-i - 1);
       const replays = pace === 'hl' || pace === 'tv';
       if (replays && this.elapsed < HARD_CAP_MS - 20_000) {
-        this.head = i + 0.999; // quedarse en el gol durante la repetición
-        this.replay = { from: Math.max(0, i - REPLAY_FRAMES), to: i, pos: Math.max(0, i - REPLAY_FRAMES) };
+        const g = f.replayTo;
+        this.head = i + 0.999; // quedarse en el festejo durante la repetición
+        this.replay = { from: Math.max(0, g - REPLAY_FRAMES), to: g, pos: Math.max(0, g - REPLAY_FRAMES) };
         this.cutId++;
       }
       break;
@@ -638,6 +680,8 @@ export class Broadcast {
       if (f1.kickBy === sp && f1.kickTo) return { kind: f1.kickKind ?? 'pass', p: 0.3 + t * 0.7, to: f1.kickTo };
       if (f2.kickBy === sp && f2.kickTo && t > 0.6) return { kind: f2.kickKind ?? 'pass', p: ((t - 0.6) / 0.4) * 0.3, to: f2.kickTo };
       if (f2.saveBy === sp) return { kind: 'save', p: t, to: [f2.ball[0], f2.ball[1]] };
+      // festejo del goleador
+      if (!this.replay && (f1.celebrate === sp || f2.celebrate === sp)) return { kind: 'celebrate', p: f1.celebrate === sp ? t : 0, to: [f2.ball[0], f2.ball[1]] };
       // el que recibe se perfila hacia la pelota y la para (o la corta)
       if (f1.recvBy === sp && f1.recvKind && f1.recvFrom) return { kind: f1.recvKind, p: t, to: f1.recvFrom };
       if (f1.saveBy === sp && t < 0.5) return { kind: 'save', p: 1, to: [f1.ball[0], f1.ball[1]] };
@@ -653,6 +697,7 @@ export class Broadcast {
       cut: this.cutId,
       ff: this.replay ? 0 : this.fastForward,
       touch,
+      celebrating: this.replay ? null : f1.celebrate ?? (t > 0.5 ? f2.celebrate ?? null : null),
     };
   }
 }
