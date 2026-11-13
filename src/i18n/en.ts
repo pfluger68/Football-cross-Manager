@@ -493,6 +493,14 @@ export const en: Dict = {
       booked: '{n} players booked and hard tackling: ease off.',
     },
   },
+  round: {
+    title: 'Matchday {n}',
+    hint: 'Tap a match to see the goals',
+    liveNow: '{n} live',
+    final: 'FT',
+    yours: 'Your match',
+    waiting: 'Watch it live; otherwise it is played automatically at {time}.',
+  },
   recovery: {
     rate: '+1 condition every {m} min (Medical center lv {level})',
     short: '+1 every {m} min',

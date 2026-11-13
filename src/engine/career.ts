@@ -466,10 +466,18 @@ export function matchAvailability(s: GameState): MatchAvailability {
   return 'ready';
 }
 
-export function table(s: GameState): TableRow[] {
+/** Cuánto "dura" en tiempo real un partido de los demás (se muestra en vivo en la fecha). */
+export const LIVE_SHOW_MS = 5 * 60_000;
+
+/**
+ * Tabla de posiciones. Con `at` (hora del juego), los partidos de los demás que todavía se
+ * están "jugando" no cuentan hasta que terminan (así la tabla no adelanta resultados).
+ */
+export function table(s: GameState, at?: number): TableRow[] {
   const rows = new Map<string, TableRow>();
   for (const id of Object.keys(s.clubs)) rows.set(id, { clubId: id, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, points: 0, form: [] });
-  const done = s.fixtures.filter((f) => f.result && isLeague(f)).sort((a, b) => a.round - b.round);
+  const inPlay = (f: Fixture) => at !== undefined && f.homeId !== s.humanClubId && f.awayId !== s.humanClubId && f.scheduledAt + LIVE_SHOW_MS > at;
+  const done = s.fixtures.filter((f) => f.result && isLeague(f) && !inPlay(f)).sort((a, b) => a.round - b.round);
   for (const f of done) {
     const h = rows.get(f.homeId)!;
     const a = rows.get(f.awayId)!;
@@ -723,7 +731,11 @@ export function simNames(sim: MatchSim): Record<string, string> {
  */
 export function simulateDay(s: GameState, day: number, due?: number) {
   const human = s.humanClubId;
-  const pending = (f: Fixture) => fixtureDay(f) === day && !f.result && f.id !== s.liveFixtureId && (due === undefined || f.scheduledAt + 2 * HOUR < due);
+  // los partidos de los demás se juegan a su hora (y se van mostrando en vivo en la fecha);
+  // el tuyo espera: lo mirás en vivo o se simula solo 2 horas después
+  const mine = (f: Fixture) => f.homeId === human || f.awayId === human;
+  const pending = (f: Fixture) =>
+    fixtureDay(f) === day && !f.result && f.id !== s.liveFixtureId && (due === undefined || (mine(f) ? f.scheduledAt + 2 * HOUR < due : f.scheduledAt <= due));
   // copas entre clubes de la IA (modelo rápido)
   playAiCupFixtures(s, day, pending);
   // liga (todos) y copas del jugador, con el motor completo, en orden de horario

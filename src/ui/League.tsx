@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isLeague, LEAGUE_SIZE, promotionSpots, RELEGATION_SPOTS, table } from '../engine/career';
+import { isLeague, LEAGUE_SIZE, now, promotionSpots, RELEGATION_SPOTS, table } from '../engine/career';
 import { cupsUnlocked, type CupId } from '../engine/cups';
 import { CupView } from './Cups';
 import { NationalView } from './National';
@@ -40,7 +40,7 @@ function LeagueView() {
   const g = useGameState();
   const [tab, setTab] = useState<Tab>('table');
   const [round, setRound] = useState(() => Math.min(25, g.day));
-  const tbl = table(g);
+  const tbl = table(g, now(g));
 
 
   return (

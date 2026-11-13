@@ -636,3 +636,34 @@ describe('estrategia en vivo', () => {
     expect(suggest(sim, 0, 30, [0, 0]).map((s) => s.id)).toContain('long');
   });
 });
+
+describe('la fecha en vivo', () => {
+  it('a la hora del partido se juegan los de los demás y se ven en vivo; el tuyo espera', async () => {
+    const { sync, now: nowOf, table: tableOf, LIVE_SHOW_MS } = await import('../src/engine/career');
+    const { roundMatches } = await import('../src/engine/round');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'fixed', seed: 91 });
+    // la partida se suma a la temporada en curso: usamos la fecha de mañana
+    const r = Math.min(s.day + 1, 25);
+    const first = s.fixtures.filter((f) => f.comp === 'league' && f.round === r)[0];
+    // adelantar el reloj del juego a 1 minuto y medio después del comienzo de esa fecha
+    s.timeOffset += first.scheduledAt + 90_000 - nowOf(s);
+    sync(s);
+    // partidos de fechas anteriores ya jugados (cuentan en la tabla)
+    const playedBefore = 2 * s.fixtures.filter((f) => f.comp === 'league' && f.round < r && f.result).length;
+    const round = roundMatches(s);
+    const others = round.filter((m) => !m.mine);
+    const mine = round.find((m) => m.mine)!;
+    expect(others.every((m) => m.f.result)).toBe(true);
+    expect(others.every((m) => m.status === 'live' && m.minute > 20 && m.minute < 35)).toBe(true);
+    expect(mine.status).toBe('waiting');
+    // los goles que se ven son sólo los que ya pasaron
+    for (const m of others) expect(m.score[0] + m.score[1]).toBeLessThanOrEqual(m.f.result!.homeGoals + m.f.result!.awayGoals);
+    // la tabla no adelanta resultados de partidos en juego
+    expect(tableOf(s, nowOf(s)).reduce((x, row) => x + row.played, 0)).toBe(playedBefore);
+    // terminado el "vivo", se ven los resultados finales
+    s.timeOffset += LIVE_SHOW_MS;
+    const after = roundMatches(s).filter((m) => !m.mine);
+    expect(after.every((m) => m.status === 'final')).toBe(true);
+    expect(tableOf(s, nowOf(s)).reduce((x, row) => x + row.played, 0)).toBe(playedBefore + 12);
+  });
+});

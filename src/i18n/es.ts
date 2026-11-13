@@ -491,6 +491,14 @@ export const es = {
       booked: 'Tenés {n} amonestados y vas fuerte al cruce: bajá la intensidad.',
     },
   },
+  round: {
+    title: 'Fecha {n}',
+    hint: 'Tocá un partido para ver los goles',
+    liveNow: '{n} en vivo',
+    final: 'Final',
+    yours: 'Tu partido',
+    waiting: 'Miralo en vivo; si no, se juega solo a las {time}.',
+  },
   recovery: {
     rate: '+1 de condición cada {m} min (Centro médico nv {level})',
     short: '+1 cada {m} min',

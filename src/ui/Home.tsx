@@ -16,6 +16,7 @@ import { Resources } from './Resources';
 import { MyCalledPlayers, MyIntlMatches } from './National';
 import { FriendlyCard } from './Friendly';
 import { RecoveryInfo } from './Recovery';
+import { RoundCard } from './RoundCard';
 
 export function newsText(n: NewsItem): string {
   const p: Record<string, string | number> = { ...n.params };
@@ -50,7 +51,7 @@ export function Home() {
   const club = humanClub(g);
   const f = nextHumanFixture(g);
   const avail = matchAvailability(g);
-  const tbl = table(g);
+  const tbl = table(g, now(g));
   const myPos = tbl.findIndex((r) => r.clubId === club.id) + 1;
   const squad = squadOf(g, club.id);
   const injured = squad.filter((p) => p.injuryDays > 0).length;
@@ -129,6 +130,8 @@ export function Home() {
           </div>
         )}
       </div>
+
+      <RoundCard />
 
       {f && <PreMatchTips />}
 
