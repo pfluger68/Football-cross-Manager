@@ -7,6 +7,9 @@
  * Se carga sólo cuando se elige "3D" (three.js no entra en la descarga inicial).
  */
 import * as THREE from 'three';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { defaultKits, matchKits, readableOn } from '../engine/design';
 import { FORMATIONS } from '../engine/formations';
 import type { MatchSim, SimPlayer } from '../engine/match';
@@ -176,6 +179,80 @@ interface Figure {
   ring?: THREE.Mesh;
   phase: number;
   heading: number;
+  /** personaje con esqueleto y animaciones reales (si se pudo cargar el modelo) */
+  rig?: Rig;
+}
+
+interface Rig {
+  mixer: THREE.AnimationMixer;
+  idle: THREE.AnimationAction;
+  walk: THREE.AnimationAction;
+  run: THREE.AnimationAction;
+  bones: Record<'upL' | 'upR' | 'legL' | 'legR' | 'spine' | 'armL' | 'armR', THREE.Object3D>;
+  /** velocidad real en pantalla (m/s), suavizada */
+  v: number;
+  lx?: number;
+  lz?: number;
+}
+
+/** Uniforme pintado sobre el cuerpo del modelo según la altura de cada parte (pose de referencia). */
+function kitMaterial(kit: Kit, skin: string, joints: boolean, box: THREE.Box3) {
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: joints ? 0.5 : 0.7, metalness: 0 });
+  const uni = {
+    uShirt: { value: new THREE.Color(kit.primary) },
+    uTrim: { value: new THREE.Color(kit.secondary) },
+    uShorts: { value: new THREE.Color(kit.secondary) },
+    uSocks: { value: new THREE.Color(kit.primary) },
+    uSkin: { value: new THREE.Color(skin) },
+    uBoots: { value: new THREE.Color('#111827') },
+    uPattern: { value: ['plain', 'vstripes', 'hstripes', 'halves', 'sash', 'vneck'].indexOf(kit.pattern) },
+    uJoint: { value: joints ? 0.82 : 1 },
+    // la geometría puede venir comprimida: se trabaja en proporciones de la altura del modelo
+    uMinY: { value: box.min.y },
+    uH: { value: Math.max(1e-6, box.max.y - box.min.y) },
+    uCx: { value: (box.min.x + box.max.x) / 2 },
+  };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uni);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vBind;
+uniform vec3 uShirt; uniform vec3 uTrim; uniform vec3 uShorts; uniform vec3 uSocks; uniform vec3 uSkin; uniform vec3 uBoots;
+uniform int uPattern; uniform float uJoint; uniform float uMinY; uniform float uH; uniform float uCx;
+vec3 kitColor(vec3 p) {
+  // proporciones del cuerpo (0 = pies, 1 = cabeza), en pose de referencia (brazos abiertos)
+  float y = (p.y - uMinY) / uH; float x = (p.x - uCx) / uH; float ax = abs(x);
+  if (y > 0.835) return uSkin;                     // cuello y cabeza
+  if (ax > 0.19 && y > 0.66) return uSkin;         // antebrazos y manos
+  if (y > 0.565) {                                 // camiseta
+    vec3 c = uShirt;
+    if (uPattern == 1 && fract(x * 16.0) > 0.5) c = uTrim;
+    if (uPattern == 2 && fract(y * 18.0) > 0.5) c = uTrim;
+    if (uPattern == 3 && x > 0.0) c = uTrim;
+    if (uPattern == 4 && abs(x - (y - 0.69) * 0.9) < 0.028) c = uTrim;
+    if (ax > 0.155 && y > 0.66) c = uTrim;          // borde de la manga
+    if (y > 0.8 && ax < 0.045) c = uTrim;           // cuello
+    return c;
+  }
+  if (y > 0.365) return uShorts;                   // short
+  if (y > 0.28) return uSkin;                      // rodillas
+  if (y > 0.047) return uSocks;                    // medias
+  return uBoots;                                   // botines
+}`,
+      )
+      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( kitColor(vBind) * uJoint, opacity );');
+  };
+  return m;
+}
+
+let playerModel: Promise<GLTF | null> | null = null;
+/** Modelo de jugador con esqueleto y animaciones (se descarga sólo al usar la vista 3D). */
+function loadPlayerModel() {
+  if (!playerModel) playerModel = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${import.meta.env.BASE_URL}models/player.glb`).catch(() => null);
+  return playerModel;
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -285,6 +362,47 @@ function animateTouch(f: Figure, t: Touch, side: 1 | -1) {
     f.legR.rotation.x = -0.25 * dive;
     f.kneeL.rotation.x = 0.4 * dive;
   }
+}
+
+/**
+ * Jugador con esqueleto: mezcla las animaciones reales (parado, caminar, correr) según la velocidad
+ * con la que se lo ve moverse, y encima suma los gestos con la pelota (pase, remate, cabezazo...).
+ */
+function animateRig(f: Figure, rg: Rig, touch: Touch | null, side: 1 | -1, dt: number) {
+  const p = f.root.position;
+  if (rg.lx !== undefined && rg.lz !== undefined && dt > 0) {
+    const v = Math.hypot(p.x - rg.lx, p.z - rg.lz) / dt;
+    rg.v += (Math.min(v, 14) - rg.v) * Math.min(1, dt * 6);
+  }
+  rg.lx = p.x;
+  rg.lz = p.z;
+  const v = rg.v;
+  const wRun = clamp01((v - 2.4) / 2.6);
+  const wWalk = clamp01(v / 1.2) * (1 - wRun);
+  rg.run.setEffectiveWeight(wRun);
+  rg.walk.setEffectiveWeight(wWalk);
+  rg.idle.setEffectiveWeight(1 - wRun - wWalk);
+  rg.run.timeScale = Math.max(0.7, Math.min(2.2, v / 5.5));
+  rg.walk.timeScale = Math.max(0.6, Math.min(1.8, v / 1.4));
+  rg.mixer.update(dt);
+  f.phase = (rg.run.time / rg.run.getClip().duration) * Math.PI * 2;
+  // gestos con la pelota, sumados a la animación
+  for (const o of [f.legL, f.legR, f.kneeL, f.kneeR, f.armL, f.armR, f.torso]) o.rotation.set(0, 0, 0);
+  f.body.position.set(0, 0, 0);
+  f.body.rotation.set(0, 0, 0);
+  if (!touch) return;
+  animateTouch(f, touch, side);
+  const b = rg.bones;
+  b.upL.rotateX(f.legL.rotation.x);
+  b.upR.rotateX(f.legR.rotation.x);
+  b.legL.rotateX(f.kneeL.rotation.x);
+  b.legR.rotateX(f.kneeR.rotation.x);
+  b.spine.rotateX(f.torso.rotation.x);
+  b.spine.rotateY(f.torso.rotation.y);
+  b.armL.rotateZ(f.armL.rotation.z - 0.1);
+  b.armR.rotateZ(f.armR.rotation.z + 0.1);
+  b.armL.rotateX(f.armL.rotation.x);
+  b.armR.rotateX(f.armR.rotation.x);
 }
 
 export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClubId: string) {
@@ -414,7 +532,46 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   };
   const HAIR = ['#1f1b16', '#3b2a1a', '#6b4423', '#b8860b', '#111111', '#7a5230'];
   /** Arma el cuerpo de un jugador (o del árbitro) con su ropa. */
-  const makeBody = (kit: Kit, num: number, id: string, height: number): Figure => {
+  let gltf: GLTF | null = null;
+  const makeBody = (kit: Kit, num: number, id: string, height: number): Figure => (gltf ? makeRig(gltf, kit, id, height) : makeSimple(kit, num, id, height));
+  /** Jugador con esqueleto: animaciones reales de parado, caminar y correr, más los gestos con la pelota. */
+  const makeRig = (g: GLTF, kit: Kit, id: string, height: number): Figure => {
+    const model = cloneSkinned(g.scene);
+    model.scale.setScalar(1.3 * (height / 180));
+    const skin = SKIN[hash(id) % SKIN.length];
+    model.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isSkinnedMesh) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      m.material = kitMaterial(kit, skin, m.name.includes('Joints'), m.geometry.boundingBox!);
+      m.castShadow = true;
+      m.frustumCulled = false;
+    });
+    const body = new THREE.Group();
+    body.add(model);
+    const root = new THREE.Group();
+    root.add(body);
+    const mixer = new THREE.AnimationMixer(model);
+    const clip = (n: string) => g.animations.find((a) => a.name === n)!;
+    const act = (n: string, w: number) => {
+      const a = mixer.clipAction(clip(n));
+      a.play();
+      a.setEffectiveWeight(w);
+      a.time = (hash(id + n) % 100) / 100 * clip(n).duration;
+      return a;
+    };
+    const bone = (n: string) => model.getObjectByName(`mixamorig${n}`) ?? new THREE.Object3D();
+    const proxy = () => new THREE.Object3D();
+    return {
+      root, body, legL: proxy(), legR: proxy(), kneeL: proxy(), kneeR: proxy(), armL: proxy(), armR: proxy(), torso: proxy(),
+      phase: hash(id) % 7, heading: 0,
+      rig: {
+        mixer, idle: act('idle', 1), walk: act('walk', 0), run: act('run', 0), v: 0,
+        bones: { upL: bone('LeftUpLeg'), upR: bone('RightUpLeg'), legL: bone('LeftLeg'), legR: bone('RightLeg'), spine: bone('Spine1'), armL: bone('LeftArm'), armR: bone('RightArm') },
+      },
+    };
+  };
+  const makeSimple = (kit: Kit, num: number, id: string, height: number): Figure => {
     const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, ...o });
     const shirt = std({ map: shirtTexture(kit, num) });
     const sleeve = std({ color: kit.primary });
@@ -530,9 +687,25 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   let holderFor: SimPlayer | null = null;
 
   // árbitro: sigue la jugada a unos metros, en diagonal (no interviene en la simulación)
-  const referee = makeBody({ pattern: 'plain', primary: '#facc15', secondary: '#111827', number: '#111827' }, 0, 'arbitro', 178);
+  const REF_KIT: Kit = { pattern: 'plain', primary: '#facc15', secondary: '#111827', number: '#111827' };
+  let referee = makeBody(REF_KIT, 0, 'arbitro', 178);
   referee.root.position.set(0, 0, 10);
   scene.add(referee.root);
+
+  // cuando termina de bajar el modelo con esqueleto, los jugadores se rearman con él
+  let disposed = false;
+  loadPlayerModel().then((g) => {
+    if (!g || disposed) return;
+    gltf = g;
+    for (const f of figures.values()) scene.remove(f.root);
+    figures.clear();
+    const at = referee.root.position.clone();
+    scene.remove(referee.root);
+    referee = makeBody(REF_KIT, 0, 'arbitro', 178);
+    referee.root.position.copy(at);
+    scene.add(referee.root);
+    holderFor = null;
+  });
   const moveReferee = (bx: number, bz: number, dt: number) => {
     const r = referee.root.position;
     const tx = THREE.MathUtils.clamp(bx * 0.8, -44, 44);
@@ -552,6 +725,10 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     while (d < -Math.PI) d += Math.PI * 2;
     referee.heading += d * Math.min(1, dt * 5);
     referee.root.rotation.y = referee.heading;
+    if (referee.rig) {
+      animateRig(referee, referee.rig, null, 1, dt);
+      return;
+    }
     const run = Math.min(1, v / 7);
     referee.phase += dt * (3 + run * 9);
     const sw = Math.sin(referee.phase) * (0.12 + run * 0.7);
@@ -621,32 +798,36 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
         while (d < -Math.PI) d += Math.PI * 2;
         fig.heading += d * Math.min(1, dt * (touch ? 14 : 6));
         fig.root.rotation.y = fig.heading;
-        const run = Math.min(1, speed / 6);
-        fig.phase += dt * (3 + run * 9);
-        const sw = Math.sin(fig.phase) * (0.15 + run * 0.75);
-        fig.legL.rotation.x = sw;
-        fig.legR.rotation.x = -sw;
-        // la rodilla se dobla cuando la pierna va hacia atrás
-        fig.kneeL.rotation.x = Math.max(0, -Math.sin(fig.phase)) * (0.25 + run * 1.1);
-        fig.kneeR.rotation.x = Math.max(0, Math.sin(fig.phase)) * (0.25 + run * 1.1);
-        // brazos que acompañan la zancada (más amplios al correr)
-        fig.armL.rotation.x = -sw * 1.05;
-        fig.armR.rotation.x = sw * 1.05;
-        fig.armL.rotation.z = 0.1 + run * 0.12;
-        fig.armR.rotation.z = -0.1 - run * 0.12;
-        // al correr: cuerpo inclinado hacia adelante, hombros que giran y un pequeño rebote
-        fig.torso.rotation.x = run * 0.22;
-        fig.torso.rotation.y = Math.sin(fig.phase) * 0.16 * run;
-        fig.body.rotation.set(0, 0, 0);
-        fig.body.position.set(0, Math.abs(Math.sin(fig.phase)) * 0.08 * run, 0);
-        if (touch) {
-          // el arquero se tira hacia el lado de la pelota (mirando al que remata)
+        // el arquero se tira hacia el lado de la pelota (mirando al que remata)
+        const side: 1 | -1 = (() => {
+          if (!touch) return 1;
           const vx = wx(touch.to[0]) - fig.root.position.x;
           const vz = wz(touch.to[1]) - fig.root.position.z;
-          const lateral = vx * Math.cos(fig.heading) - vz * Math.sin(fig.heading);
-          animateTouch(fig, touch, lateral >= 0 ? 1 : -1);
+          return vx * Math.cos(fig.heading) - vz * Math.sin(fig.heading) >= 0 ? 1 : -1;
+        })();
+        if (fig.rig) animateRig(fig, fig.rig, touch, side, dt);
+        else {
+          const run = Math.min(1, speed / 6);
+          fig.phase += dt * (3 + run * 9);
+          const sw = Math.sin(fig.phase) * (0.15 + run * 0.75);
+          fig.legL.rotation.x = sw;
+          fig.legR.rotation.x = -sw;
+          // la rodilla se dobla cuando la pierna va hacia atrás
+          fig.kneeL.rotation.x = Math.max(0, -Math.sin(fig.phase)) * (0.25 + run * 1.1);
+          fig.kneeR.rotation.x = Math.max(0, Math.sin(fig.phase)) * (0.25 + run * 1.1);
+          // brazos que acompañan la zancada (más amplios al correr)
+          fig.armL.rotation.x = -sw * 1.05;
+          fig.armR.rotation.x = sw * 1.05;
+          fig.armL.rotation.z = 0.1 + run * 0.12;
+          fig.armR.rotation.z = -0.1 - run * 0.12;
+          // al correr: cuerpo inclinado hacia adelante, hombros que giran y un pequeño rebote
+          fig.torso.rotation.x = run * 0.22;
+          fig.torso.rotation.y = Math.sin(fig.phase) * 0.16 * run;
+          fig.body.rotation.set(0, 0, 0);
+          fig.body.position.set(0, Math.abs(Math.sin(fig.phase)) * 0.08 * run, 0);
+          if (touch) animateTouch(fig, touch, side);
         }
-        else if (view.holder === sp && view.ball[2] < 0.6) {
+        if (!touch && view.holder === sp && view.ball[2] < 0.6) {
           // conducción: la pelota va pegada al pie, con toques al ritmo de la zancada
           const step = 0.55 + 0.3 * Math.abs(Math.sin(fig.phase));
           dribble = [fig.root.position.x + Math.sin(fig.heading) * step, 0.02, fig.root.position.z + Math.cos(fig.heading) * step];
@@ -734,6 +915,7 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   }
 
   function dispose() {
+    disposed = true;
     ro.disconnect();
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
