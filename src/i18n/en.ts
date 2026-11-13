@@ -506,6 +506,14 @@ export const en: Dict = {
     fix: 'Pick the best XI',
     autoDone: 'Best available XI picked (rested and in position).',
   },
+  ff: {
+    momentum: 'Momentum',
+    media: 'Rating {n}',
+    rating: 'Match rating {n}',
+    saves: '{s} saves from {n} shots on target',
+    cond: 'Energy {n}%: consider a sub',
+    cards: { star: 'Player of the match', keeper: 'Goalkeeper', tired: 'Your most tired player' },
+  },
   recovery: {
     rate: '+1 condition every {m} min (Medical center lv {level})',
     short: '+1 every {m} min',

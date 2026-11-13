@@ -11,6 +11,7 @@ import { Bar, Crest, Pos, Seg, Tabs } from './common';
 import { TacticsControls } from './TacticsControls';
 import { Broadcast, type Kick, type Pace, type PitchView } from './broadcast';
 import { StrategyPanel } from './Strategy';
+import { FFBoard } from './FFBoard';
 import { MatchList } from './RoundCard';
 import { siblingMatches } from '../engine/round';
 
@@ -215,10 +216,13 @@ export function MatchScreen() {
             )}
             {speed === 'tv' && !b.replay && !shown.done && shown.danger && <div className="tv-badge danger">🔥 {t('match.danger')}</div>}
             {speed === 'hl' && !b.replay && !shown.done && b.fastForward < 0.1 && <div className="tv-badge danger">⭐ {t('match.highlights')}</div>}
-            {speed === 'hl' && !b.replay && !shown.done && b.fastForward > 0.05 && (
-              <div className="tv-ff" style={{ opacity: Math.min(1, b.fastForward * 1.4) }}>
+            {speed === 'hl' && !b.replay && !shown.done && b.fastForward > 0.05 && b.fastForward <= 0.35 && (
+              <div className="tv-ff" style={{ opacity: Math.min(1, b.fastForward * 2.5) }}>
                 <span>⏩ {minute}'</span>
               </div>
+            )}
+            {speed === 'hl' && !b.replay && !shown.done && b.fastForward > 0.35 && (
+              <FFBoard sim={sim} minute={minute} momentum={b.momentum()} humanSide={humanSide} opacity={Math.min(1, (b.fastForward - 0.35) / 0.3)} events={shown.events} />
             )}
             {b.notice && b.notice.until > now && (
               <div className="tv-goal">
@@ -235,7 +239,7 @@ export function MatchScreen() {
                 </span>
               </div>
             )}
-            {cap && !cap.goal && !shown.kicks && !b.replay && (
+            {cap && !cap.goal && !shown.kicks && !b.replay && !(speed === 'hl' && b.fastForward > 0.35) && (
               <div key={cap.until} className="tv-caption" style={{ borderLeftColor: cap.side === 0 ? kitsFor(sim).home.primary : kitsFor(sim).away.primary }}>
                 <span className="m">{cap.minute}'</span>
                 <span>{cap.icon}</span>

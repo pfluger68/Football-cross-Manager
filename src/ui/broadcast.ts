@@ -104,6 +104,8 @@ interface Frame {
   /** cantidad de eventos del relato hasta este cuadro */
   ev: number;
   danger: boolean;
+  /** equipo con la pelota */
+  poss?: 0 | 1;
   /** hubo una ocasión (remate, atajada, gol...) */
   chance: boolean;
   /** cuadro de la pelota entrando al arco */
@@ -214,7 +216,7 @@ export class Broadcast {
     const s = this.sim;
     const pos = new Map<SimPlayer, [number, number]>();
     for (const tm of s.teams) for (const sp of tm.slots) if (sp?.onPitch) pos.set(sp, [sp.x, sp.y]);
-    return { tick: s.tick, pos, ball: [s.ballX, s.ballY, ballHeight(s)], holder: s.holder, ev, danger: isDanger(s), chance, cut };
+    return { tick: s.tick, pos, ball: [s.ballX, s.ballY, ballHeight(s)], holder: s.holder, ev, danger: isDanger(s), chance, cut, poss: s.possession };
   }
 
   private canStep() {
@@ -583,6 +585,8 @@ export class Broadcast {
       playFrom = Math.min(playFrom, i - PRE);
     }
     const brake = this.rate * 0.3; // cuadros que se recorren mientras frena
+    // el partido arranca a velocidad normal (saque del medio y primeros segundos)
+    if (this.frames[h]?.tick < 12) this.playUntil = Math.max(this.playUntil, 6);
     const playing = this.head <= this.playUntil && (this.head >= playFrom - brake || playFrom === Infinity);
     // si la transmisión viene atrasada respecto del presupuesto, las jugadas van un poco más rápido
     const f = this.current();
@@ -594,6 +598,24 @@ export class Broadcast {
     const k = target < this.rate ? 7 : 1.6;
     this.rate += (target - this.rate) * Math.min(1, real * k);
     this.head += real * this.rate;
+  }
+
+  /**
+   * Dominio de los últimos minutos (0 a 1 para el local): quién viene llegando con peligro
+   * y quién tiene la pelota, en los últimos ~5 minutos mostrados.
+   */
+  momentum(): number {
+    const cur = Math.floor(this.head);
+    let home = 0;
+    let total = 0;
+    for (let i = Math.max(0, cur - 150); i <= Math.min(cur, this.last); i++) {
+      const f = this.frames[i];
+      if (f.poss === undefined) continue;
+      const w = f.danger ? 3 : 1;
+      total += w;
+      if (f.poss === 0) home += w;
+    }
+    return total ? home / total : 0.5;
   }
 
   /** Intensidad del avance rápido (0 = jugada, 1 = avance rápido a fondo), para el efecto visual. */

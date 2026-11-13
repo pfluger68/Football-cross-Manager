@@ -504,6 +504,14 @@ export const es = {
     fix: 'Armar el mejor once',
     autoDone: 'Armé el mejor once disponible (descansados y en su puesto).',
   },
+  ff: {
+    momentum: 'Dominio',
+    media: 'Media {n}',
+    rating: 'Valoración {n}',
+    saves: '{s} atajadas de {n} remates al arco',
+    cond: 'Energía {n}%: considerá un cambio',
+    cards: { star: 'Figura del partido', keeper: 'Arquero', tired: 'Tu jugador más cansado' },
+  },
   recovery: {
     rate: '+1 de condición cada {m} min (Centro médico nv {level})',
     short: '+1 cada {m} min',
