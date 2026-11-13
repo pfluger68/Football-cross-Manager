@@ -52,6 +52,8 @@ export function injuryRiskPerMinute(cond: number): number {
 }
 /** Cuánto pesa la diferencia de calidad (1 = todo, 0 = nada). */
 export const SKILL_COMPRESSION = 0.5;
+/** Factor de definición: qué fracción de las chances esperadas termina en gol (calibrado a ~2,7 goles por partido). */
+export const GOAL_FINISH = 0.72;
 
 export type MatchEventType =
   | 'kickoff' | 'goal' | 'penaltyGoal' | 'penaltyMiss' | 'save' | 'miss' | 'blocked' | 'bigChanceMiss'
@@ -1180,7 +1182,8 @@ export class MatchSim {
     const gk = this.gk(opp);
     const gkQ = gk ? (this.skill(gk, 'reflexes') * 0.6 + this.skill(gk, 'handling') * 0.25 + this.skill(gk, 'positioning') * 0.15) : 20;
     const gkFactor = clamp(1.08 - gkQ / 200, 0.6, 1.05);
-    const pGoal = clamp(xg * gkFactor, 0.002, 0.85);
+    // GOAL_FINISH: calibra cuántos remates terminan en gol (~2,7 goles por partido, como el fútbol real)
+    const pGoal = clamp(xg * gkFactor * GOAL_FINISH, 0.002, 0.85);
     const pOnTarget = clamp(0.32 + xg * 1.1 + finishing / 400, 0.2, 0.92);
 
     if (this.rng.chance(pGoal)) {

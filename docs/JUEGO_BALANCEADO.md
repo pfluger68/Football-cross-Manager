@@ -53,16 +53,17 @@ Se corre con `npm run audit` (200-300 partidos por escenario) y `npm run balance
 
 | Qué se mide | Resultado | ¿Equilibrado? |
 |---|---|---|
-| Ventaja de local (equipos iguales) | local gana 46%, empata 25%, pierde 30% | Sí (parecido al fútbol real) |
-| Calidad +3 / +6 / +10 de media | gana 47% / 55% / 65% | Sí: pesa, pero no decide todo |
-| Ciclo táctico (usar la contra del rival) | +12 a +26 puntos de diferencia a favor | Sí: la táctica importa |
-| Estrategias de un toque vs rival equilibrado | entre 34% y 48% de victorias | Sí: ninguna domina |
-| Asistente en vivo | pierde 8 puntos menos de partidos | Sí: ayuda sin decidir |
-| Llaves empatadas | alargue 24%, penales 10% | Sí (como el fútbol real) |
+| Ventaja de local (equipos iguales) | local gana 40%, empata 31%, pierde 29% | Sí (parecido al fútbol real) |
+| Calidad +3 / +6 / +10 de media | gana 49% / 49% / 61% | Sí: pesa, pero no decide todo |
+| Ciclo táctico (usar la contra del rival) | +13 a +22 puntos de diferencia a favor | Sí: la táctica importa |
+| Estrategias de un toque vs rival equilibrado | entre 28% y 45% de victorias | Sí: ninguna domina |
+| Asistente en vivo | gana 3 puntos más de partidos | Sí: ayuda sin decidir |
+| Llaves empatadas | alargue 25%, penales 13% | Sí (como el fútbol real) |
+| Goles por partido | 2,6 a 2,8 (empates 25-27%, ~25 remates) | Sí (como el fútbol real) |
 | Campeón de todo vs 7º de la división siguiente | Div 1: 1,2-1,5× · Div 4: 2,6-2,8× | Sí (tope buscado: ~3×) |
 | Academia de Estrategas | sin cansancio, dinero ni puntos | Sí: sólo orgullo y aprendizaje |
 | Mercado (subastas cada ~30 s) | para ganar hay que superar el máximo oculto de la IA (0,55-1,35× el valor) | Sí: no hay compras regaladas |
 
 Para tener en cuenta: un equipo que no toca su táctica pierde más seguido contra la IA que se adapta
-(34% G · 47% P contra un rival que presiona). Es intencional: el mánager que se adapta gana; cuando no
+(34% G · 41% P contra un rival que presiona). Es intencional: el mánager que se adapta gana; cuando no
 mirás el partido, tu equipo también se adapta solo.
