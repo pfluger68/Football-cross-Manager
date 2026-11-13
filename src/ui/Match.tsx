@@ -176,8 +176,6 @@ export function MatchScreen() {
   const othersLive = others.filter((m) => m.status === 'live').length;
   const minute = shown.minute;
   const isHalf = paused && halfShown && sim.tick === HALF_TICK && !sim.finished;
-  // partido en vivo contra un amigo: nadie puede pausar ni saltar (el otro quedaría esperando)
-  const isOnline = controls.has(sim);
 
   return (
     <div className="main" style={{ maxWidth: 1400 }}>
@@ -268,7 +266,8 @@ export function MatchScreen() {
             <div className="row wrap">
               <Seg value={mode} onChange={setMode} options={[{ v: '2d' as const, label: '2D' }, { v: '3d' as const, label: '3D' }]} />
               <Seg value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ v: s.v, label: s.v === 'hl' ? `⭐ ${t('match.hlShort')}` : s.label }))} />
-              {!shown.done && (!isOnline || isHalf) && (
+              {/* los partidos no se pausan ni se saltan: sólo se sigue desde el entretiempo */}
+              {!shown.done && isHalf && (
                 <button
                   className="btn sm"
                   onClick={() => {
@@ -283,9 +282,7 @@ export function MatchScreen() {
                 </button>
               )}
             </div>
-            {!shown.done ? (
-              !isOnline && <button className="btn sm ghost" onClick={() => { b.skipToEnd(); setPaused(false); setUi((x) => x + 1); }}>⏭ {t('match.skip')}</button>
-            ) : (
+            {shown.done && (
               <button className="btn primary" onClick={finishLive}>{practice ? `🏠 ${t('tutorial.backHome')}` : intlLive ? `🌍 ${t('match.continueAfter')}` : `📋 ${t('match.report')}`}</button>
             )}
           </div>
