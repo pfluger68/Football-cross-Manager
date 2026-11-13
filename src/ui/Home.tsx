@@ -47,9 +47,8 @@ export function newsText(n: NewsItem): string {
 
 export function Home() {
   const g = useGameState();
-  const { go, startLive, quickSim, mutate } = useGame.getState();
+  const { go, startLive, mutate } = useGame.getState();
   useTicker(1000);
-  const [busy, setBusy] = useState(false);
   const club = humanClub(g);
   const f = nextHumanFixture(g);
   const avail = matchAvailability(g);
@@ -92,19 +91,6 @@ export function Home() {
               {avail === 'ready' && (
                 <>
                   <button className="btn primary lg" onClick={() => startLive()}>▶ {t('home.playLive')}</button>
-                  <button
-                    className="btn lg"
-                    disabled={busy}
-                    onClick={() => {
-                      setBusy(true);
-                      window.setTimeout(() => {
-                        quickSim();
-                        setBusy(false);
-                      }, 30);
-                    }}
-                  >
-                    ⏩ {t('home.simulate')}
-                  </button>
                   <button className="btn lg ghost" onClick={() => go('tactics')}>{t('nav.tactics')}</button>
                 </>
               )}

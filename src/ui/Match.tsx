@@ -22,9 +22,6 @@ type Renderer3D = { render: (v: PitchView, humanSide: 0 | 1) => void; dispose: (
 const SPEEDS: { v: Pace; label: string }[] = [
   { v: 'hl', label: '⭐' },
   { v: 'tv', label: '📺 TV' },
-  { v: 2, label: '2x' },
-  { v: 4, label: '4x' },
-  { v: 8, label: '8x' },
 ];
 
 // dimensiones del lienzo (1 px = 10 cm)

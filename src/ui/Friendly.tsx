@@ -68,7 +68,6 @@ export function FriendlyCard() {
           ))}
         </select>
         <button className="btn primary sm" onClick={() => startFriendly({ kind: 'club', id: opp }, true)}>▶ {t('home.playLive')}</button>
-        <button className="btn sm" onClick={() => startFriendly({ kind: 'club', id: opp }, false)}>⏩ {t('home.simulate')}</button>
       </div>
       {tired > 0 && <div className="tiny warn" style={{ marginTop: 6 }}>⚠️ {t('friendly.tired', { n: tired })}</div>}
       <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '14px 0' }} />
@@ -144,7 +143,6 @@ function FriendsList() {
                 <button className="btn sm accent" title={t('live.challengeLive')} onClick={() => challengeLive(f.id)}>⚔️ {t('live.live')}</button>
               )}
               <button className="btn sm primary" title={t('home.playLive')} onClick={() => startFriendly({ kind: 'challenge', team: f.team }, true)}>▶</button>
-              <button className="btn sm" title={t('home.simulate')} onClick={() => startFriendly({ kind: 'challenge', team: f.team }, false)}>⏩</button>
               <button
                 className="btn sm ghost"
                 title={t('friends.remove')}
@@ -180,7 +178,6 @@ export function ChallengeModal() {
         <div className="tiny good">👥 {t('friends.willAdd')}</div>
         <div className="row wrap" style={{ justifyContent: 'center' }}>
           <button className="btn primary" onClick={() => startFriendly({ kind: 'challenge', team: ct }, true)}>▶ {t('home.playLive')}</button>
-          <button className="btn" onClick={() => startFriendly({ kind: 'challenge', team: ct }, false)}>⏩ {t('home.simulate')}</button>
           <button className="btn ghost" onClick={() => setPendingChallenge(null)}>{t('friendly.decline')}</button>
         </div>
       </div>
