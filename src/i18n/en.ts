@@ -806,6 +806,8 @@ export const en: Dict = {
   match: {
     replay: 'Replay',
     others: 'Other matches',
+    secondHalfIn: 'Second half starts in {n} s.',
+    holdHalf: 'Wait',
     goalWord: 'GOAL',
     assistBy: 'Assist by {name}',
     highlights: 'Key chances',

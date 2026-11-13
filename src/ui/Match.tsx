@@ -28,6 +28,8 @@ const SPEEDS: { v: Pace; label: string }[] = [
 
 // dimensiones del lienzo (1 px = 10 cm)
 const PAD = 26;
+/** espera del entretiempo antes de que arranque solo el segundo tiempo */
+const HALF_AUTO_MS = 10_000;
 const W = 1050;
 const H = 680;
 
@@ -59,6 +61,8 @@ export function MatchScreen() {
   if (sim && (!tv.current || tv.current.sim !== sim)) tv.current = new Broadcast(sim);
   const [paused, setPaused] = useState(false);
   const [halfShown, setHalfShown] = useState(false);
+  // entretiempo: el segundo tiempo arranca solo a los pocos segundos (salvo que el mánager pida esperar)
+  const halfAuto = useRef<{ at: number; hold: boolean } | null>(null);
   const [, setUi] = useState(0);
   const [tab, setTab] = useState<'feed' | 'stats' | 'changes' | 'others'>('feed');
   const liveFixtureId = useGame((s) => s.liveFixtureId);
@@ -98,6 +102,13 @@ export function MatchScreen() {
         setPaused(true);
         setHalfShown(true);
         setTab('changes');
+        halfAuto.current = { at: ts + HALF_AUTO_MS, hold: false };
+      }
+      // se cumplió la espera del entretiempo: arranca el segundo tiempo
+      if (halfAuto.current && !halfAuto.current.hold && ts >= halfAuto.current.at) {
+        halfAuto.current = null;
+        b.resumeHalf();
+        setPaused(false);
       }
       const view = b.view();
       if (r3d.current) r3d.current.render(view, humanSide);
@@ -258,7 +269,10 @@ export function MatchScreen() {
                 <button
                   className="btn sm"
                   onClick={() => {
-                    if (isHalf) b.resumeHalf();
+                    if (isHalf) {
+                      b.resumeHalf();
+                      halfAuto.current = null;
+                    }
                     setPaused(!paused);
                   }}
                 >
@@ -272,7 +286,19 @@ export function MatchScreen() {
               <button className="btn primary" onClick={finishLive}>{practice ? `🏠 ${t('tutorial.backHome')}` : intlLive ? `🌍 ${t('match.continueAfter')}` : `📋 ${t('match.report')}`}</button>
             )}
           </div>
-          {isHalf && !intlLive && <div className="card flat small" style={{ borderColor: 'var(--accent3)' }}>☕ {t('match.halftimeTip')}</div>}
+          {isHalf && (
+            <div className="card flat small row between wrap" style={{ borderColor: 'var(--accent3)', gap: 8 }}>
+              <span>
+                ☕ {!intlLive && t('match.halftimeTip')}{' '}
+                {halfAuto.current && !halfAuto.current.hold && (
+                  <b>{t('match.secondHalfIn', { n: Math.max(0, Math.ceil((halfAuto.current.at - now) / 1000)) })}</b>
+                )}
+              </span>
+              {halfAuto.current && !halfAuto.current.hold && (
+                <button className="btn sm ghost" onClick={() => { if (halfAuto.current) halfAuto.current.hold = true; setUi((x) => x + 1); }}>⏸ {t('match.holdHalf')}</button>
+              )}
+            </div>
+          )}
           {!intlLive && !shown.done && (
             <StrategyPanel sim={sim} side={humanSide} minute={minute} score={shown.score} onChange={() => setUi((x) => x + 1)} onSubs={() => setTab('changes')} />
           )}

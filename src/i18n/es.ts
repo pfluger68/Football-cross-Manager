@@ -804,6 +804,8 @@ export const es = {
   match: {
     replay: 'Repetición',
     others: 'Otros partidos',
+    secondHalfIn: 'El segundo tiempo arranca en {n} s.',
+    holdHalf: 'Esperar',
     goalWord: 'GOL',
     assistBy: 'Asistencia de {name}',
     highlights: 'Jugadas de peligro',
