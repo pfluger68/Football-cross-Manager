@@ -5,7 +5,8 @@ import {
 } from '../engine/career';
 import { legacyHeight } from '../engine/player';
 import type { Player, Tactics } from '../engine/types';
-import { addFriend } from '../engine/friends';
+import { addFriend, friendId as friendIdOf, officialBusy } from '../engine/friends';
+import type { OnlineMatch } from '../net/onlineMatch';
 import { ACADEMY, createAcademyMatch, recordAcademy, type AcademyOutcome } from '../engine/academy';
 import { setLang, t } from '../i18n';
 import { MatchSim } from '../engine/match';
@@ -20,7 +21,16 @@ import { defaultCrest, defaultKits } from '../engine/design';
 import { cloudEnabled, supabase } from '../cloud/client';
 import { deleteCloudSave, fetchCloudSave, uploadSave } from '../cloud/saves';
 
-const SAVE_KEY = 'fcm-save-v1';
+/** Perfil de pruebas (?perfil=b): permite tener dos partidas en el mismo navegador para probar desafíos en vivo. */
+export function devProfile(): string {
+  try {
+    const p = new URLSearchParams(window.location.search).get('perfil');
+    return p && /^[a-z0-9]{1,8}$/i.test(p) && new URLSearchParams(window.location.search).get('modo') === 'pruebas' ? p : '';
+  } catch {
+    return '';
+  }
+}
+const SAVE_KEY = `fcm-save-v1${devProfile() ? `-${devProfile()}` : ''}`;
 const OFFLINE_KEY = 'fcm-offline';
 const DEV_KEY = 'fcm-dev';
 
@@ -92,6 +102,12 @@ interface Store {
   intlLiveId: string | null;
   /** Amistoso o desafío en curso. */
   friendly: { challenge?: ChallengeTeam } | null;
+  /** desafíos en vivo entre amigos */
+  invite: { from: string; mid: string; team: ChallengeTeam; seed: number } | null;
+  outgoing: { to: string; mid: string; friendId: string; mine: ChallengeTeam; seed: number } | null;
+  /** propuesta de horario (por un partido oficial) o rival que no respondió */
+  proposal: { friendId: string; at: number; reason: 'me' | 'them' | 'noAnswer'; fixtureAt?: number } | null;
+  online: OnlineMatch | null;
   /** partido de la Academia en curso y su resultado (para el informe) */
   academyRun: { rivalId: string } | null;
   academyResult: (AcademyOutcome & { rivalId: string }) | null;
@@ -240,6 +256,10 @@ export const useGame = create<Store>((set, get) => ({
   friendly: null,
   academyRun: null,
   academyResult: null,
+  invite: null,
+  outgoing: null,
+  proposal: null,
+  online: null,
   pendingChallenge: null,
   toasts: [],
   user: null,
@@ -388,6 +408,13 @@ export const useGame = create<Store>((set, get) => ({
   startFriendly(opp, live) {
     const g = get().game;
     if (!g) return;
+    // los partidos oficiales tienen prioridad: no se juegan amistosos ni desafíos pegados a uno
+    const busy = officialBusy(g);
+    if (busy) {
+      const friendId = opp.kind === 'challenge' ? friendIdOf(opp.team) : '';
+      set({ proposal: { friendId, at: busy.from, reason: 'me', fixtureAt: busy.fixture.scheduledAt }, pendingChallenge: null });
+      return;
+    }
     ensureValidLineup(g);
     const sim = createFriendly(g, opp, live);
     const friendly = { challenge: opp.kind === 'challenge' ? opp.team : undefined };
@@ -443,6 +470,8 @@ export const useGame = create<Store>((set, get) => ({
     }
     const fr = get().friendly;
     if (fr && g && live) {
+      get().online?.dispose();
+      if (get().online) set({ online: null });
       live.runToEnd();
       applyFriendly(g, live, live.result(), fr.challenge);
       celebrate(g);

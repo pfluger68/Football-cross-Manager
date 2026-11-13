@@ -4,7 +4,8 @@
  * equipo (la del link que te mandó). Al desafiarlo, su equipo lo dirige la IA con su táctica, y los
  * efectos del partido (cansancio, moral, lesiones) los sufre sólo TU equipo.
  */
-import { humanClub, type GameState } from './career';
+import { HOUR, humanClub, now, type GameState } from './career';
+import type { Fixture } from './types';
 import type { ChallengeTeam } from './friendly';
 
 export interface Friend {
@@ -61,4 +62,55 @@ export function codeFromText(text: string): string {
   const i = s.indexOf('#desafio=');
   const raw = i >= 0 ? s.slice(i + '#desafio='.length) : s;
   return raw.split(/[\s&]/)[0];
+}
+
+// ------------------------------------------------------------------ horarios: primero los partidos oficiales
+
+/** No se juegan desafíos si falta menos de esto para un partido oficial (o si se está jugando). */
+export const BUSY_BEFORE_MS = 15 * 60_000;
+/** Después del partido oficial, el desafío se propone con este margen. */
+export const AFTER_OFFICIAL_MS = 15 * 60_000;
+
+/**
+ * ¿Hay un partido oficial (liga o copa) muy cerca o en juego? Devuelve el partido y a partir de qué hora
+ * se puede jugar un desafío (redondeado a 5 minutos). Los partidos oficiales siempre tienen prioridad.
+ */
+export function officialBusy(s: GameState, at = now(s)): { fixture: Fixture; from: number } | null {
+  if (s.scheduleMode !== 'fixed') return null;
+  const h = s.humanClubId;
+  const mine = s.fixtures.filter((f) => !f.result && (f.homeId === h || f.awayId === h)).sort((a, b) => a.scheduledAt - b.scheduledAt);
+  let t = at;
+  let hit: Fixture | null = null;
+  for (const f of mine) {
+    // muy cerca de empezar, o ya empezó y todavía no se jugó (se juega solo 2 horas después)
+    if (f.scheduledAt - t < BUSY_BEFORE_MS && f.scheduledAt + 2 * HOUR > t) {
+      hit = hit ?? f;
+      t = Math.max(t, f.scheduledAt + AFTER_OFFICIAL_MS);
+    }
+  }
+  if (!hit) return null;
+  const step = 5 * 60_000;
+  return { fixture: hit, from: Math.ceil(t / step) * step };
+}
+
+/** Desafío programado para más tarde (por un partido oficial). */
+export interface ChallengePlan {
+  id: string;
+  friendId: string;
+  at: number;
+}
+
+export function plansOf(s: GameState): ChallengePlan[] {
+  if (!s.challengePlans) s.challengePlans = [];
+  return s.challengePlans;
+}
+
+export function planChallenge(s: GameState, friendId: string, at: number) {
+  const list = plansOf(s).filter((p) => p.friendId !== friendId);
+  list.push({ id: `${friendId}@${at}`, friendId, at });
+  s.challengePlans = list;
+}
+
+export function dropPlan(s: GameState, friendId: string) {
+  s.challengePlans = plansOf(s).filter((p) => p.friendId !== friendId);
 }

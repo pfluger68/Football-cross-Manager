@@ -12,6 +12,7 @@ import { TacticsControls } from './TacticsControls';
 import { Broadcast, type Kick, type Pace, type PitchView } from './broadcast';
 import { StrategyPanel } from './Strategy';
 import { FFBoard } from './FFBoard';
+import { controlOf, controls, type OnlineMatch } from '../net/onlineMatch';
 import { MatchList } from './RoundCard';
 import { siblingMatches } from '../engine/round';
 
@@ -58,7 +59,7 @@ export function MatchScreen() {
   const r3d = useRef<Renderer3D | null>(null);
   const [loading3d, setLoading3d] = useState(false);
   const tv = useRef<Broadcast | null>(null);
-  if (sim && (!tv.current || tv.current.sim !== sim)) tv.current = new Broadcast(sim);
+  if (sim && (!tv.current || tv.current.sim !== sim)) tv.current = new Broadcast(sim, controls.get(sim) as OnlineMatch | undefined);
   const [paused, setPaused] = useState(false);
   const [halfShown, setHalfShown] = useState(false);
   // entretiempo: el segundo tiempo arranca solo a los pocos segundos (salvo que el mánager pida esperar)
@@ -175,6 +176,8 @@ export function MatchScreen() {
   const othersLive = others.filter((m) => m.status === 'live').length;
   const minute = shown.minute;
   const isHalf = paused && halfShown && sim.tick === HALF_TICK && !sim.finished;
+  // partido en vivo contra un amigo: nadie puede pausar ni saltar (el otro quedaría esperando)
+  const isOnline = controls.has(sim);
 
   return (
     <div className="main" style={{ maxWidth: 1400 }}>
@@ -265,7 +268,7 @@ export function MatchScreen() {
             <div className="row wrap">
               <Seg value={mode} onChange={setMode} options={[{ v: '2d' as const, label: '2D' }, { v: '3d' as const, label: '3D' }]} />
               <Seg value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ v: s.v, label: s.v === 'hl' ? `⭐ ${t('match.hlShort')}` : s.label }))} />
-              {!shown.done && (
+              {!shown.done && (!isOnline || isHalf) && (
                 <button
                   className="btn sm"
                   onClick={() => {
@@ -281,7 +284,7 @@ export function MatchScreen() {
               )}
             </div>
             {!shown.done ? (
-              <button className="btn sm ghost" onClick={() => { b.skipToEnd(); setPaused(false); setUi((x) => x + 1); }}>⏭ {t('match.skip')}</button>
+              !isOnline && <button className="btn sm ghost" onClick={() => { b.skipToEnd(); setPaused(false); setUi((x) => x + 1); }}>⏭ {t('match.skip')}</button>
             ) : (
               <button className="btn primary" onClick={finishLive}>{practice ? `🏠 ${t('tutorial.backHome')}` : intlLive ? `🌍 ${t('match.continueAfter')}` : `📋 ${t('match.report')}`}</button>
             )}
@@ -484,7 +487,7 @@ function Changes({ sim, side, onChange }: { sim: MatchSim; side: 0 | 1; onChange
               onClick={() => {
                 if (disabled) return;
                 if (!out) return setOut(sp.p.id);
-                if (sim.substitute(side, out, sp.p.id)) onChange();
+                if (controlOf(sim).substitute(side, out, sp.p.id)) onChange();
                 else toast('✕', 'bad');
                 setOut(null);
               }}
@@ -508,7 +511,7 @@ function Changes({ sim, side, onChange }: { sim: MatchSim; side: 0 | 1; onChange
         value={team.tactics}
         onChange={(tc) => {
           if (sim.finished) return;
-          sim.setTactics(side, tc);
+          controlOf(sim).setTactics(side, tc);
           onChange();
         }}
       />

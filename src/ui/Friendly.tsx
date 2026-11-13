@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { humanClub, matchAvailability } from '../engine/career';
 import { decodeChallenge, encodeChallenge, tiredStarters, type ChallengeTeam } from '../engine/friendly';
-import { addFriend, codeFromText, friendsOf, removeFriend } from '../engine/friends';
+import { addFriend, codeFromText, dropPlan, friendsOf, plansOf, removeFriend } from '../engine/friends';
+import { now } from '../engine/career';
+import { challengeLive } from '../net/challenges';
+import { myNetId } from '../net/net';
+import { useOnline } from './LiveChallenge';
 import { t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { Modal } from './common';
@@ -36,7 +40,7 @@ export function FriendlyCard() {
   const tired = tiredStarters(g);
 
   const share = async () => {
-    const link = challengeLink(encodeChallenge(g));
+    const link = challengeLink(encodeChallenge(g, myNetId(useGame.getState().user?.id)));
     const text = t('friendly.shareText', { club: club.name });
     try {
       await navigator.clipboard.writeText(`${text} ${link}`);
@@ -46,7 +50,7 @@ export function FriendlyCard() {
     }
   };
   const whatsapp = () => {
-    const link = challengeLink(encodeChallenge(g));
+    const link = challengeLink(encodeChallenge(g, myNetId(useGame.getState().user?.id)));
     window.open(`https://wa.me/?text=${encodeURIComponent(`${t('friendly.shareText', { club: club.name })} ${link}`)}`, '_blank', 'noopener');
   };
 
@@ -85,7 +89,10 @@ function FriendsList() {
   const g = useGameState();
   const { startFriendly, mutate, toast } = useGame.getState();
   const [paste, setPaste] = useState('');
-  const friends = [...friendsOf(g)].sort((a, b) => b.updatedAt - a.updatedAt);
+  const online = useOnline();
+  const plans = plansOf(g);
+  const isOn = (uid?: string) => !!uid && online.has(uid);
+  const friends = [...friendsOf(g)].sort((a, b) => Number(isOn(b.team.uid)) - Number(isOn(a.team.uid)) || b.updatedAt - a.updatedAt);
   const add = () => {
     const ct = decodeChallenge(codeFromText(paste));
     if (!ct) return toast(t('friends.badLink'), 'bad');
@@ -112,13 +119,30 @@ function FriendsList() {
           <div key={f.id} className="friend-row">
             <CrestSvg d={f.team.crest} size={30} />
             <div style={{ minWidth: 0 }}>
-              <b className="small ellipsis" style={{ display: 'block' }}>{f.club}</b>
+              <b className="small ellipsis" style={{ display: 'block' }}>
+                {isOn(f.team.uid) ? <span className="good" title={t('live.online')}>🟢 </span> : null}
+                {f.club}
+              </b>
               <span className="tiny muted">
                 {f.manager} · {t('common.ovr')} {f.team.ovr} · {t('friends.record', { w: f.w, d: f.d, l: f.l })}
               </span>
               <span className="tiny muted" style={{ display: 'block' }}>{t('friends.teamOf', { date: new Date(f.updatedAt).toLocaleDateString(g.lang) })}</span>
+              {(() => {
+                const plan = plans.find((p) => p.friendId === f.id);
+                if (!plan) return null;
+                const due = now(g) >= plan.at;
+                return (
+                  <span className={`tiny ${due ? 'good' : 'warn'}`} style={{ display: 'block' }}>
+                    {due ? `⏰ ${t('live.planNow')}` : `📅 ${t('live.plannedAt', { time: new Date(plan.at).toLocaleTimeString(g.lang, { hour: '2-digit', minute: '2-digit' }) })}`}{' '}
+                    <button className="btn sm ghost" style={{ padding: '0 6px' }} onClick={() => mutate((s) => dropPlan(s, f.id))}>✕</button>
+                  </span>
+                );
+              })()}
             </div>
             <div className="row" style={{ gap: 4 }}>
+              {isOn(f.team.uid) && (
+                <button className="btn sm accent" title={t('live.challengeLive')} onClick={() => challengeLive(f.id)}>⚔️ {t('live.live')}</button>
+              )}
               <button className="btn sm primary" title={t('home.playLive')} onClick={() => startFriendly({ kind: 'challenge', team: f.team }, true)}>▶</button>
               <button className="btn sm" title={t('home.simulate')} onClick={() => startFriendly({ kind: 'challenge', team: f.team }, false)}>⏩</button>
               <button

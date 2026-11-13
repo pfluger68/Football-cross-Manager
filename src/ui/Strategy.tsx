@@ -8,6 +8,7 @@ import type { MatchSim } from '../engine/match';
 import type { Tactics } from '../engine/types';
 import { t, tl } from '../i18n';
 import { useGame } from '../store/game';
+import { controlOf } from '../net/onlineMatch';
 
 type Patch = Partial<Omit<Tactics, 'instructions' | 'formation'>>;
 
@@ -107,7 +108,7 @@ export function StrategyPanel({ sim, side, minute, score, onChange, onSubs }: {
   const mine = sim.teams[side].tactics;
   const apply = (p: Patch, name: string) => {
     if (sim.finished) return;
-    sim.setTactics(side, { ...mine, ...p, instructions: [...mine.instructions] });
+    controlOf(sim).setTactics(side, { ...mine, ...p, instructions: [...mine.instructions] });
     toast(t('strategy.applied', { name }), 'good');
     onChange();
   };

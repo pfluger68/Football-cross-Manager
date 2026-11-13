@@ -740,3 +740,49 @@ describe('amigos', () => {
     expect(squadOf(friend, humanClub(friend).id).every((p) => p.condition === 100)).toBe(true);
   });
 });
+
+describe('desafíos en vivo y horarios', () => {
+  it('los partidos oficiales tienen prioridad: se propone jugar después', async () => {
+    const { officialBusy, planChallenge, plansOf, dropPlan, AFTER_OFFICIAL_MS } = await import('../src/engine/friends');
+    const { nextHumanFixture } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', seed: 93 });
+    const fx = nextHumanFixture(s)!;
+    // a una hora del partido: libre
+    expect(officialBusy(s, fx.scheduledAt - 60 * 60_000)).toBeNull();
+    // a 10 minutos: ocupado, se propone después del partido (redondeado a 5 minutos)
+    const b = officialBusy(s, fx.scheduledAt - 10 * 60_000)!;
+    expect(b.fixture.id).toBe(fx.id);
+    expect(b.from).toBeGreaterThanOrEqual(fx.scheduledAt + AFTER_OFFICIAL_MS);
+    expect(b.from % (5 * 60_000)).toBe(0);
+    // el modo libre no tiene horarios
+    expect(officialBusy({ ...s, scheduleMode: 'free' }, fx.scheduledAt)).toBeNull();
+    planChallenge(s, 'amigo', b.from);
+    planChallenge(s, 'amigo', b.from + 1);
+    expect(plansOf(s).length).toBe(1);
+    dropPlan(s, 'amigo');
+    expect(plansOf(s).length).toBe(0);
+  });
+
+  it('el partido en vivo es el mismo en los dos dispositivos', async () => {
+    const { challengeTeam, challengeInput } = await import('../src/engine/friendly');
+    const a = newGame({ managerName: 'Ana', clubName: 'Ana FC', colors: ['#00f', '#fff'], lang: 'es', scheduleMode: 'free', seed: 94 });
+    const b = newGame({ managerName: 'Beto', clubName: 'Beto FC', colors: ['#f00', '#fff'], lang: 'es', scheduleMode: 'free', seed: 95 });
+    const ta = challengeTeam(a, 'ua');
+    const tb = challengeTeam(b, 'ub');
+    // cada uno arma el partido desde su partida: él es el local en un lado y el visitante en el otro
+    const simA = new MatchSim(challengeInput(a, ta, false, true), challengeInput(a, tb, false), 777);
+    const simB = new MatchSim(challengeInput(b, ta, false), challengeInput(b, tb, false, true), 777);
+    // el mismo cambio táctico, aplicado en el mismo tick en los dos
+    while (!simA.finished) {
+      if (simA.tick === 900) {
+        for (const sim of [simA, simB]) sim.setTactics(1, { ...sim.teams[1].tactics, mentality: 2 });
+      }
+      simA.step();
+      simB.step();
+    }
+    expect(simB.finished).toBe(true);
+    expect(simA.result().homeGoals).toBe(simB.result().homeGoals);
+    expect(simA.result().awayGoals).toBe(simB.result().awayGoals);
+    expect(simA.stats).toEqual(simB.stats);
+  });
+});

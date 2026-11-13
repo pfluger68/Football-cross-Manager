@@ -10,6 +10,8 @@ import { ChallengeModal, readChallengeFromUrl } from './ui/Friendly';
 import { Crest, Icon, Toasts } from './ui/common';
 import { Home } from './ui/Home';
 import { AuctionWatchBar, useAuctionWatch } from './ui/AuctionWatch';
+import { LiveChallengeModals } from './ui/LiveChallenge';
+import { useNetLink } from './net/challenges';
 import { AcademyScreen } from './ui/Academy';
 import { League } from './ui/League';
 import { Market } from './ui/Market';
@@ -28,6 +30,8 @@ const MOBILE_NAV: Screen[] = ['home', 'squad', 'tactics', 'training', 'league', 
 export default function App() {
   // tus subastas siguen vivas (y te avisan) desde cualquier pantalla
   useAuctionWatch();
+  // amigos conectados e invitaciones a desafíos en vivo
+  useNetLink();
   const game = useGame((s) => s.game);
   const screen = useGame((s) => s.screen);
   const go = useGame((s) => s.go);
@@ -155,6 +159,7 @@ export default function App() {
         ))}
       </nav>
       <ChallengeModal />
+      <LiveChallengeModals />
       <Toasts />
     </div>
   );

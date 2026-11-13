@@ -207,8 +207,12 @@ export class Broadcast {
   notice: { key: 'extraTime' | 'shootout'; until: number } | null = null;
   private shoot: { si: number; total: number; shown: number; nextAt: number; over: boolean } | null = null;
 
-  constructor(sim: MatchSim) {
+  /** partido en vivo entre dos mánagers: hasta dónde se puede simular y qué decisiones aplicar antes */
+  private hooks?: { gate(): number; before(tick: number): void };
+
+  constructor(sim: MatchSim, hooks?: { gate(): number; before(tick: number): void }) {
     this.sim = sim;
+    this.hooks = hooks;
     this.frames.push(this.snapshot(0, false, false));
   }
 
@@ -221,7 +225,7 @@ export class Broadcast {
 
   private canStep() {
     const s = this.sim;
-    return !s.finished && !(s.tick === HALF_TICK && !this.halfResumed);
+    return !s.finished && !(s.tick === HALF_TICK && !this.halfResumed) && (!this.hooks || s.tick < this.hooks.gate());
   }
 
   /** Simula un tick y guarda su cuadro (y el de la pelota entrando al arco si hubo gol). */
@@ -229,6 +233,7 @@ export class Broadcast {
     const s = this.sim;
     const before = s.events.length;
     const actBefore = s.action;
+    this.hooks?.before(s.tick);
     s.step();
     const fresh = s.events.slice(before);
     const chance = fresh.some((e) => CHANCE.includes(e.type));
