@@ -566,6 +566,13 @@ export const en: Dict = {
       adapt: 'Watch the game: if they dominate, use the live strategy.',
     },
   },
+  signing: {
+    title: 'You won the auction!',
+    desc: 'He is your player now: you paid {money}. He is in your squad, ready to join the team.',
+    more: 'And you won {n} more 🎉',
+    toSquad: 'See in squad',
+    ok: 'Great',
+  },
   watch: {
     title: 'Auction',
     outbid: 'You were outbid for {player}! Now {money}, {time} left.',

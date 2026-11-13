@@ -4,6 +4,8 @@ import { minIncrement, placeHumanBid, type Auction } from '../engine/market';
 import { money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { useTicker } from './hooks';
+import { Modal, Ovr, Pos } from './common';
+import { overall } from '../engine/player';
 
 /** Avisa aunque la app esté en segundo plano (si el navegador lo permite). */
 function notify(title: string, body: string) {
@@ -72,7 +74,8 @@ export function useAuctionWatch() {
         tracked.delete(aid);
         const won = humanClub(useGame.getState().game!).playerIds.includes(info.playerId);
         const msg = t(won ? 'watch.won' : 'watch.lost', { player: info.name });
-        st.toast(`${won ? '✅' : '❌'} ${msg}`, won ? 'good' : 'bad');
+        // si ganaste, aparece el cartel del fichaje (SigningModal); si perdiste, un aviso
+        if (!won) st.toast(`❌ ${msg}`, 'bad');
         notify(t('watch.title'), msg);
       }
     }, 1000);
@@ -123,5 +126,44 @@ export function AuctionWatchBar() {
         );
       })}
     </div>
+  );
+}
+
+/**
+ * ¡Fichaje! Cartel grande cuando ganás una subasta: aparece en cualquier pantalla (después del partido
+ * si estabas mirando uno) y también al abrir el juego si la subasta terminó mientras no estabas.
+ */
+export function SigningModal() {
+  const g = useGameState();
+  const screen = useGame((s) => s.screen);
+  const { mutate, go } = useGame.getState();
+  const queue = (g.signings ?? []).filter((x) => g.players[x.playerId]);
+  if (!queue.length || screen === 'match') return null;
+  const sg = queue[0];
+  const p = g.players[sg.playerId];
+  const done = (then?: () => void) => {
+    mutate((s) => {
+      s.signings = (s.signings ?? []).filter((x) => x.playerId !== sg.playerId);
+    });
+    then?.();
+  };
+  return (
+    <Modal onClose={() => done()}>
+      <div className="col center signing" style={{ alignItems: 'center', gap: 10, textAlign: 'center' }}>
+        <div style={{ fontSize: 44 }}>🎉</div>
+        <h2>{t('signing.title')}</h2>
+        <div className="row center" style={{ gap: 10, alignItems: 'center' }}>
+          <Pos p={p.position} />
+          <b style={{ fontSize: 20 }}>{p.firstName} {p.lastName}</b>
+          <Ovr v={overall(p)} />
+        </div>
+        <div className="small muted">{t('signing.desc', { money: money(sg.price) })}</div>
+        {queue.length > 1 && <div className="tiny good">{t('signing.more', { n: queue.length - 1 })}</div>}
+        <div className="row wrap" style={{ justifyContent: 'center' }}>
+          <button className="btn primary" onClick={() => done(() => go('squad'))}>👥 {t('signing.toSquad')}</button>
+          <button className="btn ghost" onClick={() => done()}>{t('signing.ok')}</button>
+        </div>
+      </div>
+    </Modal>
   );
 }

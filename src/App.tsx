@@ -9,7 +9,7 @@ import { FinanceScreen } from './ui/Finance';
 import { ChallengeModal, readChallengeFromUrl } from './ui/Friendly';
 import { Crest, Icon, Toasts } from './ui/common';
 import { Home } from './ui/Home';
-import { AuctionWatchBar, useAuctionWatch } from './ui/AuctionWatch';
+import { AuctionWatchBar, SigningModal, useAuctionWatch } from './ui/AuctionWatch';
 import { LiveChallengeModals } from './ui/LiveChallenge';
 import { useNetLink } from './net/challenges';
 import { AcademyScreen } from './ui/Academy';
@@ -160,6 +160,7 @@ export default function App() {
       </nav>
       <ChallengeModal />
       <LiveChallengeModals />
+      <SigningModal />
       <Toasts />
     </div>
   );

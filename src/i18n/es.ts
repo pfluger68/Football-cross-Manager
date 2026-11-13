@@ -564,6 +564,13 @@ export const es = {
       adapt: 'Mirá el partido: si te domina, usá la estrategia en vivo.',
     },
   },
+  signing: {
+    title: '¡Ganaste la subasta!',
+    desc: 'Ya es tu jugador: lo pagaste {money}. Está en tu plantel, listo para entrar al equipo.',
+    more: 'Y ganaste {n} más 🎉',
+    toSquad: 'Ver en el plantel',
+    ok: 'Genial',
+  },
   watch: {
     title: 'Subasta',
     outbid: '¡Te superaron por {player}! Ahora está en {money} y quedan {time}.',

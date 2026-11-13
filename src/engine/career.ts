@@ -132,6 +132,8 @@ export interface GameState {
   friends?: Friend[];
   /** desafíos programados para después de un partido oficial */
   challengePlans?: ChallengePlan[];
+  /** fichajes ganados en subasta que todavía no se festejaron (se muestran apenas entrás) */
+  signings?: { playerId: string; price: number; at: number }[];
   /** Logros desbloqueados (id → fecha). */
   achievements?: Record<string, number>;
   /** Goleadores premiados en la temporada en curso. */
@@ -1030,6 +1032,7 @@ function resolveAuctions(s: GameState): boolean {
     if (winner === 'human' && club.money >= a.currentBid) {
       record(s, 'transfers', -a.currentBid);
       signPlayer(s, a.player);
+      (s.signings ??= []).push({ playerId: a.player.id, price: a.currentBid, at: t });
       addNews(s, 'auctionWon', { player: `${a.player.firstName} ${a.player.lastName}`, money: a.currentBid });
     } else if (a.leader === 'human' || (winner === 'ai' && a.bids > 0 && a.leader !== null)) {
       if (a.leader === 'human' || a.bids > 1) addNews(s, 'auctionLost', { player: `${a.player.firstName} ${a.player.lastName}` });
