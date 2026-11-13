@@ -90,24 +90,44 @@ export function MatchScreen() {
     let raf = 0;
     let last = performance.now();
     let lastUi = 0;
-    const loop = (ts: number) => {
-      // tiempo real transcurrido (si la pantalla se traba, el reloj de la transmisión igual avanza)
+    /**
+     * Avanza la transmisión con el tiempo real transcurrido (en pasos cortos, así no se saltea nada).
+     * Si saliste de la pestaña o se bloqueó la pantalla, el partido sigue corriendo igual que un
+     * partido de verdad: al volver, se pone al día.
+     */
+    const advance = (ts: number) => {
       // (el primer cuadro puede traer una hora apenas anterior: nunca negativo)
-      const real = Math.max(0, Math.min(1, (ts - last) / 1000));
+      let left = Math.max(0, (ts - last) / 1000);
       last = ts;
       const b = tv.current!;
-      if (!pausedRef.current && b.update(real, speedRef.current, ts) === 'half') {
-        setPaused(true);
-        setHalfShown(true);
-        setTab('changes');
-        halfAuto.current = { at: ts + HALF_AUTO_MS, hold: false };
+      while (left > 0) {
+        const real = Math.min(0.25, left);
+        left -= real;
+        const at = ts - left * 1000;
+        if (!pausedRef.current && b.update(real, speedRef.current, at) === 'half') {
+          pausedRef.current = true;
+          setPaused(true);
+          setHalfShown(true);
+          setTab('changes');
+          halfAuto.current = { at: at + HALF_AUTO_MS, hold: false };
+        }
+        // se cumplió la espera del entretiempo: arranca el segundo tiempo
+        if (halfAuto.current && !halfAuto.current.hold && at >= halfAuto.current.at) {
+          halfAuto.current = null;
+          b.resumeHalf();
+          pausedRef.current = false;
+          setPaused(false);
+        }
+        if (b.shown().done) break;
       }
-      // se cumplió la espera del entretiempo: arranca el segundo tiempo
-      if (halfAuto.current && !halfAuto.current.hold && ts >= halfAuto.current.at) {
-        halfAuto.current = null;
-        b.resumeHalf();
-        setPaused(false);
-      }
+    };
+    // con la pestaña oculta el navegador no dibuja: el reloj sigue igual
+    const bg = window.setInterval(() => {
+      if (document.hidden) advance(performance.now());
+    }, 1000);
+    const loop = (ts: number) => {
+      advance(ts);
+      const b = tv.current!;
       const view = b.view();
       if (r3d.current) r3d.current.render(view, humanSide);
       else if (canvas.current) draw(canvas.current, view, humanSide, b.fastForward < 0.35);
@@ -133,7 +153,10 @@ export function MatchScreen() {
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearInterval(bg);
+    };
   }, [sim, humanSide]);
 
   // vista 3D: se carga sólo cuando se elige (three.js pesa bastante)
