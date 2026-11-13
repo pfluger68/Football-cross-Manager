@@ -22,6 +22,8 @@ export interface Auction {
   bids: number;
   /** si es un jugador nuestro puesto en venta */
   sellerIsHuman?: boolean;
+  /** el jugador pujó alguna vez en esta subasta (para avisarle) */
+  humanBid?: boolean;
 }
 
 export interface FreeAgent {
@@ -114,6 +116,7 @@ export function placeHumanBid(a: Auction, amount: number, money: number, squadSi
   if (amount > money) return 'noMoney';
   a.currentBid = amount;
   a.leader = 'human';
+  a.humanBid = true;
   a.bids++;
   if (a.endsAt - now < ANTI_SNIPE_MS) a.endsAt = now + ANTI_SNIPE_MS;
   return null;

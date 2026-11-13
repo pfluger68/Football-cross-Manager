@@ -9,6 +9,7 @@ import { FinanceScreen } from './ui/Finance';
 import { ChallengeModal, readChallengeFromUrl } from './ui/Friendly';
 import { Crest, Icon, Toasts } from './ui/common';
 import { Home } from './ui/Home';
+import { AuctionWatchBar, useAuctionWatch } from './ui/AuctionWatch';
 import { AcademyScreen } from './ui/Academy';
 import { League } from './ui/League';
 import { Market } from './ui/Market';
@@ -25,6 +26,8 @@ const NAV: Screen[] = ['home', 'squad', 'tactics', 'training', 'league', 'market
 const MOBILE_NAV: Screen[] = ['home', 'squad', 'tactics', 'training', 'league', 'market', 'club'];
 
 export default function App() {
+  // tus subastas siguen vivas (y te avisan) desde cualquier pantalla
+  useAuctionWatch();
   const game = useGame((s) => s.game);
   const screen = useGame((s) => s.screen);
   const go = useGame((s) => s.go);
@@ -140,6 +143,7 @@ export default function App() {
             </button>
           </div>
         </div>
+        <AuctionWatchBar />
         {body}
       </main>
       <nav className="bottom-nav">

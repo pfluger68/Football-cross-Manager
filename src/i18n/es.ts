@@ -564,6 +564,17 @@ export const es = {
       adapt: 'Mirá el partido: si te domina, usá la estrategia en vivo.',
     },
   },
+  watch: {
+    title: 'Subasta',
+    outbid: '¡Te superaron por {player}! Ahora está en {money} y quedan {time}.',
+    lastMinuteLead: 'Último minuto de la subasta por {player}: vas ganando, estate atento.',
+    lastMinuteBehind: 'Último minuto de la subasta por {player} y no vas ganando.',
+    won: '¡Ganaste la subasta por {player}!',
+    lost: 'Perdiste la subasta por {player}.',
+    leading: 'Vas ganando ({money})',
+    behind: 'Te superaron ({money})',
+    goMarket: 'Mercado',
+  },
   recovery: {
     rate: '+1 de condición cada {m} min (Centro médico nv {level})',
     short: '+1 cada {m} min',

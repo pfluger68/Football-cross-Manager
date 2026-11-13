@@ -8,6 +8,7 @@ import { useGame, useGameState } from '../store/game';
 import { Nat, Ovr, Pos, Rarity, Seg, Stars, Tabs } from './common';
 import { useTicker } from './hooks';
 import { PlayerCardModal } from './PlayerCardModal';
+import { askNotifyPermission } from './AuctionWatch';
 
 type Tab = 'auctions' | 'free' | 'sell';
 
@@ -145,6 +146,7 @@ function AuctionCard({ a, onView }: { a: Auction; onView: () => void }) {
               disabled={leading || remaining <= 0 || club.money < next}
               onClick={() => {
                 let err: string | null = null;
+                askNotifyPermission();
                 mutate((s) => {
                   const live = s.auctions.find((x) => x.id === a.id)!;
                   err = placeHumanBid(live, next, humanClub(s).money, humanClub(s).playerIds.length, now(s));

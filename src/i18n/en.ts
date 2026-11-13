@@ -566,6 +566,17 @@ export const en: Dict = {
       adapt: 'Watch the game: if they dominate, use the live strategy.',
     },
   },
+  watch: {
+    title: 'Auction',
+    outbid: 'You were outbid for {player}! Now {money}, {time} left.',
+    lastMinuteLead: 'Last minute of the auction for {player}: you are leading, stay alert.',
+    lastMinuteBehind: 'Last minute of the auction for {player} and you are not leading.',
+    won: 'You won the auction for {player}!',
+    lost: 'You lost the auction for {player}.',
+    leading: 'Leading ({money})',
+    behind: 'Outbid ({money})',
+    goMarket: 'Market',
+  },
   recovery: {
     rate: '+1 condition every {m} min (Medical center lv {level})',
     short: '+1 every {m} min',
