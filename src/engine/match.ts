@@ -1106,6 +1106,8 @@ export class MatchSim {
     const taker = [...this.onPitch(side)].sort((a, b) => b.p.skills.crossing - a.p.skills.crossing)[0];
     const heads = this.onPitch(side).filter((s) => this.slotOf(team, s).pos !== 'GK');
     const target = heads.reduce((a, b) => (this.aerial(a) + this.rng.next() * 25 > this.aerial(b) + this.rng.next() * 25 ? a : b));
+    // aviso para el relato y la transmisión (quién patea y a quién busca)
+    this.push('corner', side, taker.p.id, target.p.id);
     // los 3 mejores cabeceadores rivales defienden el área
     const defs = this.onPitch((1 - side) as 0 | 1).map((d) => this.aerial(d)).sort((a, b) => b - a).slice(0, 3);
     const oppHead = defs.reduce((a, b) => a + b, 0) / Math.max(1, defs.length);

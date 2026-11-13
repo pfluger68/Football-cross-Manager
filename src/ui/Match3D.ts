@@ -169,47 +169,76 @@ interface Figure {
   heading: number;
 }
 
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+/** suavizado (arranca y termina despacio) */
+const ease = (v: number) => {
+  const x = clamp01(v);
+  return x * x * (3 - 2 * x);
+};
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+
 /**
- * Animación de un toque: pase o remate (perfila, lleva la pierna atrás y le pega),
- * cabezazo (salta y cabecea) y atajada (el arquero se tira hacia la pelota).
+ * Animación de un toque, con todo el cuerpo:
+ *  - pase o remate: pierna de apoyo flexionada, la otra atrás, cadera y hombros que giran,
+ *    el brazo contrario abierto para equilibrar, el cuerpo hacia atrás al pegarle y la pierna
+ *    que acompaña el golpe;
+ *  - cabezazo: salto, brazos arriba, el cuerpo se arquea y golpea con la frente;
+ *  - atajada: el arquero se estira en el aire hacia el lado de la pelota.
  */
 function animateTouch(f: Figure, t: Touch, side: 1 | -1) {
-  const p = Math.max(0, Math.min(1, t.p));
+  const p = clamp01(t.p);
   if (t.kind === 'pass' || t.kind === 'shot') {
-    const power = t.kind === 'shot' ? 1.35 : 1;
-    // atrás (0-0,45) → impacto (0,45-0,65) → acompañar el golpe
-    const leg = p < 0.45 ? (p / 0.45) * 0.9 : p < 0.65 ? 0.9 - ((p - 0.45) / 0.2) * 2.1 : -1.2 + ((p - 0.65) / 0.35) * 1.0;
-    f.legR.rotation.x = leg * power;
-    f.kneeR.rotation.x = p < 0.45 ? (p / 0.45) * 1.3 : Math.max(0, 1.3 - ((p - 0.45) / 0.2) * 1.3);
-    f.legL.rotation.x = -0.15;
-    f.kneeL.rotation.x = 0.25;
-    // brazos abiertos para equilibrar
-    f.armL.rotation.x = -0.3;
-    f.armR.rotation.x = 0.5;
-    f.armL.rotation.z = 0.6;
-    f.torso.rotation.x = p < 0.5 ? -0.12 : 0.18;
+    const k = t.kind === 'shot' ? 1 : 0.72;
+    const wind = ease(p / 0.42);
+    const strike = ease((p - 0.42) / 0.2);
+    const follow = ease((p - 0.62) / 0.38);
+    // pierna que le pega (atrás → impacto → acompaña arriba → vuelve)
+    let leg = mix(0, 1.05 * k, wind);
+    leg = mix(leg, -1.55 * k, strike);
+    leg = mix(leg, -0.25, follow);
+    f.legR.rotation.x = leg;
+    f.kneeR.rotation.x = mix(mix(0.2, 1.65 * k, wind), 0.08, strike) + follow * 0.15;
+    // pierna de apoyo, flexionada (el cuerpo baja un poco)
+    f.legL.rotation.x = -0.28 * k;
+    f.kneeL.rotation.x = 0.5 * k * (1 - follow * 0.6);
+    f.body.position.y = -0.07 * k * (1 - follow) + Math.sin(follow * Math.PI) * 0.06 * k;
+    // tronco: se abre al armar el remate, gira al pegarle y se tira atrás en los remates fuertes
+    f.torso.rotation.y = mix(0.5 * k, -0.4 * k, strike);
+    f.torso.rotation.x = mix(0.05, -0.32 * k, strike) * (1 - follow * 0.5);
+    f.body.rotation.z = 0.14 * k * (wind - follow * 0.7);
+    // brazos: el contrario bien abierto y arriba, el otro atrás
+    f.armL.rotation.z = 0.1 + 1.25 * k * wind;
+    f.armL.rotation.x = -0.45 * wind;
+    f.armR.rotation.z = -0.1 - 0.55 * k * wind;
+    f.armR.rotation.x = mix(0.8 * k * wind, -0.5 * k, strike);
   } else if (t.kind === 'header') {
-    // salto y cabezazo: se arquea hacia atrás y golpea con la frente
-    const jump = Math.sin(Math.min(1, p * 1.25) * Math.PI) * 0.7;
-    f.body.position.y = Math.max(0, jump);
-    f.torso.rotation.x = p < 0.5 ? -0.45 * (p / 0.5) : -0.45 + ((p - 0.5) / 0.5) * 1.05;
-    f.legL.rotation.x = 0.35;
-    f.legR.rotation.x = 0.1;
-    f.kneeL.rotation.x = 0.9;
-    f.kneeR.rotation.x = 0.6;
-    f.armL.rotation.x = -1.4;
-    f.armR.rotation.x = -1.4;
+    // salto: sube, se arquea hacia atrás y la mete con la frente
+    const up = Math.sin(clamp01(p * 1.12) * Math.PI);
+    f.body.position.y = Math.max(0, up) * 0.85;
+    const arch = ease(p / 0.42);
+    const hit = ease((p - 0.42) / 0.2);
+    f.torso.rotation.x = mix(mix(0, -0.65, arch), 0.75, hit) * (1 - ease((p - 0.75) / 0.25) * 0.7);
+    f.legL.rotation.x = -0.7 * up;
+    f.kneeL.rotation.x = 1.5 * up;
+    f.legR.rotation.x = 0.45 * up;
+    f.kneeR.rotation.x = 1.1 * up;
+    f.armL.rotation.z = 0.1 + 1.1 * up;
+    f.armR.rotation.z = -0.1 - 1.1 * up;
+    f.armL.rotation.x = -0.9 * up;
+    f.armR.rotation.x = -0.9 * up;
   } else if (t.kind === 'save') {
-    // estirada hacia el costado de la pelota
-    const lean = Math.min(1, p * 1.6);
-    const dir = side;
-    f.body.rotation.z = -dir * lean * 1.25;
-    f.body.position.y = Math.sin(lean * Math.PI * 0.5) * 0.45;
-    f.body.position.x = dir * lean * 0.9;
-    f.armL.rotation.x = -2.6;
-    f.armR.rotation.x = -2.6;
-    f.legL.rotation.x = 0.2;
-    f.legR.rotation.x = -0.2;
+    // estirada en el aire hacia el lado de la pelota, con los brazos extendidos
+    const dive = ease(p * 1.5);
+    f.body.rotation.z = -side * dive * 1.4;
+    f.body.position.x = side * dive * 1.6;
+    f.body.position.y = Math.sin(dive * Math.PI * 0.55) * 0.75;
+    f.armL.rotation.x = -2.9 * dive;
+    f.armR.rotation.x = -2.9 * dive;
+    f.armL.rotation.z = 0.1 + side * 0.25 * dive;
+    f.armR.rotation.z = -0.1 + side * 0.25 * dive;
+    f.legL.rotation.x = 0.35 * dive;
+    f.legR.rotation.x = -0.25 * dive;
+    f.kneeL.rotation.x = 0.4 * dive;
   }
 }
 
@@ -515,14 +544,16 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
         // la rodilla se dobla cuando la pierna va hacia atrás
         fig.kneeL.rotation.x = Math.max(0, -Math.sin(fig.phase)) * (0.25 + run * 1.1);
         fig.kneeR.rotation.x = Math.max(0, Math.sin(fig.phase)) * (0.25 + run * 1.1);
-        fig.armL.rotation.x = -sw * 0.75;
-        fig.armR.rotation.x = sw * 0.75;
-        // al correr, el cuerpo se inclina un poco hacia adelante
-        fig.torso.rotation.x = run * 0.18;
-        fig.body.position.set(0, 0, 0);
+        // brazos que acompañan la zancada (más amplios al correr)
+        fig.armL.rotation.x = -sw * 1.05;
+        fig.armR.rotation.x = sw * 1.05;
+        fig.armL.rotation.z = 0.1 + run * 0.12;
+        fig.armR.rotation.z = -0.1 - run * 0.12;
+        // al correr: cuerpo inclinado hacia adelante, hombros que giran y un pequeño rebote
+        fig.torso.rotation.x = run * 0.22;
+        fig.torso.rotation.y = Math.sin(fig.phase) * 0.16 * run;
         fig.body.rotation.set(0, 0, 0);
-        fig.armL.rotation.z = 0.1;
-        fig.armR.rotation.z = -0.1;
+        fig.body.position.set(0, Math.abs(Math.sin(fig.phase)) * 0.08 * run, 0);
         if (touch) {
           // el arquero se tira hacia el lado de la pelota (mirando al que remata)
           const vx = wx(touch.to[0]) - fig.root.position.x;
@@ -571,17 +602,22 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     // En la repetición: detrás del arco (delante de la tribuna), mirando la jugada.
     const near = 1 - Math.min(1, view.ff * 1.5);
     // jugada: plano cerrado que sigue a la pelota; avance rápido: plano general de costado
+    // cerca de un banderín (córner, centro desde el fondo) la cámara encuadra el área, no la esquina
+    const cornerZone = Math.abs(bx) > PW / 2 - 16 && Math.abs(bz) > 16;
+    const fz = cornerZone ? bz * 0.3 : bz;
     const tvPos = (fx: number) => {
-      const far = new THREE.Vector3(fx * 0.9, 20, -PH / 2 - 22 + Math.abs(bz) * 0.1);
-      const close = new THREE.Vector3(fx * 0.95, 10.5, Math.max(-PH / 2 - 8, bz - 24));
+      const far = new THREE.Vector3(fx * 0.9, 20, -PH / 2 - 22 + Math.abs(fz) * 0.1);
+      const close = cornerZone
+        ? new THREE.Vector3(fx - Math.sign(fx) * 14, 15, -PH / 2 - 4)
+        : new THREE.Vector3(fx * 0.95, 10.5, Math.max(-PH / 2 - 8, fz - 24));
       return far.lerp(close, near);
     };
-    const tvTarget = (fx: number) => new THREE.Vector3(fx, 0.6 * near, bz * (0.45 + near * 0.55));
+    const tvTarget = (fx: number) => new THREE.Vector3(cornerZone ? fx + Math.sign(fx) * 4 : fx, 0.6 * near, fz * (0.45 + near * 0.55));
     const goalX = bx >= 0 ? PW / 2 : -PW / 2;
     const sgn = Math.sign(goalX) || 1;
     const rpPos = new THREE.Vector3(goalX + sgn * 4, 6.5, bz * 0.35);
     const rpTarget = new THREE.Vector3(bx - sgn * 9, 1, bz * 0.8);
-    const fx = THREE.MathUtils.clamp(bx, -40, 40);
+    const fx = cornerZone ? Math.sign(bx) * (PW / 2 - 12) : THREE.MathUtils.clamp(bx, -40, 40);
     if (view.replay) {
       camPos.lerp(rpPos, Math.min(1, dt * 2));
       camTarget.lerp(rpTarget, Math.min(1, dt * 3));

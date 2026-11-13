@@ -11,7 +11,8 @@
  *  - repetición de cada gol.
  * El marcador, el minuto y el relato siguen lo que se está MOSTRANDO (no adelantan nada).
  */
-import { HALF_TICK, MATCH_TICKS, TICKS_PER_MINUTE, type MatchEventType, type MatchSim, type SimPlayer } from '../engine/match';
+import { HALF_TICK, MATCH_TICKS, TICKS_PER_MINUTE, type MatchEvent, type MatchEventType, type MatchSim, type SimPlayer } from '../engine/match';
+import { FORMATIONS } from '../engine/formations';
 
 /** el alargue suma tiempo de transmisión (se entiende: es un partido especial) */
 const EXTRA_BUDGET_MS = 45_000;
@@ -54,6 +55,9 @@ function ballHeight(sim: MatchSim): number {
   // el centro llega a la altura de la cabeza
   return 4 * peak * f * (1 - f) + (a.kind === 'cross' ? 1.9 * f * f : 0);
 }
+
+/** Momento del golpe dentro del paso de un cuadro al otro (coincide con la animación). */
+const KICK_AT = 0.32;
 
 /** Pases y remates: alguien le pega a la pelota. */
 const KICKS = new Set(['pass', 'long', 'through', 'cross', 'clear']);
@@ -221,40 +225,41 @@ export class Broadcast {
     // la tanda de penales se muestra después, remate por remate
     const si = s.events.findIndex((e) => e.type === 'shootout');
     const ev = si >= 0 ? si : s.events.length;
+    const shot = fresh.find((e) => SHOTS.has(e.type));
+    const goal = !!shot && (shot.type === 'goal' || shot.type === 'penaltyGoal');
+    const find = (side: 0 | 1, id?: string) => (id ? s.teams[side].all.find((x) => x.p.id === id) ?? null : null);
+
+    // córner: el motor lo resuelve en el acto; la transmisión lo muestra completo
+    const corner = fresh.find((e) => e.type === 'corner');
+    if (corner) {
+      // (el córner puede venir de un remate bloqueado: lo que importa es lo que pasa después)
+      const cShot = fresh.slice(fresh.indexOf(corner) + 1).find((e) => SHOTS.has(e.type));
+      const cGoal = !!cShot && (cShot.type === 'goal' || cShot.type === 'penaltyGoal');
+      const after = this.snapshot(ev, false, cGoal || cut);
+      this.cornerFrames(last, corner.side, find(corner.side, corner.playerId), find(corner.side, corner.otherId), cShot && cShot.header ? cShot : undefined, after, before, before + fresh.indexOf(corner) + 1, ev);
+      return;
+    }
 
     // remate: la pelota sale del pie (o de la cabeza) y va al arco, al arquero, afuera o al defensor
-    const shot = fresh.find((e) => SHOTS.has(e.type));
     if (shot) {
-      const goal = shot.type === 'goal' || shot.type === 'penaltyGoal';
       const after = this.snapshot(ev, false, goal || cut);
-      const shooter = s.teams[shot.side].all.find((x) => x.p.id === shot.playerId) ?? null;
+      const shooter = find(shot.side, shot.playerId);
       const lastPos: [number, number] | undefined = shooter ? last.pos.get(shooter) : undefined;
       // desde dónde remata: donde llegó el centro (cabezazo), donde quedó en la jugada, o donde estaba
       const fromCross = actBefore?.kind === 'cross' ? ([actBefore.toX, actBefore.toY] as [number, number]) : undefined;
       const origin: [number, number] =
         (shot.header && fromCross) || (!goal && shooter ? after.pos.get(shooter) : undefined) || fromCross || lastPos || [last.ball[0], last.ball[1]];
-      const end = shotEnd(shot.type, shot.side, origin, shot.tick + this.frames.length);
-      const keeper = shot.type === 'save' || shot.type === 'penaltyMiss' ? s.teams[1 - shot.side].all.find((x) => x.p.id === shot.otherId) ?? null : null;
       let from = last;
       // si la pelota no estaba ahí (llega un centro), primero llega al rematador
       if (Math.hypot((last.ball[0] - origin[0]) * 105, (last.ball[1] - origin[1]) * 68) > 2.5) {
+        // el rematador va corriendo hacia donde cae la pelota mientras viaja (no aparece de golpe)
+        if (shooter) this.glide(shooter, origin, 3);
         const pos = new Map(last.pos);
         if (shooter) pos.set(shooter, origin);
         from = { ...last, pos, ball: [origin[0], origin[1], shot.header ? 1.9 : 0.2], holder: shooter, kickBy: undefined, kickKind: undefined, kickTo: undefined, notice: undefined, chance: false, cut: false };
         this.frames.push(from);
       }
-      if (shooter) {
-        from.kickBy = shooter;
-        from.kickKind = shot.header ? 'header' : 'shot';
-        from.kickTo = [end[0], end[1]];
-      }
-      this.frames.push({
-        ...from, kickBy: undefined, kickKind: undefined, kickTo: undefined, notice: undefined,
-        ball: end, holder: null, ev, danger: true, chance: true, shot: true, cut: false,
-        goal: goal ? shot.side : undefined, saveBy: keeper ?? undefined,
-      });
-      // después de un gol, saque del medio (sin "deslizar" a los jugadores)
-      this.frames.push(after);
+      this.pushShot(from, shot, shooter, origin, after, ev);
       return;
     }
     const f = this.snapshot(ev, chance, cut);
@@ -267,6 +272,141 @@ export class Broadcast {
       last.kickTo = [a.toX, a.toY];
     }
     this.frames.push(f);
+  }
+
+  /** Remate desde `from`: patada/cabezazo y la pelota hasta su destino; después, el cuadro real. */
+  private pushShot(from: Frame, shot: MatchEvent, shooter: SimPlayer | null, origin: [number, number], after: Frame, ev: number) {
+    const s = this.sim;
+    const goal = shot.type === 'goal' || shot.type === 'penaltyGoal';
+    const end = shotEnd(shot.type, shot.side, origin, shot.tick + this.frames.length);
+    const keeper = shot.type === 'save' || shot.type === 'penaltyMiss' ? s.teams[1 - shot.side].all.find((x) => x.p.id === shot.otherId) ?? null : null;
+    if (shooter) {
+      from.kickBy = shooter;
+      from.kickKind = shot.header ? 'header' : 'shot';
+      from.kickTo = [end[0], end[1]];
+    }
+    const sf: Frame = {
+      ...from, kickBy: undefined, kickKind: undefined, kickTo: undefined, notice: undefined,
+      ball: end, holder: null, ev, danger: true, chance: true, shot: true, cut: false,
+      goal: goal ? shot.side : undefined, saveBy: keeper ?? undefined,
+    };
+    this.frames.push(sf);
+    // después de un gol, saque del medio; si no, los jugadores vuelven de a poco a su lugar
+    if (!goal && !after.cut) this.frames.push(this.blend(sf, after));
+    this.frames.push(after);
+  }
+
+  /** Un cuadro intermedio entre dos posiciones (los jugadores vuelven caminando, no se teletransportan). */
+  private blend(a: Frame, b: Frame, k = 0.5): Frame {
+    const pos = new Map<SimPlayer, [number, number]>();
+    for (const [sp, pb] of b.pos) {
+      const pa = a.pos.get(sp) ?? pb;
+      pos.set(sp, [pa[0] + (pb[0] - pa[0]) * k, pa[1] + (pb[1] - pa[1]) * k]);
+    }
+    return {
+      ...b, pos, ball: [a.ball[0] + (b.ball[0] - a.ball[0]) * k, a.ball[1] + (b.ball[1] - a.ball[1]) * k, a.ball[2] * (1 - k)],
+      holder: null, chance: false, cut: false, notice: undefined, kickBy: undefined, kickKind: undefined, kickTo: undefined, shot: false, saveBy: undefined, goal: undefined, ev: a.ev,
+    };
+  }
+
+  /** Mueve a un jugador de a poco hacia un punto en los últimos cuadros que todavía no se mostraron. */
+  private glide(sp: SimPlayer, to: [number, number], n: number) {
+    const first = Math.max(Math.floor(this.head) + 2, this.frames.length - n);
+    const count = this.frames.length - first;
+    if (count <= 0) return;
+    const start = this.frames[first - 1]?.pos.get(sp) ?? this.frames[first].pos.get(sp);
+    if (!start) return;
+    for (let j = 0; j < count; j++) {
+      const f = this.frames[first + j];
+      if (f.cut) return;
+      const k = (j + 1) / (count + 1);
+      f.pos = new Map(f.pos);
+      f.pos.set(sp, [start[0] + (to[0] - start[0]) * k, start[1] + (to[1] - start[1]) * k]);
+    }
+  }
+
+  /**
+   * Córner completo: la pelota va al banderín, se acomodan los cabeceadores y los marcadores,
+   * patea el especialista, la pelota viaja en comba y alguien la cabecea (a favor o despejando).
+   */
+  private cornerFrames(last: Frame, side: 0 | 1, taker: SimPlayer | null, target: SimPlayer | null, shot: MatchEvent | undefined, after: Frame, evBefore: number, evCorner: number, ev: number) {
+    const s = this.sim;
+    const A = (x: number, y: number): [number, number] => (side === 0 ? [x, y] : [1 - x, 1 - y]);
+    const relBallY = side === 0 ? last.ball[1] : 1 - last.ball[1];
+    const flagY = relBallY < 0.5 ? 0.012 : 0.988;
+    const flag = A(0.995, flagY);
+    const jitter = ((last.tick * 9301 + 49297) % 233) / 233 - 0.5;
+    const L = A(0.905, 0.5 + jitter * 0.16);
+    const att = s.teams[side];
+    const def = s.teams[1 - side];
+    const setPos = new Map(last.pos);
+    // atacantes al área (los más altos), el que patea al banderín
+    const isGK = (sp: SimPlayer) => FORMATIONS[sp.side === side ? att.tactics.formation : def.tactics.formation]?.[sp.slot]?.pos === 'GK';
+    const attackers = att.slots.filter((x): x is SimPlayer => !!x && x.onPitch && x !== taker && x !== target && !isGK(x)).sort((a, b) => b.p.height - a.p.height).slice(0, 4);
+    const spots: [number, number][] = [[0.88, 0.42], [0.915, 0.57], [0.86, 0.61], [0.84, 0.46]];
+    const inBox: SimPlayer[] = [];
+    if (taker) setPos.set(taker, flag);
+    if (target) {
+      setPos.set(target, A(0.85, 0.5 - jitter * 0.1));
+      inBox.push(target);
+    }
+    attackers.forEach((x, i) => {
+      setPos.set(x, A(spots[i][0], spots[i][1]));
+      inBox.push(x);
+    });
+    // defensores: el arquero en la línea y cada uno marcando a un atacante
+    const gk = def.slots.find((x): x is SimPlayer => !!x && x.onPitch && isGK(x)) ?? null;
+    if (gk) setPos.set(gk, A(0.985, 0.5));
+    const markers = def.slots.filter((x): x is SimPlayer => !!x && x.onPitch && !isGK(x)).sort((a, b) => b.p.height - a.p.height).slice(0, inBox.length);
+    const markOf = new Map<SimPlayer, SimPlayer>();
+    markers.forEach((m, i) => {
+      const t = inBox[i];
+      const tp = setPos.get(t)!;
+      const rel = side === 0 ? tp : [1 - tp[0], 1 - tp[1]];
+      setPos.set(m, A(Math.min(0.97, rel[0] + 0.012), rel[1] + 0.012));
+      markOf.set(t, m);
+    });
+    const base: Frame = { ...last, kickBy: undefined, kickKind: undefined, kickTo: undefined, notice: undefined, shot: false, saveBy: undefined, goal: undefined, cut: false, holder: null, danger: true, chance: false, ev: evBefore };
+    // 1) se acomodan
+    const s1 = this.blend(last, { ...base, pos: setPos, ball: [flag[0], flag[1], 0] }, 0.5);
+    s1.ev = evBefore;
+    s1.danger = true;
+    const s2: Frame = { ...base, pos: setPos, ball: [flag[0], flag[1], 0], holder: taker, ev: evCorner, chance: true };
+    if (taker) {
+      s2.kickBy = taker;
+      s2.kickKind = 'pass';
+      s2.kickTo = L;
+    }
+    // 2) la pelota en el aire: el cabeceador y su marca van a buscarla
+    const marker = target ? markOf.get(target) ?? null : null;
+    const fly = new Map(setPos);
+    const towards = (sp: SimPlayer | null, to: [number, number], k: number, m: Map<SimPlayer, [number, number]>) => {
+      if (!sp) return;
+      const p0 = setPos.get(sp)!;
+      m.set(sp, [p0[0] + (to[0] - p0[0]) * k, p0[1] + (to[1] - p0[1]) * k]);
+    };
+    const markSpot = A(...((side === 0 ? [L[0] + 0.008, L[1] + 0.012] : [1 - L[0] + 0.008, 1 - L[1] + 0.012]) as [number, number]));
+    towards(target, L, 0.5, fly);
+    towards(marker, markSpot, 0.5, fly);
+    const s3: Frame = { ...base, pos: fly, ball: [(flag[0] + L[0]) / 2, (flag[1] + L[1]) / 2, 7], ev: evCorner };
+    const arrive = new Map(setPos);
+    towards(target, L, 1, arrive);
+    towards(marker, markSpot, 1, arrive);
+    const s4: Frame = { ...base, pos: arrive, ball: [L[0], L[1], 1.9], ev: evCorner };
+    this.frames.push(s1, s2, s3, s4);
+    if (shot && target) {
+      this.pushShot(s4, shot, target, L, after, ev);
+      return;
+    }
+    // despeje de cabeza del defensor
+    const clear = A(0.78, 0.5 + jitter * 0.3);
+    if (marker) {
+      s4.kickBy = marker;
+      s4.kickKind = 'header';
+      s4.kickTo = clear;
+    }
+    const s5: Frame = { ...base, pos: arrive, ball: [clear[0], clear[1], 1.2], ev };
+    this.frames.push(s5, this.blend(s5, after), after);
   }
 
   private ensure(index: number, max = 600) {
@@ -478,12 +618,14 @@ export class Broadcast {
     const { f0, f1, f2, f3, t } = this.interp(h);
     // en un remate la pelota va derecho (sin curva)
     const straight = f1.shot || f2.shot;
-    const b = (k: 0 | 1) => (straight ? f1.ball[k] + (f2.ball[k] - f1.ball[k]) * t : cr(f0.ball[k], f1.ball[k], f2.ball[k], f3.ball[k], t));
-    const bh = Math.max(0, f1.ball[2] + (f2.ball[2] - f1.ball[2]) * t);
+    // cuando alguien le pega, la pelota sale recién en el momento del golpe (no antes)
+    const tb = f1.kickBy ? Math.max(0, (t - KICK_AT) / (1 - KICK_AT)) : t;
+    const b = (k: 0 | 1) => (straight || f1.kickBy ? f1.ball[k] + (f2.ball[k] - f1.ball[k]) * tb : cr(f0.ball[k], f1.ball[k], f2.ball[k], f3.ball[k], t));
+    const bh = Math.max(0, f1.ball[2] + (f2.ball[2] - f1.ball[2]) * tb);
     const touch = (sp: SimPlayer): Touch | null => {
-      if (f1.kickBy === sp && f1.kickTo) return { kind: f1.kickKind ?? 'pass', p: t, to: f1.kickTo };
-      // la acción arranca un poco antes (perfil, carrera) y termina un poco después
-      if (f2.kickBy === sp && f2.kickTo && t > 0.7) return { kind: f2.kickKind ?? 'pass', p: (t - 0.7) * 0.5, to: f2.kickTo };
+      // el gesto arranca al final del cuadro anterior (perfilarse y armar) y sigue en este (golpe y acompañar)
+      if (f1.kickBy === sp && f1.kickTo) return { kind: f1.kickKind ?? 'pass', p: 0.3 + t * 0.7, to: f1.kickTo };
+      if (f2.kickBy === sp && f2.kickTo && t > 0.6) return { kind: f2.kickKind ?? 'pass', p: ((t - 0.6) / 0.4) * 0.3, to: f2.kickTo };
       if (f2.saveBy === sp) return { kind: 'save', p: t, to: [f2.ball[0], f2.ball[1]] };
       if (f1.saveBy === sp && t < 0.5) return { kind: 'save', p: 1, to: [f1.ball[0], f1.ball[1]] };
       return null;

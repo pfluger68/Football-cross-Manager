@@ -342,7 +342,7 @@ function playerNames(sim: MatchSim): Map<string, string> {
 }
 
 /** Eventos que merecen una leyenda sobre la cancha. */
-const CAPTION = new Set<MatchEvent['type']>(['goal', 'penaltyGoal', 'penaltyMiss', 'save', 'miss', 'blocked', 'bigChanceMiss', 'woodwork', 'red', 'secondYellow', 'yellow', 'injury', 'sub', 'tactics', 'counter', 'pressBroken']);
+const CAPTION = new Set<MatchEvent['type']>(['goal', 'penaltyGoal', 'penaltyMiss', 'save', 'miss', 'blocked', 'bigChanceMiss', 'woodwork', 'red', 'secondYellow', 'yellow', 'injury', 'sub', 'tactics', 'counter', 'pressBroken', 'corner']);
 
 const ICON: Partial<Record<MatchEvent['type'], string>> = {
   goal: '⚽', penaltyGoal: '⚽', penaltyMiss: '❌', save: '🧤', miss: '↗️', blocked: '🛡️', bigChanceMiss: '😱', woodwork: '🪵',
