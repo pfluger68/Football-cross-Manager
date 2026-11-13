@@ -11,7 +11,7 @@ import { defaultKits, matchKits, readableOn } from '../engine/design';
 import { FORMATIONS } from '../engine/formations';
 import type { MatchSim, SimPlayer } from '../engine/match';
 import type { Kit } from '../engine/types';
-import type { PitchView } from './broadcast';
+import type { PitchView, Touch } from './broadcast';
 
 const PW = 105;
 const PH = 68;
@@ -162,10 +162,55 @@ interface Figure {
   armL: THREE.Object3D;
   armR: THREE.Object3D;
   torso: THREE.Object3D;
+  body: THREE.Object3D;
   label?: THREE.Sprite;
   ring?: THREE.Mesh;
   phase: number;
   heading: number;
+}
+
+/**
+ * Animación de un toque: pase o remate (perfila, lleva la pierna atrás y le pega),
+ * cabezazo (salta y cabecea) y atajada (el arquero se tira hacia la pelota).
+ */
+function animateTouch(f: Figure, t: Touch, side: 1 | -1) {
+  const p = Math.max(0, Math.min(1, t.p));
+  if (t.kind === 'pass' || t.kind === 'shot') {
+    const power = t.kind === 'shot' ? 1.35 : 1;
+    // atrás (0-0,45) → impacto (0,45-0,65) → acompañar el golpe
+    const leg = p < 0.45 ? (p / 0.45) * 0.9 : p < 0.65 ? 0.9 - ((p - 0.45) / 0.2) * 2.1 : -1.2 + ((p - 0.65) / 0.35) * 1.0;
+    f.legR.rotation.x = leg * power;
+    f.kneeR.rotation.x = p < 0.45 ? (p / 0.45) * 1.3 : Math.max(0, 1.3 - ((p - 0.45) / 0.2) * 1.3);
+    f.legL.rotation.x = -0.15;
+    f.kneeL.rotation.x = 0.25;
+    // brazos abiertos para equilibrar
+    f.armL.rotation.x = -0.3;
+    f.armR.rotation.x = 0.5;
+    f.armL.rotation.z = 0.6;
+    f.torso.rotation.x = p < 0.5 ? -0.12 : 0.18;
+  } else if (t.kind === 'header') {
+    // salto y cabezazo: se arquea hacia atrás y golpea con la frente
+    const jump = Math.sin(Math.min(1, p * 1.25) * Math.PI) * 0.7;
+    f.body.position.y = Math.max(0, jump);
+    f.torso.rotation.x = p < 0.5 ? -0.45 * (p / 0.5) : -0.45 + ((p - 0.5) / 0.5) * 1.05;
+    f.legL.rotation.x = 0.35;
+    f.legR.rotation.x = 0.1;
+    f.kneeL.rotation.x = 0.9;
+    f.kneeR.rotation.x = 0.6;
+    f.armL.rotation.x = -1.4;
+    f.armR.rotation.x = -1.4;
+  } else if (t.kind === 'save') {
+    // estirada hacia el costado de la pelota
+    const lean = Math.min(1, p * 1.6);
+    const dir = side;
+    f.body.rotation.z = -dir * lean * 1.25;
+    f.body.position.y = Math.sin(lean * Math.PI * 0.5) * 0.45;
+    f.body.position.x = dir * lean * 0.9;
+    f.armL.rotation.x = -2.6;
+    f.armR.rotation.x = -2.6;
+    f.legL.rotation.x = 0.2;
+    f.legR.rotation.x = -0.2;
+  }
 }
 
 export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClubId: string) {
@@ -386,7 +431,7 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     body.add(L.hip, R.hip, hips, torso);
     body.scale.setScalar(s * 1.3); // un poco más grandes para verlos desde la cámara de TV
     root.add(body);
-    f = { root, legL: L.hip, legR: R.hip, kneeL: L.knee, kneeR: R.knee, armL, armR, torso, phase: hash(sp.p.id) % 7, heading: sp.side === 0 ? 0 : Math.PI };
+    f = { root, body, legL: L.hip, legR: R.hip, kneeL: L.knee, kneeR: R.knee, armL, armR, torso, phase: hash(sp.p.id) % 7, heading: sp.side === 0 ? 0 : Math.PI };
     if (sp.side === humanSide) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 28), new THREE.MeshBasicMaterial({ color: MINE, transparent: true, opacity: 0.85 }));
       ring.rotation.x = -Math.PI / 2;
@@ -428,6 +473,8 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const seen = new Set<SimPlayer>();
+    // pelota en los pies del que la lleva (conducción)
+    let dribble: [number, number, number] | null = null;
     for (const tm of view.sim.teams) {
       for (const sp of tm.all) {
         const at = view.pos(sp);
@@ -445,8 +492,11 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
         const dx = wx(at[0]) - wx(pv[0]);
         const dz = wz(at[1]) - wz(pv[1]);
         const speed = Math.hypot(dx, dz); // metros por tick (2 s)
+        const touch = view.touch(sp);
         let want = fig.heading;
-        if (speed > 0.4) want = Math.atan2(dx, dz);
+        // al pegarle a la pelota (o atajar) mira hacia donde va
+        if (touch && touch.kind !== 'save') want = Math.atan2(wx(touch.to[0]) - wx(at[0]), wz(touch.to[1]) - wz(at[1]));
+        else if (speed > 0.4) want = Math.atan2(dx, dz);
         else {
           const bxd = wx(view.ball[0]) - fig.root.position.x;
           const bzd = wz(view.ball[1]) - fig.root.position.z;
@@ -455,7 +505,7 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
         let d = want - fig.heading;
         while (d > Math.PI) d -= Math.PI * 2;
         while (d < -Math.PI) d += Math.PI * 2;
-        fig.heading += d * Math.min(1, dt * 6);
+        fig.heading += d * Math.min(1, dt * (touch ? 14 : 6));
         fig.root.rotation.y = fig.heading;
         const run = Math.min(1, speed / 6);
         fig.phase += dt * (3 + run * 9);
@@ -469,6 +519,22 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
         fig.armR.rotation.x = sw * 0.75;
         // al correr, el cuerpo se inclina un poco hacia adelante
         fig.torso.rotation.x = run * 0.18;
+        fig.body.position.set(0, 0, 0);
+        fig.body.rotation.set(0, 0, 0);
+        fig.armL.rotation.z = 0.1;
+        fig.armR.rotation.z = -0.1;
+        if (touch) {
+          // el arquero se tira hacia el lado de la pelota (mirando al que remata)
+          const vx = wx(touch.to[0]) - fig.root.position.x;
+          const vz = wz(touch.to[1]) - fig.root.position.z;
+          const lateral = vx * Math.cos(fig.heading) - vz * Math.sin(fig.heading);
+          animateTouch(fig, touch, lateral >= 0 ? 1 : -1);
+        }
+        else if (view.holder === sp && view.ball[2] < 0.6) {
+          // conducción: la pelota va pegada al pie, con toques al ritmo de la zancada
+          const step = 0.55 + 0.3 * Math.abs(Math.sin(fig.phase));
+          dribble = [fig.root.position.x + Math.sin(fig.heading) * step, 0.02, fig.root.position.z + Math.cos(fig.heading) * step];
+        }
       }
     }
     for (const [sp, f] of figures) if (!seen.has(sp)) f.root.visible = false;
@@ -493,9 +559,9 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     }
 
     // pelota
-    const bx = wx(view.ball[0]);
-    const bz = wz(view.ball[1]);
-    const bh = view.ball[2];
+    const bx = dribble ? dribble[0] : wx(view.ball[0]);
+    const bz = dribble ? dribble[2] : wz(view.ball[1]);
+    const bh = dribble ? dribble[1] : view.ball[2];
     ball.position.set(bx, 0.3 + bh, bz);
     ball.rotation.x += dt * 6;
     ballShadow.position.set(bx, 0.02, bz);
@@ -504,8 +570,13 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     // cámara de TV: de costado, siguiendo la pelota; más cerca en las jugadas y más lejos en el avance rápido.
     // En la repetición: detrás del arco (delante de la tribuna), mirando la jugada.
     const near = 1 - Math.min(1, view.ff * 1.5);
-    const tvPos = (fx: number) => new THREE.Vector3(fx * 0.9, 20 - near * 7, -PH / 2 - 22 + near * 11 + Math.abs(bz) * 0.1);
-    const tvTarget = (fx: number) => new THREE.Vector3(fx, 0, bz * (0.45 + near * 0.2));
+    // jugada: plano cerrado que sigue a la pelota; avance rápido: plano general de costado
+    const tvPos = (fx: number) => {
+      const far = new THREE.Vector3(fx * 0.9, 20, -PH / 2 - 22 + Math.abs(bz) * 0.1);
+      const close = new THREE.Vector3(fx * 0.95, 10.5, Math.max(-PH / 2 - 8, bz - 24));
+      return far.lerp(close, near);
+    };
+    const tvTarget = (fx: number) => new THREE.Vector3(fx, 0.6 * near, bz * (0.45 + near * 0.55));
     const goalX = bx >= 0 ? PW / 2 : -PW / 2;
     const sgn = Math.sign(goalX) || 1;
     const rpPos = new THREE.Vector3(goalX + sgn * 4, 6.5, bz * 0.35);

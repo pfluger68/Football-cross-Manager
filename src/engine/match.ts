@@ -66,6 +66,8 @@ export interface MatchEvent {
   side: 0 | 1;
   playerId?: string;
   otherId?: string;
+  /** remate de cabeza (para la transmisión) */
+  header?: boolean;
   xg?: number;
   score?: [number, number];
 }
@@ -131,6 +133,8 @@ interface PendingAction {
   toX: number;
   toY: number;
   resolve: () => void;
+  /** quién le pegó a la pelota (para la transmisión) */
+  by?: SimPlayer;
 }
 
 const emptyPair = (): [number, number] => [0, 0];
@@ -160,6 +164,8 @@ function defenceValue(p: Player) {
   const s = p.skills;
   return s.tackling * 0.3 + s.marking * 0.28 + s.positioning * 0.24 + s.heading * 0.06 + s.strength * 0.12;
 }
+
+const SHOT_EVENTS = new Set<MatchEventType>(['goal', 'save', 'miss', 'blocked', 'bigChanceMiss', 'woodwork']);
 
 export class MatchSim {
   readonly rng: Rng;
@@ -289,7 +295,14 @@ export class MatchSim {
     return abs(side, this.ballX, this.ballY);
   }
 
+  /** el remate en curso es de cabeza (sólo informativo para la transmisión) */
+  private shotHeader = false;
+
   private push(type: MatchEventType, side: 0 | 1, playerId?: string, otherId?: string, xg?: number) {
+    if (this.shotHeader && SHOT_EVENTS.has(type)) {
+      this.events.push({ tick: this.tick, minute: Math.min(this.extra ? 120 : 90, Math.floor(this.tick / TICKS_PER_MINUTE) + 1), type, side, playerId, otherId, xg, score: this.score, header: true });
+      return;
+    }
     this.events.push({ tick: this.tick, minute: Math.min(this.extra ? 120 : 90, Math.floor(this.tick / TICKS_PER_MINUTE) + 1), type, side, playerId, otherId, xg, score: this.score });
   }
 
@@ -669,7 +682,7 @@ export class MatchSim {
 
     const begin = (dur: number, tx: number, ty: number, resolve: () => void, receiver: SimPlayer | null = null) => {
       const [ax, ay] = abs(side, clamp(tx, 0.01, 0.99), clamp(ty, 0.02, 0.98));
-      this.action = { kind, endTick: this.tick + dur, fromX: this.ballX, fromY: this.ballY, toX: ax, toY: ay, resolve };
+      this.action = { kind, endTick: this.tick + dur, fromX: this.ballX, fromY: this.ballY, toX: ax, toY: ay, resolve, by: h };
       this.receiver = receiver;
       this.holder = null;
     };
@@ -1062,6 +1075,7 @@ export class MatchSim {
   }
 
   private penalty(side: 0 | 1) {
+    this.shotHeader = false;
     const team = this.teams[side];
     const opp = (1 - side) as 0 | 1;
     const taker =
@@ -1128,6 +1142,7 @@ export class MatchSim {
   }
 
   private shoot(sp: SimPlayer, o: { oneOnOne?: boolean; header?: boolean; freeKick?: boolean; aerialEdge?: number; cutback?: boolean }) {
+    this.shotHeader = !!o.header;
     const side = sp.side;
     const opp = (1 - side) as 0 | 1;
     const press = this.pressure(opp, this.ballX, this.ballY);
