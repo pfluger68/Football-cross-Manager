@@ -165,6 +165,8 @@ export const es = {
     scheduleInfo: 'Tu liga juega un partido por día a una hora fija que se sortea cada temporada. Si no estás conectado, tu asistente dirige el partido.',
   },
   home: {
+    playedMatch: 'Partido jugado',
+    laterMatch: 'Partido programado',
     nextMatch: 'Próximo partido',
     home: 'Local',
     away: 'Visitante',
@@ -223,9 +225,11 @@ export const es = {
     noneToday: 'Hoy no tenés partidos. El próximo:',
     none: 'No tenés partidos programados.',
     challenge: 'Desafío programado',
+    tapHint: 'Tocá un partido para ver el detalle y el informe del rival.',
     home: 'Local',
     away: 'Visitante',
     live: 'En juego',
+    play: 'Jugar',
     in: 'en {time}',
   },
   tour: {
@@ -237,7 +241,7 @@ export const es = {
     again: 'Ver el recorrido por el juego',
     steps: {
       welcome: { title: '¡Bienvenido, mánager! 👋', text: 'Te muestro dónde está cada cosa y para qué sirven los botones principales. Usá "Siguiente" y "Atrás"; podés saltarlo y volver a verlo cuando quieras desde "¿Cómo se juega?" en Inicio.' },
-      agenda: { title: 'Los partidos de hoy', text: 'Arriba de todo ves tus partidos del día con su horario: liga, copas y desafíos. Así sabés cuándo tenés que estar.' },
+      agenda: { title: 'Los partidos de hoy', text: 'Arriba de todo ves tus partidos del día con su horario: liga, copas y desafíos. Tocá uno para ver el detalle del partido.' },
       next: { title: 'Tu próximo partido', text: 'Contra quién jugás, a qué hora y el informe del rival. A la hora del partido tocá "Jugar en vivo" para dirigirlo; si no entrás, se juega solo igual. "Tácticas" te lleva a preparar el equipo.' },
       round: { title: 'La fecha', text: 'Los resultados de los otros partidos de tu liga, en vivo mientras se juegan. Tocá uno para ver los goles.' },
       resources: { title: 'Recursos', text: 'Descanso (recupera el cansancio), charla (sube la moral) y médico (cura lesiones). Los ganás ganando partidos o mirando videos cortos. Usalos antes de los partidos importantes.' },

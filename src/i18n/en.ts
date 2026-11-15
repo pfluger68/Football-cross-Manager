@@ -167,6 +167,8 @@ export const en: Dict = {
     scheduleInfo: 'Your league plays one match a day at a fixed time drawn each season. If you are offline, your assistant manages the match.',
   },
   home: {
+    playedMatch: 'Match played',
+    laterMatch: 'Scheduled match',
     nextMatch: 'Next match',
     home: 'Home',
     away: 'Away',
@@ -225,9 +227,11 @@ export const en: Dict = {
     noneToday: 'No matches today. Next one:',
     none: 'No matches scheduled.',
     challenge: 'Scheduled challenge',
+    tapHint: 'Tap a match to see the details and the rival report.',
     home: 'Home',
     away: 'Away',
     live: 'Playing',
+    play: 'Play',
     in: 'in {time}',
   },
   tour: {
@@ -239,7 +243,7 @@ export const en: Dict = {
     again: 'Take the tour of the game',
     steps: {
       welcome: { title: 'Welcome, manager! 👋', text: 'I will show you where everything is and what the main buttons do. Use "Next" and "Back"; you can skip it and watch it again anytime from "How to play" on Home.' },
-      agenda: { title: 'Matches today', text: 'At the top you see your matches of the day with their times: league, cups and challenges. So you know when to be there.' },
+      agenda: { title: 'Matches today', text: 'At the top you see your matches of the day with their times: league, cups and challenges. Tap one to see the match details.' },
       next: { title: 'Your next match', text: 'Who you play, when, and the rival report. At match time tap "Play live" to manage it; if you do not come in, it is played anyway. "Tactics" takes you to prepare the team.' },
       round: { title: 'The matchday', text: 'Results of the other matches in your league, live while they are played. Tap one to see the goals.' },
       resources: { title: 'Resources', text: 'Rest (recovers fatigue), team talk (raises morale) and doctor (heals injuries). You earn them by winning matches or watching short videos. Use them before big matches.' },

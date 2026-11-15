@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import {
-  advanceDay, humanClub, matchAvailability, nextHumanFixture, now, squadOf, squadOverall, table, type NewsItem,
+  advanceDay, humanClub, humanFixtures, matchAvailability, nextHumanFixture, now, squadOf, squadOverall, table, type NewsItem,
 } from '../engine/career';
 import { duration, money, t } from '../i18n';
-import { startTour } from './Tour';
+import { startTour, TOUR } from './Tour';
 import { useGame, useGameState } from '../store/game';
 import { countryName, Crest } from './common';
 import { clubInfo } from '../engine/clubs';
@@ -62,21 +62,35 @@ export function Home() {
   const tired = squad.filter((p) => p.condition < 70 && club.lineup.starters.includes(p.id)).length;
   const last = g.lastMatch;
 
-  const opp = f ? clubInfo(g, f.homeId === club.id ? f.awayId : f.homeId) : null;
-  const isHome = f?.homeId === club.id;
+  // el detalle del partido se abre tocándolo en "Hoy" (en el recorrido guiado se muestra el próximo)
+  const tourStep = useGame((st) => st.tour);
+  const touring = tourStep !== null && TOUR[tourStep]?.id === 'next';
+  const [openId, setOpenId] = useState<string | null>(null);
+  const picked = openId ? humanFixtures(g).find((x) => x.id === openId) : undefined;
+  const sel = picked ?? (touring ? f : undefined);
+  const isNext = !!sel && sel.id === f?.id;
+  const opp = sel ? clubInfo(g, sel.homeId === club.id ? sel.awayId : sel.homeId) : null;
+  const isHome = sel?.homeId === club.id;
+  const select = (id: string | null) => {
+    setOpenId(id);
+    if (id) window.setTimeout(() => document.querySelector('[data-tour="next"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
+  // sin partidos (fin de temporada) la tarjeta queda a la vista
+  const showHero = !f || !!sel;
 
   return (
     <div className="col" style={{ gap: 16 }}>
-      <DayAgenda />
+      <DayAgenda selected={sel?.id ?? null} onSelect={select} playId={avail === 'ready' ? f?.id : undefined} onPlay={() => startLive()} />
+      {showHero && (
       <div className="card hero" data-tour="next">
         <div className="row between wrap" style={{ marginBottom: 12 }}>
-          <h2>{t('home.nextMatch')}</h2>
+          <h2>{isNext ? t('home.nextMatch') : sel?.result ? t('home.playedMatch') : t('home.laterMatch')}</h2>
           <div className="row wrap" style={{ gap: 6 }}>
-            <span className="chip">🕗 {t('home.leagueTime', { h: `${String(g.matchHour).padStart(2, '0')}:00` })}</span>
-            {f && <MatchTag f={f} />}
+            {sel && <MatchTag f={sel} />}
+            {sel && <button className="btn sm ghost" aria-label={t('common.close')} onClick={() => setOpenId(null)}>✕</button>}
           </div>
         </div>
-        {f && opp ? (
+        {sel && opp ? (
           <>
             <div className="row" style={{ justifyContent: 'space-around', gap: 8 }}>
               <TeamBlock name={isHome ? club.name : opp.name} c={isHome ? club : opp} ovr={squadOverall(g, isHome ? club.id : opp.id)} />
@@ -84,12 +98,20 @@ export function Home() {
                 <div className="display" style={{ fontSize: '1.8rem' }}>VS</div>
                 <div className="tiny muted">{isHome ? t('home.home') : t('home.away')}</div>
                 <div className="tiny muted">
-                  {new Date(f.scheduledAt).toLocaleString(g.lang, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}
+                  {new Date(sel.scheduledAt).toLocaleString(g.lang, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}
                 </div>
+                {sel.result && <div className="display" style={{ fontSize: '1.4rem', marginTop: 4 }}>{sel.result.homeGoals} - {sel.result.awayGoals}</div>}
               </div>
               <TeamBlock name={isHome ? opp.name : club.name} c={isHome ? opp : club} ovr={squadOverall(g, isHome ? opp.id : club.id)} />
             </div>
-            {opp && <OpponentReport oppId={opp.id} />}
+            {opp && !sel.result && <OpponentReport oppId={opp.id} />}
+            {!isNext && !sel.result && (
+              <div className="row wrap" style={{ justifyContent: 'center', marginTop: 16 }}>
+                <div className="chip">⏳ {t('home.waiting', { time: duration(sel.scheduledAt - now(g)) })}</div>
+                <button className="btn ghost" onClick={() => go('tactics')}>{t('nav.tactics')}</button>
+              </div>
+            )}
+            {isNext && f && (
             <div className="row wrap" style={{ justifyContent: 'center', marginTop: 16 }}>
               {avail === 'ready' && (
                 <>
@@ -108,6 +130,7 @@ export function Home() {
                 </div>
               )}
             </div>
+            )}
           </>
         ) : (
           <div className="col center" style={{ alignItems: 'center' }}>
@@ -121,6 +144,7 @@ export function Home() {
           </div>
         )}
       </div>
+      )}
 
       <RoundCard />
 

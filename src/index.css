@@ -467,3 +467,9 @@ input:focus, select:focus { border-color: var(--accent); }
 .agenda-row.live { border-color: var(--danger); }
 .agenda-row.done { opacity: 0.75; }
 .agenda-time { font-weight: 800; font-size: 1.05rem; min-width: 54px; font-variant-numeric: tabular-nums; }
+
+.agenda-row.tap { cursor: pointer; }
+.agenda-row.tap:hover { border-color: var(--accent); }
+.agenda-row.sel { border-color: var(--accent); background: rgba(45, 212, 191, 0.08); }
+.agenda-chev { font-size: 1.4rem; line-height: 1; color: var(--muted); transition: transform 0.2s; }
+.agenda-chev.open { transform: rotate(90deg); color: var(--accent); }

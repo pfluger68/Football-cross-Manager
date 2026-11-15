@@ -20,9 +20,17 @@ interface Row {
   home?: boolean;
   score?: string;
   outcome?: 'W' | 'D' | 'L';
+  /** partido oficial: se puede tocar para ver el detalle */
+  fx?: boolean;
 }
 
-export function DayAgenda() {
+export function DayAgenda({ selected, onSelect, playId, onPlay }: {
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  /** partido que ya se puede jugar en vivo (botón directo en la fila) */
+  playId?: string;
+  onPlay: () => void;
+}) {
   const g = useGameState();
   useTicker(30_000);
   const t0 = now(g);
@@ -37,7 +45,7 @@ export function DayAgenda() {
     const r = f.result;
     const mine = r ? (home ? r.homeGoals - r.awayGoals : r.awayGoals - r.homeGoals) : 0;
     rows.push({
-      id: f.id, at: f.scheduledAt, icon, comp: t(`cups.${comp}`), home,
+      id: f.id, at: f.scheduledAt, icon, comp: t(`cups.${comp}`), home, fx: true,
       rival: clubInfo(g, home ? f.awayId : f.homeId).name,
       score: r ? `${r.homeGoals}-${r.awayGoals}` : undefined,
       outcome: r ? (mine > 0 ? 'W' : mine < 0 ? 'L' : 'D') : undefined,
@@ -68,12 +76,19 @@ export function DayAgenda() {
         <span className="tiny muted">{new Date(t0).toLocaleDateString(g.lang, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
       </div>
       {!todays.length && <div className="small muted" style={{ marginBottom: shown.length ? 8 : 0 }}>{t(next ? 'agenda.noneToday' : 'agenda.none')}</div>}
+      {shown.some((r) => r.fx) && <div className="tiny muted" style={{ marginBottom: 6 }}>{t('agenda.tapHint')}</div>}
       <div className="col" style={{ gap: 6 }}>
         {shown.map((r) => {
           const live = !r.score && t0 >= r.at;
           const otherDay = localDay(r.at) !== today;
           return (
-            <div key={r.id} className={`agenda-row ${live ? 'live' : ''} ${r.score ? 'done' : ''}`}>
+            <div
+              key={r.id}
+              className={`agenda-row ${live ? 'live' : ''} ${r.score ? 'done' : ''} ${r.fx ? 'tap' : ''} ${selected === r.id ? 'sel' : ''}`}
+              role={r.fx ? 'button' : undefined}
+              tabIndex={r.fx ? 0 : undefined}
+              onClick={() => r.fx && onSelect(selected === r.id ? null : r.id)}
+            >
               <span className="agenda-time">
                 {otherDay && <span className="tiny muted" style={{ display: 'block' }}>{new Date(r.at).toLocaleDateString(g.lang, { weekday: 'short', day: 'numeric' })}</span>}
                 {hhmm(r.at)}
@@ -85,7 +100,9 @@ export function DayAgenda() {
                 <span className="tiny muted">{r.icon} {r.comp}{r.home !== undefined && ` · ${t(r.home ? 'agenda.home' : 'agenda.away')}`}</span>
               </span>
               <span className="small" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                {r.score ? (
+                {playId === r.id ? (
+                  <button className="btn sm primary" onClick={(e) => { e.stopPropagation(); onPlay(); }}>▶ {t('agenda.play')}</button>
+                ) : r.score ? (
                   <b className={r.outcome === 'W' ? 'good' : r.outcome === 'L' ? 'bad' : ''}>{r.score}</b>
                 ) : live ? (
                   <b className="bad">🔴 {t('agenda.live')}</b>
@@ -93,6 +110,7 @@ export function DayAgenda() {
                   <span className="muted">{t('agenda.in', { time: duration(r.at - t0) })}</span>
                 )}
               </span>
+              {r.fx && <span className={`agenda-chev ${selected === r.id ? 'open' : ''}`} aria-hidden>›</span>}
             </div>
           );
         })}
