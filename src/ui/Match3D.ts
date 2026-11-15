@@ -48,10 +48,43 @@ function pitchTexture() {
   const M = 4; // margen en metros
   return canvasTex((PW + M * 2) * S, (PH + M * 2) * S, (c) => {
     const X = (m: number) => (m + M) * S;
+    const TW = (PW + 2 * M) * S;
+    const TH = (PH + 2 * M) * S;
+    // franjas del corte de pasto (a lo largo) y un damero suave (a lo ancho)
     for (let i = 0; i < 14; i++) {
-      c.fillStyle = i % 2 ? '#2f8f45' : '#2a823e';
-      c.fillRect(X(-M + (i * (PW + 2 * M)) / 14), 0, ((PW + 2 * M) / 14) * S + 1, (PH + 2 * M) * S);
+      c.fillStyle = i % 2 ? '#2f8f45' : '#28803c';
+      c.fillRect(X(-M + (i * (PW + 2 * M)) / 14), 0, ((PW + 2 * M) / 14) * S + 1, TH);
     }
+    for (let j = 0; j < 8; j++) {
+      if (j % 2) continue;
+      c.fillStyle = 'rgba(255,255,255,0.035)';
+      c.fillRect(0, (j * TH) / 8, TW, TH / 8);
+    }
+    // textura del pasto: miles de briznas de tonos apenas distintos
+    for (let i = 0; i < 60000; i++) {
+      const l = Math.random();
+      c.fillStyle = l < 0.5 ? 'rgba(20,70,30,0.18)' : l < 0.85 ? 'rgba(90,170,90,0.12)' : 'rgba(160,200,120,0.12)';
+      c.fillRect(Math.random() * TW, Math.random() * TH, 2, 3 + Math.random() * 3);
+    }
+    // pasto gastado frente a los arcos y en el medio
+    const worn = (x: number, y: number, r: number, a: number) => {
+      const g = c.createRadialGradient(X(x), X(y), 0, X(x), X(y), r * S);
+      g.addColorStop(0, `rgba(120,110,60,${a})`);
+      g.addColorStop(1, 'rgba(120,110,60,0)');
+      c.fillStyle = g;
+      c.fillRect(X(x) - r * S, X(y) - r * S, r * 2 * S, r * 2 * S);
+    };
+    for (const gx of [0, PW]) {
+      worn(gx + (gx ? -3 : 3), PH / 2, 6, 0.35);
+      worn(gx + (gx ? -11 : 11), PH / 2, 3, 0.25);
+    }
+    worn(PW / 2, PH / 2, 5, 0.12);
+    // luz de estadio: el centro más iluminado, los bordes más oscuros
+    const vg = c.createRadialGradient(TW / 2, TH / 2, TH * 0.2, TW / 2, TH / 2, TW * 0.62);
+    vg.addColorStop(0, 'rgba(255,255,255,0.05)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.22)');
+    c.fillStyle = vg;
+    c.fillRect(0, 0, TW, TH);
     c.strokeStyle = 'rgba(255,255,255,0.92)';
     c.lineWidth = 0.14 * S;
     c.strokeRect(X(0), X(0), PW * S, PH * S);
@@ -137,6 +170,107 @@ function shirtTexture(kit: Kit, num: number) {
   });
 }
 
+/**
+ * Pelota de fútbol clásica (pentágonos negros y hexágonos blancos con costuras), pintada
+ * en una textura que envuelve la esfera.
+ */
+function ballTexture() {
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  const pent: number[][] = [];
+  for (const a of [-1, 1]) for (const b of [-PHI, PHI]) pent.push([0, a, b], [a, b, 0], [b, 0, a]);
+  const hex: number[][] = [];
+  for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) hex.push([a, b, c]);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) hex.push([0, a / PHI, b * PHI], [a / PHI, b * PHI, 0], [b * PHI, 0, a / PHI]);
+  const norm = (v: number[]) => {
+    const l = Math.hypot(v[0], v[1], v[2]);
+    return [v[0] / l, v[1] / l, v[2] / l];
+  };
+  const pts = [...pent.map((v) => ({ v: norm(v), p: true })), ...hex.map((v) => ({ v: norm(v), p: false }))];
+  const W = 512;
+  const H = 256;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const c = cv.getContext('2d')!;
+  const img = c.createImageData(W, H);
+  for (let y = 0; y < H; y++) {
+    const lat = Math.PI / 2 - ((y + 0.5) / H) * Math.PI;
+    for (let x = 0; x < W; x++) {
+      const lon = ((x + 0.5) / W) * Math.PI * 2;
+      const d = [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)];
+      let b1 = -2;
+      let b2 = -2;
+      let pen = false;
+      for (const q of pts) {
+        // los pentágonos son un poco más chicos que los hexágonos
+        const dot = d[0] * q.v[0] + d[1] * q.v[1] + d[2] * q.v[2] - (q.p ? 0.02 : 0);
+        if (dot > b1) {
+          b2 = b1;
+          b1 = dot;
+          pen = q.p;
+        } else if (dot > b2) b2 = dot;
+      }
+      const seam = b1 - b2 < 0.012;
+      const i = (y * W + x) * 4;
+      const v = seam ? 120 : pen ? 22 : 246;
+      img.data[i] = v;
+      img.data[i + 1] = v;
+      img.data[i + 2] = pen && !seam ? 34 : v;
+      img.data[i + 3] = 255;
+    }
+  }
+  c.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Número para la espalda de la camiseta. */
+function numberTexture(num: number, kit: Kit) {
+  return canvasTex(64, 64, (c) => {
+    c.clearRect(0, 0, 64, 64);
+    c.font = 'bold 46px Inter, Arial, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.lineWidth = 5;
+    c.strokeStyle = readableOn(kit.number) === '#111827' ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.6)';
+    c.strokeText(String(num), 32, 35);
+    c.fillStyle = kit.number;
+    c.fillText(String(num), 32, 35);
+  });
+}
+
+/** Red del arco: cuadrícula blanca sobre fondo transparente. */
+function netTexture() {
+  const tex = canvasTex(64, 64, (c) => {
+    c.clearRect(0, 0, 64, 64);
+    c.strokeStyle = 'rgba(255,255,255,0.95)';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(0, 1);
+    c.lineTo(64, 1);
+    c.moveTo(1, 0);
+    c.lineTo(1, 64);
+    c.stroke();
+  });
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/** Brillo redondo (reflectores y luces). */
+function glowTexture(color: string) {
+  return canvasTex(64, 64, (c) => {
+    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, color);
+    g.addColorStop(0.25, color);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 64, 64);
+  });
+}
+
 /** Cartel con el nombre (y una flechita si es el que tiene la pelota). */
 function labelSprite(text: string, color: string, arrow = false) {
   const tex = canvasTex(256, 80, (c) => {
@@ -179,6 +313,9 @@ interface Figure {
   ring?: THREE.Mesh;
   phase: number;
   heading: number;
+  /** inclinación en las curvas y hacia dónde mira la cabeza (suavizados) */
+  lean?: number;
+  look?: number;
   /** personaje con esqueleto y animaciones reales (si se pudo cargar el modelo) */
   rig?: Rig;
 }
@@ -188,7 +325,7 @@ interface Rig {
   idle: THREE.AnimationAction;
   walk: THREE.AnimationAction;
   run: THREE.AnimationAction;
-  bones: Record<'upL' | 'upR' | 'legL' | 'legR' | 'spine' | 'armL' | 'armR', THREE.Object3D>;
+  bones: Record<'upL' | 'upR' | 'legL' | 'legR' | 'spine' | 'armL' | 'armR' | 'neck', THREE.Object3D>;
   /** velocidad real en pantalla (m/s), suavizada */
   v: number;
   lx?: number;
@@ -435,6 +572,10 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   sc.bottom = -45;
   sc.far = 200;
   scene.add(sun);
+  // luz de relleno del otro lado (los jugadores no quedan con un costado negro)
+  const fill = new THREE.DirectionalLight('#c7d2fe', 0.45);
+  fill.position.set(40, 40, 50);
+  scene.add(fill);
 
   // cancha
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(PW + 8, PH + 8), new THREE.MeshLambertMaterial({ map: pitchTexture() }));
@@ -446,49 +587,150 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   apron.position.y = -0.02;
   scene.add(apron);
 
-  // arcos
-  const white = new THREE.MeshLambertMaterial({ color: '#ffffff' });
-  const netMat = new THREE.MeshBasicMaterial({ color: '#e5e7eb', wireframe: true, transparent: true, opacity: 0.35 });
+  // arcos: palos, travesaño, soportes de atrás y una red de verdad (que se infla con el gol)
+  const white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, metalness: 0.1 });
+  const grey = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.5 });
+  const GD = 2.2; // profundidad del arco
+  const nets: { back: THREE.Mesh; base: Float32Array; side: number; bulge: number; at: [number, number] }[] = [];
   for (const side of [-1, 1]) {
     const gx = side * (PW / 2);
-    const post = new THREE.CylinderGeometry(0.07, 0.07, 2.44, 10);
-    for (const z of [-3.66, 3.66]) {
-      const m = new THREE.Mesh(post, white);
-      m.position.set(gx, 1.22, z);
+    const tube = (len: number, r = 0.06, mat: THREE.Material = white) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), mat);
       m.castShadow = true;
       scene.add(m);
+      return m;
+    };
+    for (const z of [-3.66, 3.66]) {
+      tube(2.44).position.set(gx, 1.22, z);
+      // soportes: del travesaño hacia atrás y abajo
+      const back = tube(Math.hypot(GD, 2.44 - 0.9), 0.03, grey);
+      back.position.set(gx + side * GD / 2, (2.44 + 0.9) / 2, z);
+      back.rotation.z = side * Math.atan2(GD, 2.44 - 0.9);
+      tube(0.9, 0.03, grey).position.set(gx + side * GD, 0.45, z);
+      const floor = tube(GD, 0.03, grey);
+      floor.rotation.z = Math.PI / 2;
+      floor.position.set(gx + side * GD / 2, 0.03, z);
     }
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 7.32, 10), white);
+    const bar = tube(7.44);
     bar.rotation.x = Math.PI / 2;
     bar.position.set(gx, 2.44, 0);
-    bar.castShadow = true;
-    scene.add(bar);
-    const net = new THREE.Mesh(new THREE.BoxGeometry(2, 2.44, 7.32, 4, 6, 14), netMat);
-    net.position.set(gx + side * 1, 1.22, 0);
-    scene.add(net);
+    const mat = (rx: number, ry: number) => {
+      const t = netTexture();
+      t.repeat.set(rx, ry);
+      return new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: 0.85 });
+    };
+    // fondo de la red (se deforma)
+    const backGeo = new THREE.PlaneGeometry(7.32, 0.9, 24, 6);
+    const back = new THREE.Mesh(backGeo, mat(30, 4));
+    back.rotation.y = Math.PI / 2;
+    back.position.set(gx + side * GD, 0.45, 0);
+    scene.add(back);
+    // techo inclinado y laterales
+    const roofLen = Math.hypot(GD, 2.44 - 0.9);
+    const roof = new THREE.Mesh(new THREE.PlaneGeometry(roofLen, 7.32), mat(9, 30));
+    roof.rotation.x = -Math.PI / 2;
+    roof.rotation.y = side * Math.atan2(2.44 - 0.9, GD);
+    roof.position.set(gx + side * GD / 2, (2.44 + 0.9) / 2, 0);
+    scene.add(roof);
+    for (const z of [-3.66, 3.66]) {
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0);
+      shape.lineTo(side * GD, 0);
+      shape.lineTo(side * GD, 0.9);
+      shape.lineTo(0, 2.44);
+      shape.closePath();
+      const g = new THREE.ShapeGeometry(shape);
+      const uv = g.attributes.uv as THREE.BufferAttribute;
+      const pos = g.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, Math.abs(pos.getX(i)) * 4, pos.getY(i) * 4);
+      const sideNet = new THREE.Mesh(g, mat(1, 1));
+      sideNet.position.set(gx, 0, z);
+      scene.add(sideNet);
+    }
+    nets.push({ back, base: Float32Array.from(backGeo.attributes.position.array as ArrayLike<number>), side, bulge: 0, at: [0, 0.45] });
   }
+  /** Inflar la red donde pega la pelota (y que vuelva de a poco). */
+  const updateNets = (bx: number, by: number, bz: number, dt: number) => {
+    for (const n of nets) {
+      const inside = Math.sign(bx) === n.side && Math.abs(bx) > PW / 2 + 0.3 && Math.abs(bz) < 3.66 && by < 2.44;
+      if (inside) {
+        n.bulge = Math.min(1, n.bulge + dt * 6);
+        n.at = [bz, Math.min(0.9, by)];
+      } else n.bulge = Math.max(0, n.bulge - dt * 1.5);
+      const pos = n.back.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const px = n.base[i * 3];
+        const py = n.base[i * 3 + 1];
+        // en coordenadas del plano: x = a lo ancho del arco (z del mundo, invertido), y = alto
+        const d = Math.hypot(-px - n.at[0], py + 0.45 - n.at[1]);
+        const k = Math.max(0, 1 - d / 2.6);
+        pos.setZ(i, n.side * n.bulge * 0.9 * k * k);
+      }
+      pos.needsUpdate = true;
+    }
+  };
+
+  // banderines del córner (flamean)
+  const flags: THREE.Mesh[] = [];
+  for (const x of [-PW / 2, PW / 2]) {
+    for (const z of [-PH / 2, PH / 2]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.6, 6), new THREE.MeshStandardMaterial({ color: '#f8fafc' }));
+      pole.position.set(x, 0.8, z);
+      pole.castShadow = true;
+      scene.add(pole);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.36, 8, 1), new THREE.MeshStandardMaterial({ color: '#facc15', side: THREE.DoubleSide }));
+      flag.position.set(x + (x > 0 ? -0.25 : 0.25), 1.42, z);
+      scene.add(flag);
+      flags.push(flag);
+    }
+  }
+  const flagBase = Float32Array.from(flags[0].geometry.attributes.position.array as ArrayLike<number>);
 
   // carteles y tribunas
   const [home, away] = sim.teams;
   const kits = matchKits(home.input.kits ?? defaultKits(home.input.colors), away.input.kits ?? defaultKits(away.input.colors));
   const crowd = new THREE.MeshLambertMaterial({ map: crowdTexture([kits.home.primary, kits.home.secondary, kits.away.primary]) });
-  const boardMat = new THREE.MeshBasicMaterial({
-    map: canvasTex(512, 32, (c) => {
-      c.fillStyle = '#0e1630';
-      c.fillRect(0, 0, 512, 32);
-      c.font = 'bold 22px Inter, Arial, sans-serif';
-      c.fillStyle = '#22d3ee';
-      c.fillText('FOOTBALL CROSS MANAGER', 12, 24);
-      c.fillStyle = '#a78bfa';
-      c.fillText('★ FCM ★', 360, 24);
-    }),
+  // carteles LED que se desplazan, con los nombres de los dos clubes
+  const ledTex = canvasTex(1024, 48, (c) => {
+    c.fillStyle = '#070b1a';
+    c.fillRect(0, 0, 1024, 48);
+    c.font = 'bold 30px Inter, Arial, sans-serif';
+    c.textBaseline = 'middle';
+    const items: [string, string][] = [
+      ['FOOTBALL CROSS MANAGER', '#22d3ee'],
+      [home.input.name.toUpperCase(), kits.home.primary],
+      ['★', '#facc15'],
+      [away.input.name.toUpperCase(), kits.away.primary === '#ffffff' ? '#e5e7eb' : kits.away.primary],
+      ['FCM', '#a78bfa'],
+    ];
+    let x = 16;
+    for (const [txt, col] of items) {
+      c.fillStyle = col;
+      c.fillText(txt, x, 25);
+      x += c.measureText(txt).width + 40;
+    }
   });
-  const stand = (w: number, x: number, z: number, rotY: number) => {
+  ledTex.wrapS = THREE.RepeatWrapping;
+  ledTex.repeat.set(3, 1);
+  const boardMat = new THREE.MeshBasicMaterial({ map: ledTex });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.8, side: THREE.DoubleSide });
+  const crowdGroups: THREE.Group[] = [];
+  const stand = (w: number, x: number, z: number, rotY: number, hasRoof = true) => {
     const g = new THREE.Group();
-    for (let i = 0; i < 4; i++) {
+    const people = new THREE.Group();
+    for (let i = 0; i < 6; i++) {
       const step = new THREE.Mesh(new THREE.BoxGeometry(w, 2.4, 4), crowd);
       step.position.set(0, 1.2 + i * 2.4, i * 4);
-      g.add(step);
+      people.add(step);
+    }
+    g.add(people);
+    crowdGroups.push(people);
+    // techo de la tribuna
+    if (hasRoof) {
+      const roof = new THREE.Mesh(new THREE.PlaneGeometry(w, 16), roofMat);
+      roof.rotation.x = Math.PI / 2 - 0.12;
+      roof.position.set(0, 17.5, 12);
+      g.add(roof);
     }
     const board = new THREE.Mesh(new THREE.BoxGeometry(w, 0.9, 0.2), boardMat);
     board.position.set(0, 0.45, -3.5);
@@ -497,29 +739,51 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     g.rotation.y = rotY;
     scene.add(g);
   };
+  // torres de iluminación en las esquinas, con su brillo
+  const glow = new THREE.SpriteMaterial({ map: glowTexture('rgba(255,250,225,1)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  for (const x of [-1, 1]) {
+    for (const z of [-1, 1]) {
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 34, 8), new THREE.MeshStandardMaterial({ color: '#334155' }));
+      tower.position.set(x * (PW / 2 + 16), 17, z * (PH / 2 + 18));
+      scene.add(tower);
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 0.6), new THREE.MeshBasicMaterial({ color: '#fffbe6' }));
+      panel.position.set(x * (PW / 2 + 16), 35, z * (PH / 2 + 18));
+      panel.lookAt(0, 0, 0);
+      scene.add(panel);
+      const sp = new THREE.Sprite(glow);
+      sp.scale.set(16, 16, 1);
+      sp.position.copy(panel.position);
+      scene.add(sp);
+    }
+  }
   stand(PW + 20, 0, PH / 2 + 8, 0);
-  stand(PW + 20, 0, -PH / 2 - 8, Math.PI);
+  // la tribuna de la cámara de TV no tiene techo (taparía la imagen)
+  stand(PW + 20, 0, -PH / 2 - 8, Math.PI, false);
   // (las gradas crecen hacia afuera de la cancha)
   stand(PH + 12, PW / 2 + 9, 0, Math.PI / 2);
   stand(PH + 12, -PW / 2 - 9, 0, -Math.PI / 2);
 
   // pelota y su sombra
-  const ballTex = canvasTex(128, 64, (c) => {
-    c.fillStyle = '#ffffff';
-    c.fillRect(0, 0, 128, 64);
-    c.fillStyle = '#111827';
-    for (let i = 0; i < 6; i++) {
-      c.beginPath();
-      c.arc(12 + i * 22, 16 + (i % 2) * 30, 7, 0, Math.PI * 2);
-      c.fill();
-    }
-  });
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 14), new THREE.MeshLambertMaterial({ map: ballTex }));
+  const BALL_R = 0.26;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 32, 20), new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.35, metalness: 0 }));
   ball.castShadow = true;
   scene.add(ball);
-  const ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.35, 16), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.35 }));
+  const ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.32, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.35, depthWrite: false }));
   ballShadow.rotation.x = -Math.PI / 2;
   scene.add(ballShadow);
+  // estela de la pelota (remates y pelotazos)
+  const TRAIL = 18;
+  const trailPos = new Float32Array(TRAIL * 3);
+  const trailCol = new Float32Array(TRAIL * 3);
+  const trailGeo = new THREE.BufferGeometry();
+  trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+  trailGeo.setAttribute('color', new THREE.BufferAttribute(trailCol, 3));
+  const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  trail.frustumCulled = false;
+  scene.add(trail);
+  const trailPts: { p: THREE.Vector3; t: number }[] = [];
+  const lastBall = new THREE.Vector3(0, BALL_R, 0);
+  const rollAxis = new THREE.Vector3();
 
   // jugadores
   const humanSide = home.input.clubId === humanClubId ? 0 : away.input.clubId === humanClubId ? 1 : -1;
@@ -533,9 +797,9 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   const HAIR = ['#1f1b16', '#3b2a1a', '#6b4423', '#b8860b', '#111111', '#7a5230'];
   /** Arma el cuerpo de un jugador (o del árbitro) con su ropa. */
   let gltf: GLTF | null = null;
-  const makeBody = (kit: Kit, num: number, id: string, height: number): Figure => (gltf ? makeRig(gltf, kit, id, height) : makeSimple(kit, num, id, height));
+  const makeBody = (kit: Kit, num: number, id: string, height: number): Figure => (gltf ? makeRig(gltf, kit, num, id, height) : makeSimple(kit, num, id, height));
   /** Jugador con esqueleto: animaciones reales de parado, caminar y correr, más los gestos con la pelota. */
-  const makeRig = (g: GLTF, kit: Kit, id: string, height: number): Figure => {
+  const makeRig = (g: GLTF, kit: Kit, num: number, id: string, height: number): Figure => {
     const model = cloneSkinned(g.scene);
     model.scale.setScalar(1.3 * (height / 180));
     const skin = SKIN[hash(id) % SKIN.length];
@@ -562,12 +826,42 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     };
     const bone = (n: string) => model.getObjectByName(`mixamorig${n}`) ?? new THREE.Object3D();
     const proxy = () => new THREE.Object3D();
+    // detalles: pelo (de colores distintos) y el número en la espalda
+    model.updateMatrixWorld(true);
+    const meters = 1.3 * (height / 180);
+    const attach = (b: THREE.Object3D, o: THREE.Object3D, off: [number, number, number]) => {
+      const ws = new THREE.Vector3();
+      b.getWorldScale(ws);
+      const k = 1 / (ws.x || 1);
+      o.scale.multiplyScalar(k);
+      o.position.set(off[0] * k, off[1] * k, off[2] * k);
+      b.add(o);
+    };
+    const head = bone('Head');
+    const hairStyle = hash(id + 'hs') % 4;
+    if (hairStyle !== 3) {
+      const hair = new THREE.Mesh(
+        new THREE.SphereGeometry(0.1 * meters, 16, 10, 0, Math.PI * 2, 0, Math.PI * (hairStyle === 2 ? 0.62 : 0.5)),
+        new THREE.MeshStandardMaterial({ color: HAIR[hash(id + 'h') % HAIR.length], roughness: 0.9 }),
+      );
+      hair.scale.set(1, hairStyle === 1 ? 1.25 : 1.05, 1.08);
+      hair.castShadow = true;
+      attach(head, hair, [0, 0.085 * meters, -0.012 * meters]);
+    }
+    if (num > 0) {
+      const back = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.2 * meters, 0.2 * meters),
+        new THREE.MeshBasicMaterial({ map: numberTexture(num, kit), transparent: true, depthWrite: false }),
+      );
+      back.rotation.y = Math.PI;
+      attach(bone('Spine2'), back, [0, 0.02 * meters, -0.125 * meters]);
+    }
     return {
       root, body, legL: proxy(), legR: proxy(), kneeL: proxy(), kneeR: proxy(), armL: proxy(), armR: proxy(), torso: proxy(),
       phase: hash(id) % 7, heading: 0,
       rig: {
         mixer, idle: act('idle', 1), walk: act('walk', 0), run: act('run', 0), v: 0,
-        bones: { upL: bone('LeftUpLeg'), upR: bone('RightUpLeg'), legL: bone('LeftLeg'), legR: bone('RightLeg'), spine: bone('Spine1'), armL: bone('LeftArm'), armR: bone('RightArm') },
+        bones: { upL: bone('LeftUpLeg'), upR: bone('RightUpLeg'), legL: bone('LeftLeg'), legR: bone('RightLeg'), spine: bone('Spine1'), armL: bone('LeftArm'), armR: bone('RightArm'), neck: bone('Neck') },
       },
     };
   };
@@ -805,8 +1099,24 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
           const vz = wz(touch.to[1]) - fig.root.position.z;
           return vx * Math.cos(fig.heading) - vz * Math.sin(fig.heading) >= 0 ? 1 : -1;
         })();
-        if (fig.rig) animateRig(fig, fig.rig, touch, side, dt);
-        else {
+        if (fig.rig) {
+          animateRig(fig, fig.rig, touch, side, dt);
+          if (!touch) {
+            // se inclina hacia adentro en las curvas (como un jugador de verdad al correr)
+            const turn = dt > 0 ? (d * Math.min(1, dt * 6)) / dt : 0;
+            const lean = THREE.MathUtils.clamp(-turn * fig.rig.v * 0.035, -0.32, 0.32);
+            fig.lean = mix(fig.lean ?? 0, lean, Math.min(1, dt * 5));
+            fig.body.rotation.z = fig.lean;
+            fig.body.rotation.x = Math.min(0.12, fig.rig.v * 0.012);
+          }
+          // la cabeza sigue a la pelota
+          const toBall = Math.atan2(wx(view.ball[0]) - fig.root.position.x, wz(view.ball[1]) - fig.root.position.z);
+          let rel = toBall - fig.heading;
+          while (rel > Math.PI) rel -= Math.PI * 2;
+          while (rel < -Math.PI) rel += Math.PI * 2;
+          fig.look = mix(fig.look ?? 0, THREE.MathUtils.clamp(rel, -1, 1), Math.min(1, dt * 4));
+          fig.rig.bones.neck.rotateY(fig.look * 0.8);
+        } else {
           const run = Math.min(1, speed / 6);
           fig.phase += dt * (3 + run * 9);
           const sw = Math.sin(fig.phase) * (0.15 + run * 0.75);
@@ -863,10 +1173,48 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     const bx = dribble ? dribble[0] : wx(view.ball[0]);
     const bz = dribble ? dribble[2] : wz(view.ball[1]);
     const bh = dribble ? dribble[1] : view.ball[2];
-    ball.position.set(bx, 0.3 + bh, bz);
-    ball.rotation.x += dt * 6;
+    ball.position.set(bx, BALL_R + bh, bz);
+    // la pelota rueda en la dirección en que va (gira según la distancia recorrida)
+    const mvx = bx - lastBall.x;
+    const mvz = bz - lastBall.z;
+    const moved = Math.hypot(mvx, mvz);
+    if (moved > 1e-4 && moved < 8) {
+      rollAxis.set(mvz, 0, -mvx).normalize();
+      ball.rotateOnWorldAxis(rollAxis, moved / BALL_R);
+    }
+    const ballSpeed = dt > 0 ? Math.hypot(mvx, bh + BALL_R - lastBall.y, mvz) / dt : 0;
+    lastBall.set(bx, bh + BALL_R, bz);
     ballShadow.position.set(bx, 0.02, bz);
     ballShadow.scale.setScalar(1 + bh * 0.08);
+    (ballShadow.material as THREE.MeshBasicMaterial).opacity = 0.38 / (1 + bh * 0.25);
+    // estela: sólo cuando va rápido o por el aire
+    if (view.cut !== lastCut) trailPts.length = 0;
+    // estela corta: sólo los últimos 0,2 segundos (no depende de los cuadros por segundo)
+    if ((ballSpeed > 14 || bh > 1) && moved < 4) trailPts.push({ p: ball.position.clone(), t: now });
+    while (trailPts.length && (now - trailPts[0].t > 200 || trailPts.length > TRAIL)) trailPts.shift();
+    for (let i = 0; i < TRAIL; i++) {
+      const pt = trailPts[Math.max(0, trailPts.length - TRAIL + i)]?.p ?? ball.position;
+      trailPos.set([pt.x, pt.y, pt.z], i * 3);
+      const a = trailPts.length ? (i / TRAIL) * 0.85 : 0;
+      trailCol.set([a, a, a * 0.9], i * 3);
+    }
+    trailGeo.attributes.position.needsUpdate = true;
+    trailGeo.attributes.color.needsUpdate = true;
+    updateNets(bx, bh, bz, dt);
+    // banderines flameando y carteles que pasan
+    const tt = now / 1000;
+    for (const fl of flags) {
+      const pos = fl.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const px = flagBase[i * 3];
+        pos.setZ(i, Math.sin(tt * 6 + px * 9) * 0.06 * (px + 0.25));
+      }
+      pos.needsUpdate = true;
+    }
+    ledTex.offset.x = (tt * 0.03) % 1;
+    // la hinchada salta con el gol
+    const party = view.celebrating ? 1 : 0;
+    crowdGroups.forEach((g, i) => (g.position.y = party * Math.abs(Math.sin(tt * 9 + i)) * 0.35));
     moveReferee(bx, bz, dt);
 
     // cámara de TV: de costado, siguiendo la pelota; más cerca en las jugadas y más lejos en el avance rápido.
@@ -911,6 +1259,16 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     }
     camera.position.copy(camPos);
     camera.lookAt(camTarget);
+    const dbg = import.meta.env.DEV ? (window as unknown as { __fcmCam?: { d?: number; h?: number; pos?: number[]; at?: number[] } }).__fcmCam : undefined;
+    if (dbg?.pos && dbg.at) {
+      camera.position.set(dbg.pos[0], dbg.pos[1], dbg.pos[2]);
+      camera.lookAt(dbg.at[0], dbg.at[1], dbg.at[2]);
+    } else if (dbg) {
+      // revisión de detalles de cerca (sólo en desarrollo): sigue a la pelota de cerca
+      const d = dbg.d ?? 5;
+      camera.position.set(bx - d * 0.8, dbg.h ?? 2.2, bz - d);
+      camera.lookAt(bx, 1, bz);
+    }
     renderer.render(scene, camera);
   }
 

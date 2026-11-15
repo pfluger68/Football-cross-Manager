@@ -552,6 +552,192 @@ function kitsFor(sim: MatchSim) {
 /** Estela de la pelota (últimas posiciones dibujadas), para seguir pases y centros. */
 const trails = new WeakMap<MatchSim, { cut: number; replay: boolean; pts: [number, number][] }>();
 
+/** Cancha (fija): se dibuja una sola vez y después se copia en cada cuadro. */
+let pitchLayer: HTMLCanvasElement | null = null;
+function pitchCanvas(w: number, h: number): HTMLCanvasElement {
+  if (pitchLayer && pitchLayer.width === w && pitchLayer.height === h) return pitchLayer;
+  const cv = document.createElement('canvas');
+  cv.width = w;
+  cv.height = h;
+  const ctx = cv.getContext('2d')!;
+  const X = (x: number) => PAD + x * W;
+  const Y = (y: number) => PAD + y * H;
+  const m = W / 105;
+  ctx.fillStyle = '#185f31';
+  ctx.fillRect(0, 0, w, h);
+  // franjas del corte (a lo largo) y damero suave (a lo ancho)
+  for (let i = 0; i < 14; i++) {
+    ctx.fillStyle = i % 2 ? '#1e7c3f' : '#1a7139';
+    ctx.fillRect(PAD + (i * W) / 14, PAD, W / 14 + 1, H);
+  }
+  for (let j = 0; j < 8; j += 2) {
+    ctx.fillStyle = 'rgba(255,255,255,0.03)';
+    ctx.fillRect(PAD, PAD + (j * H) / 8, W, H / 8);
+  }
+  // briznas de pasto
+  for (let i = 0; i < 9000; i++) {
+    const l = Math.random();
+    ctx.fillStyle = l < 0.5 ? 'rgba(10,50,20,0.16)' : 'rgba(120,200,120,0.08)';
+    ctx.fillRect(Math.random() * w, Math.random() * h, 1.5, 2.5);
+  }
+  // pasto gastado frente a los arcos
+  for (const gx of [0, 1]) {
+    const cx = X(gx) + (gx ? -4 : 4) * m;
+    const g = ctx.createRadialGradient(cx, Y(0.5), 0, cx, Y(0.5), 7 * m);
+    g.addColorStop(0, 'rgba(130,120,60,0.28)');
+    g.addColorStop(1, 'rgba(130,120,60,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - 7 * m, Y(0.5) - 7 * m, 14 * m, 14 * m);
+  }
+  // líneas
+  ctx.strokeStyle = 'rgba(255,255,255,0.82)';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(PAD, PAD, W, H);
+  ctx.beginPath();
+  ctx.moveTo(X(0.5), PAD);
+  ctx.lineTo(X(0.5), PAD + H);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(X(0.5), Y(0.5), 9.15 * m, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.beginPath();
+  ctx.arc(X(0.5), Y(0.5), 3, 0, Math.PI * 2);
+  ctx.fill();
+  // arcos de los córners
+  for (const [cx, cy, a0] of [[PAD, PAD, 0], [PAD + W, PAD, Math.PI / 2], [PAD + W, PAD + H, Math.PI], [PAD, PAD + H, -Math.PI / 2]] as const) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 1 * m, a0, a0 + Math.PI / 2);
+    ctx.stroke();
+  }
+  for (const side of [0, 1]) {
+    const x0 = side === 0 ? PAD : PAD + W;
+    const dir = side === 0 ? 1 : -1;
+    const box = (len: number, wid: number) => {
+      ctx.strokeRect(dir > 0 ? x0 : x0 - len * m, Y(0.5) - (wid / 2) * m, len * m, wid * m);
+    };
+    box(16.5, 40.3);
+    box(5.5, 18.3);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.arc(x0 + dir * 11 * m, Y(0.5), 3, 0, Math.PI * 2);
+    ctx.fill();
+    // la medialuna del área
+    ctx.beginPath();
+    const a = Math.acos(5.5 / 9.15);
+    if (dir > 0) ctx.arc(x0 + 11 * m, Y(0.5), 9.15 * m, -a, a);
+    else ctx.arc(x0 - 11 * m, Y(0.5), 9.15 * m, Math.PI - a, Math.PI + a);
+    ctx.stroke();
+  }
+  // luz de estadio: centro más iluminado
+  const vg = ctx.createRadialGradient(w / 2, h / 2, h * 0.25, w / 2, h / 2, w * 0.6);
+  vg.addColorStop(0, 'rgba(255,255,255,0.04)');
+  vg.addColorStop(1, 'rgba(0,0,0,0.25)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, w, h);
+  pitchLayer = cv;
+  return cv;
+}
+
+/** Arco visto de arriba: red con profundidad (se infla si entra la pelota) y los palos. */
+function drawGoal(ctx: CanvasRenderingContext2D, side: 0 | 1, ball: [number, number, number]) {
+  const m = W / 105;
+  const x0 = side === 0 ? PAD : PAD + W;
+  const dir = side === 0 ? -1 : 1;
+  const top = PAD + 0.5 * H - 3.66 * m;
+  const bot = PAD + 0.5 * H + 3.66 * m;
+  const depth = 2.2 * m;
+  // ¿la pelota está adentro? la red se infla en ese punto
+  const bxp = PAD + ball[0] * W;
+  const byp = PAD + ball[1] * H;
+  const inside = (side === 0 ? bxp < x0 : bxp > x0) && byp > top && byp < bot;
+  const bulge = inside ? 0.9 * m : 0;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x0, top);
+  ctx.lineTo(x0 + dir * depth, top + 0.6 * m);
+  if (bulge) ctx.quadraticCurveTo(x0 + dir * (depth + bulge * 2), byp, x0 + dir * depth, bot - 0.6 * m);
+  else ctx.lineTo(x0 + dir * depth, bot - 0.6 * m);
+  ctx.lineTo(x0, bot);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fill();
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 1;
+  const step = 0.45 * m;
+  ctx.beginPath();
+  for (let y = top; y <= bot; y += step) {
+    ctx.moveTo(x0, y);
+    ctx.lineTo(x0 + dir * (depth + bulge * 2), y);
+  }
+  for (let d = 0; d <= depth + bulge * 2; d += step) {
+    ctx.moveTo(x0 + dir * d, top);
+    ctx.lineTo(x0 + dir * d, bot);
+  }
+  ctx.stroke();
+  ctx.restore();
+  // palos y travesaño (vistos de arriba)
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(x0, top);
+  ctx.lineTo(x0, bot);
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  for (const y of [top, bot]) {
+    ctx.beginPath();
+    ctx.arc(x0, y, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** Pelota de fútbol vista de arriba: gajos que giran según lo que rueda. */
+function drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, rot: number) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.clip();
+  ctx.fillStyle = '#111827';
+  // un pentágono al centro (que se desplaza al rodar) y cinco alrededor
+  const pent = (cx: number, cy: number, pr: number, a: number) => {
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const t = a + (i * Math.PI * 2) / 5;
+      const px = cx + Math.cos(t) * pr;
+      const py = cy + Math.sin(t) * pr;
+      if (i) ctx.lineTo(px, py);
+      else ctx.moveTo(px, py);
+    }
+    ctx.fill();
+  };
+  const off = Math.sin(rot) * r * 0.35;
+  pent(x + off, y, r * 0.36, rot);
+  for (let i = 0; i < 5; i++) {
+    const t = rot + (i * Math.PI * 2) / 5 + Math.PI / 5;
+    pent(x + off + Math.cos(t) * r * 0.95, y + Math.sin(t) * r * 0.95, r * 0.3, t);
+  }
+  ctx.restore();
+  // brillo de la luz
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, 0, x, y, r);
+  g.addColorStop(0, 'rgba(255,255,255,0.55)');
+  g.addColorStop(0.5, 'rgba(255,255,255,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.25)');
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+  ctx.stroke();
+}
+
+/** Lo que va girando la pelota y hacia dónde mira cada jugador (entre cuadros). */
+const ballSpin = new WeakMap<MatchSim, { x: number; y: number; rot: number }>();
+const facing = new WeakMap<SimPlayer, number>();
+
 function draw(c: HTMLCanvasElement, view: PitchView, humanSide: 0 | 1, showTrail = true) {
   const sim = view.sim;
   const ctx = c.getContext('2d');
@@ -563,38 +749,25 @@ function draw(c: HTMLCanvasElement, view: PitchView, humanSide: 0 | 1, showTrail
   const scale = c.clientWidth ? c.width / c.clientWidth : 1;
   const R = Math.min(24, Math.max(12, 8 * scale));
 
-  // césped con franjas
-  ctx.fillStyle = '#1a6b36';
-  ctx.fillRect(0, 0, c.width, c.height);
-  for (let i = 0; i < 12; i++) {
-    ctx.fillStyle = i % 2 ? '#1d7a3d' : '#1b7239';
-    ctx.fillRect(PAD + (i * W) / 12, PAD, W / 12 + 1, H);
-  }
-  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-  ctx.lineWidth = 2.5;
-  ctx.strokeRect(PAD, PAD, W, H);
-  ctx.beginPath();
-  ctx.moveTo(X(0.5), PAD);
-  ctx.lineTo(X(0.5), PAD + H);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(X(0.5), Y(0.5), 9.15 * m, 0, Math.PI * 2);
-  ctx.stroke();
-  for (const side of [0, 1]) {
-    const x0 = side === 0 ? PAD : PAD + W;
-    const dir = side === 0 ? 1 : -1;
-    const box = (len: number, wid: number) => {
-      ctx.strokeRect(dir > 0 ? x0 : x0 - len * m, Y(0.5) - (wid / 2) * m, len * m, wid * m);
-    };
-    box(16.5, 40.3);
-    box(5.5, 18.3);
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  // cancha (capa fija), arcos con red y banderines
+  ctx.drawImage(pitchCanvas(c.width, c.height), 0, 0);
+  drawGoal(ctx, 0, view.ball);
+  drawGoal(ctx, 1, view.ball);
+  const flagT = performance.now() / 300;
+  for (const [fx, fy] of [[PAD, PAD], [PAD + W, PAD], [PAD, PAD + H], [PAD + W, PAD + H]]) {
+    ctx.fillStyle = '#f8fafc';
     ctx.beginPath();
-    ctx.arc(x0 + dir * 11 * m, Y(0.5), 3, 0, Math.PI * 2);
+    ctx.arc(fx, fy, 2.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.fillRect(dir > 0 ? x0 - 2.2 * m : x0, Y(0.5) - 3.66 * m, 2.2 * m, 7.32 * m);
+    ctx.fillStyle = '#facc15';
+    const wave = Math.sin(flagT + fx) * 2;
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    ctx.lineTo(fx + (fx > PAD + W / 2 ? -1 : 1) * 12, fy - 5 + wave);
+    ctx.lineTo(fx, fy - 9);
+    ctx.fill();
   }
+  void m;
 
   // jugadores (con la camiseta que corresponde: titular o suplente según el rival)
   const kits = kitsFor(sim);
@@ -608,9 +781,29 @@ function draw(c: HTMLCanvasElement, view: PitchView, humanSide: 0 | 1, showTrail
       const y = Y(at[1]);
       const isGK = formation[sp.slot]?.pos === 'GK';
       const kit = team.side === 0 ? (isGK ? kits.homeGk : kits.home) : isGK ? kits.awayGk : kits.away;
+      // hacia dónde mira: hacia donde corre o, si está quieto, hacia la pelota
+      const pv = view.prev(sp) ?? at;
+      const mx = (at[0] - pv[0]) * 105;
+      const my = (at[1] - pv[1]) * 68;
+      let face = facing.get(sp) ?? (team.side === 0 ? 0 : Math.PI);
+      const want = Math.hypot(mx, my) > 0.3 ? Math.atan2(my, mx) : Math.atan2(view.ball[1] * 68 - at[1] * 68, view.ball[0] * 105 - at[0] * 105);
+      let dA = want - face;
+      while (dA > Math.PI) dA -= Math.PI * 2;
+      while (dA < -Math.PI) dA += Math.PI * 2;
+      face += dA * 0.2;
+      facing.set(sp, face);
+      // sombra (más larga hacia un costado, como con las luces del estadio)
       ctx.beginPath();
-      ctx.arc(x + 2, y + 3, R, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.ellipse(x + 3, y + 4, R * 1.05, R * 0.85, 0.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fill();
+      // flechita de dirección por fuera del círculo
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(face) * (R + 6), y + Math.sin(face) * (R + 6));
+      ctx.lineTo(x + Math.cos(face + 0.5) * (R + 0.5), y + Math.sin(face + 0.5) * (R + 0.5));
+      ctx.lineTo(x + Math.cos(face - 0.5) * (R + 0.5), y + Math.sin(face - 0.5) * (R + 0.5));
+      ctx.closePath();
+      ctx.fillStyle = team.side === humanSide ? '#22d3ee' : 'rgba(255,255,255,0.85)';
       ctx.fill();
       drawKitDisc(ctx, x, y, R, kit, view.holder === sp);
       ctx.font = `bold ${Math.round(R)}px Inter, sans-serif`;
@@ -682,13 +875,16 @@ function draw(c: HTMLCanvasElement, view: PitchView, humanSide: 0 | 1, showTrail
   ctx.arc(bx + 2 + hgt * 1.6, by + 3 + hgt * 2.2, R / 2, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.fill();
-  ctx.beginPath();
-  ctx.arc(bx, by, BR, 0, Math.PI * 2);
-  ctx.fillStyle = '#ffffff';
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = '#111';
-  ctx.stroke();
+  let spin = ballSpin.get(sim);
+  if (!spin) {
+    spin = { x: bx, y: by, rot: 0 };
+    ballSpin.set(sim, spin);
+  }
+  const rolled = Math.hypot(bx - spin.x, by - spin.y);
+  if (rolled < 200) spin.rot += rolled / Math.max(4, BR);
+  spin.x = bx;
+  spin.y = by;
+  drawBall(ctx, bx, by, BR, spin.rot);
 }
 
 function TutorialCard({ step, onNext, onSkip }: { step: number; onNext: () => void; onSkip: () => void }) {
