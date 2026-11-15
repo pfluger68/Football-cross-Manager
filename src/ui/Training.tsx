@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { applyItem, humanClub, squadOf, trainSquad } from '../engine/career';
+import { applyItem, humanClub, MAX_TRAININGS_PER_DAY, nextDayIn, squadOf, trainingsLeft, trainSquad } from '../engine/career';
 import { overall, positionLine, POSITION_ORDER } from '../engine/player';
 import type { Player } from '../engine/types';
 import { DRILLS } from '../engine/training';
 import { EXHAUSTED, type TrainingGain, type TrainingReport } from '../engine/training';
-import { t } from '../i18n';
+import { duration, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { Bar, Modal, Pos, StatusIcons } from './common';
 import { RecoveryInfo } from './Recovery';
@@ -86,6 +86,7 @@ export function Training() {
   };
 
   const currentDrill = DRILLS.find((d) => d.id === drill)!;
+  const trainLeft = trainingsLeft(g);
   const tiredSelected = [...selected].map((id) => g.players[id]).filter((p) => p && exhausted(p) && drill !== 'recovery');
   const run = (force = false) => {
     if (!force && tiredSelected.length) {
@@ -111,6 +112,13 @@ export function Training() {
         <h1>{t('training.title')}</h1>
         <div className="muted small">{t('training.desc')}</div>
         <div style={{ marginTop: 8 }}><RecoveryInfo /></div>
+        <div className="row wrap" style={{ marginTop: 8, gap: 6 }}>
+          <span className={`chip ${trainLeft ? '' : 'bad'}`}>
+            🏋️ {t('training.sessionsLeft', { n: trainLeft, max: MAX_TRAININGS_PER_DAY })}
+            {!trainLeft && ` · ${t('training.renewIn', { time: duration(nextDayIn(g)) })}`}
+          </span>
+          <span className="chip" title={t('items.restDesc')}>🔋 {t('training.restItems', { n: g.items.rest })}</span>
+        </div>
       </div>
       <div className="grid3 section" data-tour="drills" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
         {DRILLS.map((d) => (
@@ -165,7 +173,7 @@ export function Training() {
               </button>
             )}
           </div>
-          <button className="btn primary" disabled={!selected.size} onClick={() => run()}>
+          <button className="btn primary" disabled={!selected.size || !trainLeft} onClick={() => run()}>
             {DRILL_ICON[drill]} {t('training.train')} ({selected.size})
           </button>
         </div>

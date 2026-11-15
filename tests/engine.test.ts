@@ -786,3 +786,21 @@ describe('desafíos en vivo y horarios', () => {
     expect(simA.stats).toEqual(simB.stats);
   });
 });
+
+describe('límite de entrenamientos', () => {
+  it('se puede entrenar 3 veces por día (también Recuperación) y al día siguiente se renueva', async () => {
+    const { trainSquad, trainingsLeft, humanClub, MAX_TRAININGS_PER_DAY, DAY } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 96 });
+    const ids = humanClub(s).playerIds.slice(0, 5);
+    expect(trainingsLeft(s)).toBe(MAX_TRAININGS_PER_DAY);
+    trainSquad(s, 'attack', ids);
+    trainSquad(s, 'recovery', ids);
+    trainSquad(s, 'passing', ids);
+    expect(trainingsLeft(s)).toBe(0);
+    const before = JSON.stringify(ids.map((id) => s.players[id].skills));
+    expect(trainSquad(s, 'attack', ids)).toEqual([]);
+    expect(JSON.stringify(ids.map((id) => s.players[id].skills))).toBe(before);
+    s.timeOffset += DAY;
+    expect(trainingsLeft(s)).toBe(MAX_TRAININGS_PER_DAY);
+  });
+});

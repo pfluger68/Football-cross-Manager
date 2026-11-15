@@ -751,6 +751,9 @@ export const en: Dict = {
     outOfPosition: 'Out of position',
   },
   training: {
+    sessionsLeft: 'Training sessions today: {n} of {max} left',
+    renewIn: 'renew in {time}',
+    restItems: 'Rests: ×{n}',
     title: 'Training',
     desc: 'Each drill costs condition and adds progress. Young players with potential improve faster.',
     drills: {

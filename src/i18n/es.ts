@@ -749,6 +749,9 @@ export const es = {
     outOfPosition: 'Fuera de posición',
   },
   training: {
+    sessionsLeft: 'Entrenamientos de hoy: te quedan {n} de {max}',
+    renewIn: 'se renuevan en {time}',
+    restItems: 'Descansos: ×{n}',
     title: 'Entrenamiento',
     desc: 'Cada ejercicio consume condición y suma progreso. Los jóvenes con potencial mejoran más rápido.',
     drills: {

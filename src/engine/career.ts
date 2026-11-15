@@ -42,6 +42,8 @@ export const PROMOTION_SPOTS = 4;
 /** Descienden 2 (desde la División 2 en adelante). */
 export const RELEGATION_SPOTS = 2;
 export const MAX_VIDEOS_PER_DAY = 5;
+/** Entrenamientos por día (cualquier ejercicio, también Recuperación): el plantel no se entrena sin fin. */
+export const MAX_TRAININGS_PER_DAY = 3;
 export const SAVE_VERSION = 1;
 
 export type Lang = 'es' | 'en';
@@ -99,6 +101,9 @@ export interface GameState {
   items: Record<ItemKind, number>;
   videosToday: number;
   videosDay: number;
+  /** entrenamientos hechos hoy (se reinicia cada día) */
+  trainToday?: number;
+  trainDay?: number;
   news: NewsItem[];
   history: SeasonHistory[];
   lastMatch?: LastMatchInfo;
@@ -875,7 +880,13 @@ export function advanceDay(s: GameState): void {
 
 export function trainSquad(s: GameState, drillId: string, playerIds: string[], reports: TrainingReport[] = []): TrainingGain[] {
   const drill = DRILLS.find((d) => d.id === drillId);
-  if (!drill) return [];
+  if (!drill || trainingsLeft(s) <= 0) return [];
+  const today = localDay(now(s));
+  if (s.trainDay !== today) {
+    s.trainDay = today;
+    s.trainToday = 0;
+  }
+  s.trainToday = (s.trainToday ?? 0) + 1;
   const rng = rngOf(s);
   const club = humanClub(s);
   const players = playerIds.map((id) => s.players[id]).filter((p) => p && club.playerIds.includes(p.id));
@@ -887,6 +898,22 @@ export function trainSquad(s: GameState, drillId: string, playerIds: string[], r
   }
   saveRng(s, rng);
   return gains;
+}
+
+export function trainingsLeft(s: GameState): number {
+  const today = localDay(now(s));
+  return s.trainDay !== today ? MAX_TRAININGS_PER_DAY : Math.max(0, MAX_TRAININGS_PER_DAY - (s.trainToday ?? 0));
+}
+
+/** Cuánto falta para que se renueven los entrenamientos (y los videos): el próximo día. */
+export function nextDayIn(s: GameState): number {
+  const d = new Date(now(s));
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - now(s);
+}
+
+/** Número de día según la hora local del jugador (los límites diarios se renuevan a la medianoche de su país). */
+export function localDay(ms: number): number {
+  return Math.floor((ms - new Date(ms).getTimezoneOffset() * 60_000) / DAY);
 }
 
 // ------------------------------------------------------------------ objetos y videos
@@ -910,7 +937,7 @@ export function applyItem(s: GameState, kind: ItemKind, playerId: string): boole
 
 /** Ver un video (anuncio) da un objeto. Límite diario igual para todos. */
 export function rewardVideo(s: GameState, kind: ItemKind): boolean {
-  const today = Math.floor(now(s) / DAY);
+  const today = localDay(now(s));
   if (s.videosDay !== today) {
     s.videosDay = today;
     s.videosToday = 0;
@@ -922,7 +949,7 @@ export function rewardVideo(s: GameState, kind: ItemKind): boolean {
 }
 
 export function videosLeft(s: GameState): number {
-  const today = Math.floor(now(s) / DAY);
+  const today = localDay(now(s));
   return s.videosDay !== today ? MAX_VIDEOS_PER_DAY : MAX_VIDEOS_PER_DAY - s.videosToday;
 }
 
