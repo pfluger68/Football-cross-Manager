@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { clubInfo } from '../engine/clubs';
 import { CUP_PRIZES, CUP_UNLOCK_LEVEL, cupsUnlocked, groupTable, type Cup, type CupId, type CupTie } from '../engine/cups';
 import type { CupStage, Fixture } from '../engine/types';
 import { money, t } from '../i18n';
 import { useGameState } from '../store/game';
-import { Crest } from './common';
+import { Crest, Modal } from './common';
 import { ScorersCard } from './Scorers';
 import { Bracket } from './Bracket';
 import { clubCompEntries } from '../engine/scorers';
@@ -32,6 +33,7 @@ export function CupView({ id }: { id: CupId }) {
   const g = useGameState();
   const cup = g.cups?.[id];
   const human = g.humanClubId;
+  const [showPrizes, setShowPrizes] = useState(false);
   if (!cup && id !== 'promo' && !cupsUnlocked(g.leagueLevel)) {
     return (
       <div className="card locked">
@@ -49,7 +51,12 @@ export function CupView({ id }: { id: CupId }) {
   return (
     <div className="col" style={{ gap: 14 }}>
       <div className="card">
-        <div className="small muted">{t(`cups.format.${id}`)}</div>
+        <div className="row between" style={{ gap: 10, alignItems: 'flex-start' }}>
+          <div className="small muted">{t(`cups.format.${id}`)}</div>
+          <button className="help-btn" title={t('cups.prizes')} aria-label={t('cups.prizes')} onClick={() => setShowPrizes(true)}>
+            💰 <span className="help-q">?</span>
+          </button>
+        </div>
         {!cup.humanIn && <div className="small warn" style={{ marginTop: 8 }}>ℹ️ {t('cups.notQualified', { rule: t(`cups.rules.${id}`) })}</div>}
         {cup.humanIn && <YourRun cup={cup} />}
         {cup.champion && (
@@ -98,8 +105,12 @@ export function CupView({ id }: { id: CupId }) {
         <Stages g={g} cup={cup} />
       )}
 
-      <div className="card">
-        <h3 style={{ marginBottom: 8 }}>💰 {t('cups.prizes')}</h3>
+      {showPrizes && (
+        <Modal onClose={() => setShowPrizes(false)}>
+          <div className="card-title">
+            <h3>💰 {t('cups.prizes')}</h3>
+            <button className="btn sm ghost" onClick={() => setShowPrizes(false)}>✕</button>
+          </div>
         <div className="col small" style={{ gap: 4 }}>
           <PrizeRow label={t('cups.prizeParticipation')} v={prizes.participation * lvl} />
           {prizes.win > 0 && <PrizeRow label={t('cups.prizeWin')} v={prizes.win * lvl} />}
@@ -110,7 +121,8 @@ export function CupView({ id }: { id: CupId }) {
           <PrizeRow label={t('cups.prizeChampion')} v={prizes.champion * lvl} />
           <div className="tiny muted">+ 🎟️ {t('cups.gateNote')}</div>
         </div>
-      </div>
+      </Modal>
+      )}
       <ScorersCard comp={id} entries={clubCompEntries(g, id)} team={(cid) => clubInfo(g, cid)?.name ?? cid} />
     </div>
   );
