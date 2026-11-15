@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { applyItem, humanClub, MAX_TRAININGS_PER_DAY, nextDayIn, squadOf, trainingsLeft, trainSquad } from '../engine/career';
+import { applyItem, humanClub, MAX_RESTS_PER_DAY, MAX_TRAININGS_PER_DAY, nextDayIn, restsLeft, restsUsedToday, squadOf, trainingsLeft, trainSquad } from '../engine/career';
 import { overall, positionLine, POSITION_ORDER } from '../engine/player';
 import type { Player } from '../engine/types';
 import { DRILLS } from '../engine/training';
@@ -117,7 +117,7 @@ export function Training() {
             🏋️ {t('training.sessionsLeft', { n: trainLeft, max: MAX_TRAININGS_PER_DAY })}
             {!trainLeft && ` · ${t('training.renewIn', { time: duration(nextDayIn(g)) })}`}
           </span>
-          <span className="chip" title={t('items.restDesc')}>🔋 {t('training.restItems', { n: g.items.rest })}</span>
+          <span className="chip" title={t('items.restDesc')}>🔋 {t('training.restItems', { n: g.items.rest })} · {t('items.restTodayShort', { n: restsUsedToday(g), max: MAX_RESTS_PER_DAY })}</span>
         </div>
       </div>
       <div className="grid3 section" data-tour="drills" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
@@ -157,19 +157,19 @@ export function Training() {
               <button
                 className="btn sm"
                 style={{ alignSelf: 'flex-start' }}
-                disabled={g.items.rest <= 0}
+                disabled={!restsLeft(g)}
                 onClick={() => {
                   let used = 0;
                   mutate((s) => {
                     for (const p of squad.filter((x) => exhausted(x)).sort((a, b) => a.condition - b.condition)) {
-                      if (s.items.rest <= 0) break;
+                      if (!restsLeft(s)) break;
                       if (applyItem(s, 'rest', p.id)) used++;
                     }
                   });
                   toast(t('training.restedToast', { n: used }), 'good');
                 }}
               >
-                🔋 {t('training.restExhausted', { n: squad.filter((x) => exhausted(x)).length, items: g.items.rest })}
+                🔋 {t('training.restExhausted', { n: squad.filter((x) => exhausted(x)).length, items: restsLeft(g) })}
               </button>
             )}
           </div>

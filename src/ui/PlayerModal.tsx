@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { applyItem, fullRecoveryIn, humanClub, listForSale, quickSell, releasePlayer } from '../engine/career';
+import { applyItem, fullRecoveryIn, MAX_RESTS_PER_DAY, restsLeft, restsUsedToday, humanClub, listForSale, quickSell, releasePlayer } from '../engine/career';
 import { quickSalePrice } from '../engine/market';
 import { overall, playerValue } from '../engine/player';
 import { potentialRange } from '../engine/youth';
@@ -81,8 +81,8 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
       )}
       {mine && (
         <div className="row wrap" style={{ marginTop: 10, gap: 6 }}>
-          <button className="btn sm" disabled={g.items.rest <= 0 || p.condition >= 100} onClick={() => mutate((s) => applyItem(s, 'rest', p.id))}>
-            🔋 {t('items.rest')} +25 · ×{g.items.rest}
+          <button className="btn sm" disabled={!restsLeft(g) || p.condition >= 100} title={t('items.restToday', { n: restsUsedToday(g), max: MAX_RESTS_PER_DAY })} onClick={() => mutate((s) => applyItem(s, 'rest', p.id))}>
+            🔋 {t('items.rest')} +25 · ×{g.items.rest} · {t('items.restTodayShort', { n: restsUsedToday(g), max: MAX_RESTS_PER_DAY })}
           </button>
           <button className="btn sm" disabled={g.items.morale <= 0 || p.morale >= 100} onClick={() => mutate((s) => applyItem(s, 'morale', p.id))}>
             📣 {t('items.morale')} +20 · ×{g.items.morale}

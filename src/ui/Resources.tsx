@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { humanClub, rewardVideo, squadOf, applyItem, videosLeft, type ItemKind } from '../engine/career';
+import { humanClub, rewardVideo, squadOf, applyItem, videosLeft, MAX_RESTS_PER_DAY, restsLeft, restsUsedToday, type ItemKind } from '../engine/career';
 import { overall } from '../engine/player';
 import { t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
@@ -51,8 +51,13 @@ export function Resources() {
               </div>
               <div className="display" style={{ fontSize: '1.6rem' }}>×{g.items[k]}</div>
             </div>
+            {k === 'rest' && (
+              <div className={`tiny ${restsLeft(g) ? 'muted' : 'bad'}`} style={{ marginTop: 6 }}>
+                {t('items.restToday', { n: restsUsedToday(g), max: MAX_RESTS_PER_DAY })}
+              </div>
+            )}
             <div className="row" style={{ marginTop: 10 }}>
-              <button className="btn sm grow" disabled={g.items[k] <= 0} onClick={() => setUsing(k)}>{t('items.use')}</button>
+              <button className="btn sm grow" disabled={g.items[k] <= 0 || (k === 'rest' && !restsLeft(g))} onClick={() => setUsing(k)}>{t('items.use')}</button>
               <button className="btn sm accent grow" disabled={left <= 0} onClick={() => watch(k)}>▶ {t('items.watchVideo')}</button>
             </div>
           </div>
@@ -85,7 +90,11 @@ export function Resources() {
                   className="list-player"
                   onClick={() => {
                     if (g.items[using] <= 0) return;
-                    mutate((s) => applyItem(s, using, p.id));
+                    let ok = false;
+                    mutate((s) => {
+                      ok = applyItem(s, using, p.id);
+                    });
+                    if (!ok && using === 'rest' && !restsLeft(useGame.getState().game!)) toast(t('items.restLimit', { max: MAX_RESTS_PER_DAY }), 'bad');
                   }}
                 >
                   <Pos p={p.position} />

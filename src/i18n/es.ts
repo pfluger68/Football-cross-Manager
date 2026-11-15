@@ -677,6 +677,9 @@ export const es = {
     tooltip: 'Todos los jugadores recuperan condición con el tiempo, aunque no estés conectado. Mejorá el Centro médico en Club para recuperar más rápido.',
   },
   items: {
+    restToday: 'Usados hoy: {n} de {max} (máximo por día)',
+    restTodayShort: 'hoy {n}/{max}',
+    restLimit: 'Ya usaste los {max} descansos de hoy. Mañana podés usar más.',
     title: 'Recursos',
     rest: 'Descanso',
     restDesc: '+25 de condición a un jugador',
@@ -770,7 +773,7 @@ export const es = {
     tooTired: 'Algunos jugadores estaban muy cansados para entrenar.',
     recommended: 'Recomendados ({n})',
     exhausted: 'Agotado',
-    restExhausted: 'Usar descanso en los agotados ({n}) · tenés {items}',
+    restExhausted: 'Usar descanso en los agotados ({n}) · podés usar {items} hoy',
     restedToast: '🔋 {n} jugador(es) descansaron: +25 de condición.',
     exhaustedHint: 'Condición menor al 30%: rinde mucho menos y puede lesionarse (entrenando o jugando).',
     confirmTitle: 'Jugadores agotados',

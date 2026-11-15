@@ -679,6 +679,9 @@ export const en: Dict = {
     tooltip: 'All players recover condition over time, even while you are offline. Upgrade the Medical center in Club to recover faster.',
   },
   items: {
+    restToday: 'Used today: {n} of {max} (daily limit)',
+    restTodayShort: 'today {n}/{max}',
+    restLimit: 'You already used the {max} rests for today. You can use more tomorrow.',
     title: 'Resources',
     rest: 'Rest',
     restDesc: '+25 condition to one player',
@@ -772,7 +775,7 @@ export const en: Dict = {
     tooTired: 'Some players were too tired to train.',
     recommended: 'Recommended ({n})',
     exhausted: 'Exhausted',
-    restExhausted: 'Use rest on exhausted players ({n}) · you have {items}',
+    restExhausted: 'Use rest on exhausted players ({n}) · {items} left today',
     restedToast: '🔋 {n} player(s) rested: +25 condition.',
     exhaustedHint: 'Condition below 30%: performs much worse and may get injured (training or playing).',
     confirmTitle: 'Exhausted players',

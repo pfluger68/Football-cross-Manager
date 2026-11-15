@@ -804,3 +804,21 @@ describe('límite de entrenamientos', () => {
     expect(trainingsLeft(s)).toBe(MAX_TRAININGS_PER_DAY);
   });
 });
+
+describe('límite de descansos', () => {
+  it('se pueden usar 3 descansos por día aunque tengas más guardados', async () => {
+    const { applyItem, restsLeft, humanClub, DAY } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 97 });
+    s.items.rest = 10;
+    const ps = humanClub(s).playerIds.map((id) => s.players[id]);
+    for (const p of ps) p.condition = 20;
+    let used = 0;
+    for (const p of ps.slice(0, 5)) if (applyItem(s, 'rest', p.id)) used++;
+    expect(used).toBe(3);
+    expect(s.items.rest).toBe(7);
+    expect(restsLeft(s)).toBe(0);
+    s.timeOffset += DAY;
+    expect(restsLeft(s)).toBe(3);
+    expect(applyItem(s, 'rest', ps[6].id)).toBe(true);
+  });
+});

@@ -44,6 +44,8 @@ export const RELEGATION_SPOTS = 2;
 export const MAX_VIDEOS_PER_DAY = 5;
 /** Entrenamientos por día (cualquier ejercicio, también Recuperación): el plantel no se entrena sin fin. */
 export const MAX_TRAININGS_PER_DAY = 3;
+/** Descansos que se pueden usar por día (aunque tengas más guardados). */
+export const MAX_RESTS_PER_DAY = 3;
 export const SAVE_VERSION = 1;
 
 export type Lang = 'es' | 'en';
@@ -104,6 +106,9 @@ export interface GameState {
   /** entrenamientos hechos hoy (se reinicia cada día) */
   trainToday?: number;
   trainDay?: number;
+  /** descansos usados hoy */
+  restToday?: number;
+  restDay?: number;
   news: NewsItem[];
   history: SeasonHistory[];
   lastMatch?: LastMatchInfo;
@@ -905,6 +910,17 @@ export function trainingsLeft(s: GameState): number {
   return s.trainDay !== today ? MAX_TRAININGS_PER_DAY : Math.max(0, MAX_TRAININGS_PER_DAY - (s.trainToday ?? 0));
 }
 
+/** Descansos que todavía se pueden usar hoy (el límite diario o los que tengas, lo que sea menos). */
+export function restsLeft(s: GameState): number {
+  const used = s.restDay !== localDay(now(s)) ? 0 : s.restToday ?? 0;
+  return Math.max(0, Math.min(s.items.rest, MAX_RESTS_PER_DAY - used));
+}
+
+/** Descansos usados hoy. */
+export function restsUsedToday(s: GameState): number {
+  return s.restDay !== localDay(now(s)) ? 0 : s.restToday ?? 0;
+}
+
 /** Cuánto falta para que se renueven los entrenamientos (y los videos): el próximo día. */
 export function nextDayIn(s: GameState): number {
   const d = new Date(now(s));
@@ -922,7 +938,13 @@ export function applyItem(s: GameState, kind: ItemKind, playerId: string): boole
   const p = s.players[playerId];
   if (!p || s.items[kind] <= 0) return false;
   if (kind === 'rest') {
-    if (p.condition >= 100) return false;
+    if (p.condition >= 100 || restsLeft(s) <= 0) return false;
+    const today = localDay(now(s));
+    if (s.restDay !== today) {
+      s.restDay = today;
+      s.restToday = 0;
+    }
+    s.restToday = (s.restToday ?? 0) + 1;
     p.condition = Math.min(100, p.condition + 25);
   } else if (kind === 'morale') {
     if (p.morale >= 100) return false;
