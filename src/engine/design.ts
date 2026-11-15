@@ -5,10 +5,10 @@
 import type { Rng } from './rng';
 import type { Club, ClubKits, CrestDesign, CrestPattern, CrestShape, CrestSymbol, Kit, KitPattern } from './types';
 
-export const CREST_SHAPES: CrestShape[] = ['classic', 'round', 'modern', 'diamond', 'square', 'vintage'];
-export const CREST_PATTERNS: CrestPattern[] = ['plain', 'stripes', 'halves', 'band', 'cross'];
-export const CREST_SYMBOLS: CrestSymbol[] = ['none', 'star', 'ball', 'crown', 'bolt', 'tower'];
-export const KIT_PATTERNS: KitPattern[] = ['plain', 'vstripes', 'hstripes', 'sash', 'halves', 'vneck'];
+export const CREST_SHAPES: CrestShape[] = ['classic', 'round', 'modern', 'diamond', 'square', 'vintage', 'hexagon', 'oval', 'octagon', 'banner', 'pennant'];
+export const CREST_PATTERNS: CrestPattern[] = ['plain', 'stripes', 'halves', 'band', 'cross', 'diagonal', 'chevron', 'quarters', 'hoops', 'saltire', 'ring'];
+export const CREST_SYMBOLS: CrestSymbol[] = ['none', 'star', 'ball', 'crown', 'bolt', 'tower', 'anchor', 'sun', 'mountain', 'wave', 'flame', 'trophy', 'wings', 'moon', 'tree', 'heart'];
+export const KIT_PATTERNS: KitPattern[] = ['plain', 'vstripes', 'hstripes', 'sash', 'halves', 'vneck', 'pinstripes', 'quarters', 'chevron', 'band', 'sleeves', 'diagonal', 'checks'];
 
 /** Paleta sugerida para elegir colores rápido. */
 export const PALETTE = [

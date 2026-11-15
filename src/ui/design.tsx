@@ -13,7 +13,23 @@ const SHAPE_PATH: Record<CrestShape, string> = {
   diamond: 'M20 1 L39 23 L20 45 L1 23 Z',
   square: 'M5 3 H35 Q38 3 38 6 V40 Q38 43 35 43 H5 Q2 43 2 40 V6 Q2 3 5 3 Z',
   vintage: 'M3 4 Q20 -1 37 4 Q38 20 34 30 Q28 41 20 45 Q12 41 6 30 Q2 20 3 4 Z',
+  hexagon: 'M20 1 L38 11 V35 L20 45 L2 35 V11 Z',
+  oval: 'M20 1 C33 1 38 12 38 23 C38 34 33 45 20 45 C7 45 2 34 2 23 C2 12 7 1 20 1 Z',
+  octagon: 'M12 1 H28 L39 12 V34 L28 45 H12 L1 34 V12 Z',
+  banner: 'M3 2 H37 V44 L20 36 L3 44 Z',
+  pennant: 'M2 2 H38 V28 L20 45 L2 28 Z',
 };
+
+/** sol: círculo con 8 rayos */
+const SUN = (() => {
+  let d = 'M0 -3.2 A3.2 3.2 0 1 1 -0.01 -3.2 Z';
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const p = (r: number, da: number) => `${(Math.sin(a + da) * r).toFixed(2)} ${(-Math.cos(a + da) * r).toFixed(2)}`;
+    d += ` M${p(4.3, -0.28)} L${p(7.3, 0)} L${p(4.3, 0.28)} Z`;
+  }
+  return d;
+})();
 
 const SYMBOL_PATH: Record<Exclude<CrestSymbol, 'none'>, string> = {
   star: 'M0 -7 L2 -2.2 L7 -2.2 L3 1 L4.6 6.2 L0 3.2 L-4.6 6.2 L-3 1 L-7 -2.2 L-2 -2.2 Z',
@@ -21,6 +37,16 @@ const SYMBOL_PATH: Record<Exclude<CrestSymbol, 'none'>, string> = {
   crown: 'M-7 4.5 L-7 -3 L-3.5 0.5 L0 -5.5 L3.5 0.5 L7 -3 L7 4.5 Z',
   bolt: 'M1.5 -7 L-4.5 1 L-0.5 1 L-1.5 7 L4.5 -1 L0.5 -1 Z',
   tower: 'M-6 6 V-2 H-6 V-6 H-3.5 V-4 H-1.2 V-6 H1.2 V-4 H3.5 V-6 H6 V6 H1.8 V2 A1.8 1.8 0 0 0 -1.8 2 V6 Z',
+  anchor: 'M0 -7.6 A1.5 1.5 0 1 1 -0.01 -7.6 Z M-1 -5 H1 V4.2 C3 4 4.4 2.7 5 1.2 L4 1 L6.8 -0.6 L7 2.6 L6.2 2 C5.4 4.8 3 6.6 0 6.6 C-3 6.6 -5.4 4.8 -6.2 2 L-7 2.6 L-6.8 -0.6 L-4 1 L-5 1.2 C-4.4 2.7 -3 4 -1 4.2 Z M-3.6 -3.2 H3.6 V-1.8 H-3.6 Z',
+  sun: SUN,
+  mountain: 'M-7.5 5.5 L-2.5 -3.5 L0 0.5 L2.5 -6 L7.5 5.5 Z',
+  wave: 'M-7 -1 Q-5.25 -4 -3.5 -1 T0 -1 T3.5 -1 T7 -1 V2.5 Q5.25 -0.5 3.5 2.5 T0 2.5 T-3.5 2.5 T-7 2.5 Z',
+  flame: 'M0 -7 C3 -3 5 0 4 3 C3.3 5.5 1.5 7 0 7 C-1.5 7 -3.3 5.5 -4 3 C-5 0 -2 -1 -1 -4 C0 -2 1 -1 1.5 0 C2 -2 1 -4.5 0 -7 Z',
+  trophy: 'M-4.6 -6.5 H4.6 V-3 C4.6 0 2.8 2 1 2.6 V4.6 H3 V6.6 H-3 V4.6 H-1 V2.6 C-2.8 2 -4.6 0 -4.6 -3 Z M-4.6 -5.5 H-7 V-3.6 C-7 -1.6 -5.8 -0.6 -4.3 -0.4 L-4.4 -1.8 C-5.2 -2 -5.6 -2.6 -5.6 -3.4 V-4.2 H-4.6 Z M4.6 -5.5 H7 V-3.6 C7 -1.6 5.8 -0.6 4.3 -0.4 L4.4 -1.8 C5.2 -2 5.6 -2.6 5.6 -3.4 V-4.2 H4.6 Z',
+  wings: 'M0 2 C-2 -2 -5 -5.5 -8 -5.5 C-7 -3 -6.6 -1 -7 1.4 C-5 0.8 -3 1.8 0 5.5 Z M0 2 C2 -2 5 -5.5 8 -5.5 C7 -3 6.6 -1 7 1.4 C5 0.8 3 1.8 0 5.5 Z',
+  moon: 'M2.5 -7 A7 7 0 1 0 2.5 7 A5.6 5.6 0 1 1 2.5 -7 Z',
+  tree: 'M0 -7.5 L5 -1.5 H2.6 L6.5 3.2 H1.2 V7 H-1.2 V3.2 H-6.5 L-2.6 -1.5 H-5 Z',
+  heart: 'M0 6.5 C-8.5 0.5 -7 -6.5 -3.2 -6.5 C-1.5 -6.5 -0.4 -5.5 0 -4.4 C0.4 -5.5 1.5 -6.5 3.2 -6.5 C7 -6.5 8.5 0.5 0 6.5 Z',
 };
 
 export function CrestSvg({ d, size = 32 }: { d: CrestDesign; size?: number }) {
@@ -44,7 +70,23 @@ export function CrestSvg({ d, size = 32 }: { d: CrestDesign; size?: number }) {
             <rect x="0" y="17" width="40" height="7" opacity="0.9" />
           </>
         )}
+        {d.pattern === 'diagonal' && <path d="M0 46 L40 0 L40 46 Z" opacity="0.9" />}
+        {d.pattern === 'chevron' && <path d="M0 12 L20 27 L40 12 L40 21 L20 36 L0 21 Z" opacity="0.9" />}
+        {d.pattern === 'quarters' && (
+          <>
+            <rect x="20" y="0" width="20" height="23" opacity="0.9" />
+            <rect x="0" y="23" width="20" height="23" opacity="0.9" />
+          </>
+        )}
+        {d.pattern === 'hoops' && [5, 15, 25, 35].map((y) => <rect key={y} x="0" y={y} width="40" height="5" opacity="0.9" />)}
+        {d.pattern === 'saltire' && (
+          <>
+            <path d="M-2 4 L4 -2 L42 42 L36 48 Z" opacity="0.9" />
+            <path d="M42 4 L36 -2 L-2 42 L4 48 Z" opacity="0.9" />
+          </>
+        )}
       </g>
+      {d.pattern === 'ring' && <path d={SHAPE_PATH[d.shape]} fill="none" stroke={d.secondary} strokeWidth="1.6" transform="translate(20 23) scale(0.78) translate(-20 -23)" />}
       <path d={SHAPE_PATH[d.shape]} fill="none" stroke={d.secondary} strokeWidth="2.4" />
       {sym && (
         <path
@@ -96,6 +138,18 @@ export function KitSvg({ kit, size = 60, num = 10 }: { kit: Kit; size?: number; 
         {kit.pattern === 'sash' && <path d="M8 24 L30 8 L90 80 L72 96 Z" />}
         {kit.pattern === 'halves' && <rect x="50" y="0" width="50" height="100" />}
         {kit.pattern === 'vneck' && <path d="M40 3 L50 22 L60 3 L56 3 L50 14 L44 3 Z" />}
+        {kit.pattern === 'pinstripes' && [16, 24, 32, 40, 48, 56, 64, 72, 80].map((x) => <rect key={x} x={x} y="0" width="2.4" height="100" />)}
+        {kit.pattern === 'quarters' && (
+          <>
+            <rect x="50" y="0" width="50" height="46" />
+            <rect x="0" y="46" width="50" height="54" />
+          </>
+        )}
+        {kit.pattern === 'chevron' && <path d="M8 22 L50 50 L92 22 L92 36 L50 64 L8 36 Z" />}
+        {kit.pattern === 'band' && <rect x="0" y="40" width="100" height="16" />}
+        {kit.pattern === 'sleeves' && <path d="M32 8 L8 24 L18 40 L28 33 Z M68 8 L92 24 L82 40 L72 33 Z M40 3 L44 3 Q50 9 56 3 L60 3 Q50 14 40 3 Z" />}
+        {kit.pattern === 'diagonal' && <path d="M0 100 L100 0 L100 100 Z" />}
+        {kit.pattern === 'checks' && Array.from({ length: 64 }, (_, i) => ((i % 8) + Math.floor(i / 8)) % 2 ? <rect key={i} x={(i % 8) * 12.5} y={Math.floor(i / 8) * 12.5} width="12.5" height="12.5" /> : null)}
       </g>
       <path d={SHIRT} fill="none" stroke="rgba(0,0,0,0.35)" strokeWidth="2" />
       {!!num && <text
@@ -144,6 +198,37 @@ export function drawKitDisc(ctx: CanvasRenderingContext2D, x: number, y: number,
     ctx.lineTo(x + r * 0.45, y - r);
     ctx.closePath();
     ctx.fill();
+  }
+  if (kit.pattern === 'pinstripes') for (let i = -4; i <= 4; i++) ctx.fillRect(x + (i * r) / 4.5 - r / 22, y - r, r / 11, s);
+  if (kit.pattern === 'quarters') {
+    ctx.fillRect(x, y - r, r, r);
+    ctx.fillRect(x - r, y, r, r);
+  }
+  if (kit.pattern === 'chevron' || kit.pattern === 'diagonal') {
+    ctx.beginPath();
+    if (kit.pattern === 'chevron') {
+      ctx.moveTo(x - r, y - r * 0.5);
+      ctx.lineTo(x, y + r * 0.15);
+      ctx.lineTo(x + r, y - r * 0.5);
+      ctx.lineTo(x + r, y);
+      ctx.lineTo(x, y + r * 0.65);
+      ctx.lineTo(x - r, y);
+    } else {
+      ctx.moveTo(x - r, y + r);
+      ctx.lineTo(x + r, y - r);
+      ctx.lineTo(x + r, y + r);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+  if (kit.pattern === 'band') ctx.fillRect(x - r, y - r * 0.22, s, r * 0.44);
+  if (kit.pattern === 'sleeves') {
+    ctx.fillRect(x - r, y - r, r * 0.38, s);
+    ctx.fillRect(x + r * 0.62, y - r, r * 0.38, s);
+  }
+  if (kit.pattern === 'checks') {
+    const q = s / 4;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) ctx.fillRect(x - r + i * q, y - r + j * q, q, q);
   }
   ctx.restore();
   ctx.beginPath();
@@ -234,7 +319,7 @@ export function ClubDesigner({ value, onChange }: { value: Identity; onChange: (
           <div className="small" style={{ fontWeight: 600 }}>{t('design.pattern')}</div>
           <OptionGrid value={crest.pattern} options={CREST_PATTERNS} onChange={(pattern) => setCrest({ pattern })} render={(pattern) => <CrestSvg d={{ ...crest, pattern, symbol: 'none', initials: '' }} size={26} />} />
           <div className="small" style={{ fontWeight: 600 }}>{t('design.symbol')}</div>
-          <OptionGrid value={crest.symbol} options={CREST_SYMBOLS} onChange={(symbol) => setCrest({ symbol })} render={(symbol) => (symbol === 'none' ? <span className="tiny">{t('common.none')}</span> : <CrestSvg d={{ ...crest, symbol, initials: '' }} size={26} />)} />
+          <OptionGrid value={crest.symbol} options={CREST_SYMBOLS} onChange={(symbol) => setCrest({ symbol })} render={(symbol) => (symbol === 'none' ? <span className="tiny">{t('common.none')}</span> : <CrestSvg d={{ ...crest, symbol, initials: '' }} size={34} />)} />
           <label className="field">
             {t('design.initials')}
             <input id="crest-initials" type="text" maxLength={3} value={crest.initials} onChange={(e) => setCrest({ initials: e.target.value.toUpperCase() })} />

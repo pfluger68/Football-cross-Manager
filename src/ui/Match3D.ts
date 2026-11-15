@@ -148,6 +148,30 @@ function shirtTexture(kit: Kit, num: number) {
       c.lineTo(114, 128);
       c.fill();
     }
+    if (kit.pattern === 'pinstripes') for (let i = 0; i < 256; i += 12) c.fillRect(i + 4, 0, 3, 128);
+    if (kit.pattern === 'quarters') for (const o of [0, 128]) {
+      c.fillRect(o + 64, 0, 64, 64);
+      c.fillRect(o, 64, 64, 64);
+    }
+    if (kit.pattern === 'chevron') for (const o of [0, 128]) {
+      c.beginPath();
+      c.moveTo(o, 20);
+      c.lineTo(o + 64, 60);
+      c.lineTo(o + 128, 20);
+      c.lineTo(o + 128, 40);
+      c.lineTo(o + 64, 80);
+      c.lineTo(o, 40);
+      c.fill();
+    }
+    if (kit.pattern === 'band') c.fillRect(0, 44, 256, 22);
+    if (kit.pattern === 'diagonal') for (const o of [0, 128]) {
+      c.beginPath();
+      c.moveTo(o, 128);
+      c.lineTo(o + 128, 0);
+      c.lineTo(o + 128, 128);
+      c.fill();
+    }
+    if (kit.pattern === 'checks') for (let i = 0; i < 16; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) c.fillRect(i * 16, j * 16, 16, 16);
     // cuello
     c.fillRect(0, 0, 256, kit.pattern === 'vneck' ? 0 : 6);
     if (kit.pattern === 'vneck') {
@@ -342,7 +366,7 @@ function kitMaterial(kit: Kit, skin: string, joints: boolean, box: THREE.Box3) {
     uSocks: { value: new THREE.Color(kit.primary) },
     uSkin: { value: new THREE.Color(skin) },
     uBoots: { value: new THREE.Color('#111827') },
-    uPattern: { value: ['plain', 'vstripes', 'hstripes', 'halves', 'sash', 'vneck'].indexOf(kit.pattern) },
+    uPattern: { value: ['plain', 'vstripes', 'hstripes', 'halves', 'sash', 'vneck', 'pinstripes', 'quarters', 'chevron', 'band', 'sleeves', 'diagonal', 'checks'].indexOf(kit.pattern) },
     uJoint: { value: joints ? 0.82 : 1 },
     // la geometría puede venir comprimida: se trabaja en proporciones de la altura del modelo
     uMinY: { value: box.min.y },
@@ -370,6 +394,13 @@ vec3 kitColor(vec3 p) {
     if (uPattern == 2 && fract(y * 18.0) > 0.5) c = uTrim;
     if (uPattern == 3 && x > 0.0) c = uTrim;
     if (uPattern == 4 && abs(x - (y - 0.69) * 0.9) < 0.028) c = uTrim;
+    if (uPattern == 6 && fract(x * 42.0) > 0.78) c = uTrim;                       // rayas finas
+    if (uPattern == 7 && ((x > 0.0) != (y > 0.70))) c = uTrim;                   // cuartos
+    if (uPattern == 8 && abs(y - (0.735 - ax * 0.9)) < 0.022) c = uTrim;           // chevrón
+    if (uPattern == 9 && y > 0.675 && y < 0.725) c = uTrim;                        // banda en el pecho
+    if (uPattern == 10 && ax > 0.125 && y > 0.66) c = uTrim;                      // mangas de otro color
+    if (uPattern == 11 && x + (y - 0.70) * 0.8 > 0.0) c = uTrim;                  // diagonal
+    if (uPattern == 12 && mod(floor(x * 24.0) + floor(y * 24.0), 2.0) > 0.5) c = uTrim; // cuadros
     if (ax > 0.155 && y > 0.66) c = uTrim;          // borde de la manga
     if (y > 0.8 && ax < 0.045) c = uTrim;           // cuello
     return c;
@@ -868,7 +899,7 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   const makeSimple = (kit: Kit, num: number, id: string, height: number): Figure => {
     const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, ...o });
     const shirt = std({ map: shirtTexture(kit, num) });
-    const sleeve = std({ color: kit.primary });
+    const sleeve = std({ color: kit.pattern === 'sleeves' ? kit.secondary : kit.primary });
     const shorts = std({ color: kit.secondary });
     const socks = std({ color: kit.primary });
     const skin = std({ color: SKIN[hash(id) % SKIN.length], roughness: 0.6 });

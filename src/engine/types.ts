@@ -124,7 +124,7 @@ export interface Facility {
 
 // ------------------------------------------------------------------ Identidad visual
 
-export type KitPattern = 'plain' | 'vstripes' | 'hstripes' | 'sash' | 'halves' | 'vneck';
+export type KitPattern = 'plain' | 'vstripes' | 'hstripes' | 'sash' | 'halves' | 'vneck' | 'pinstripes' | 'quarters' | 'chevron' | 'band' | 'sleeves' | 'diagonal' | 'checks';
 export interface Kit {
   pattern: KitPattern;
   primary: string;
@@ -139,9 +139,9 @@ export interface ClubKits {
   gkAway: Kit;
 }
 
-export type CrestShape = 'classic' | 'round' | 'modern' | 'diamond' | 'square' | 'vintage';
-export type CrestPattern = 'plain' | 'stripes' | 'halves' | 'band' | 'cross';
-export type CrestSymbol = 'none' | 'star' | 'ball' | 'crown' | 'bolt' | 'tower';
+export type CrestShape = 'classic' | 'round' | 'modern' | 'diamond' | 'square' | 'vintage' | 'hexagon' | 'oval' | 'octagon' | 'banner' | 'pennant';
+export type CrestPattern = 'plain' | 'stripes' | 'halves' | 'band' | 'cross' | 'diagonal' | 'chevron' | 'quarters' | 'hoops' | 'saltire' | 'ring';
+export type CrestSymbol = 'none' | 'star' | 'ball' | 'crown' | 'bolt' | 'tower' | 'anchor' | 'sun' | 'mountain' | 'wave' | 'flame' | 'trophy' | 'wings' | 'moon' | 'tree' | 'heart';
 export interface CrestDesign {
   shape: CrestShape;
   pattern: CrestPattern;
