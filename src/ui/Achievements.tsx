@@ -1,7 +1,7 @@
 import { ACHIEVEMENTS, progress } from '../engine/achievements';
 import { t } from '../i18n';
 import { useGameState } from '../store/game';
-import { Bar } from './common';
+import { Bar, Help } from './common';
 
 /** Insignias: desbloqueadas a color; bloqueadas en gris con su barra de progreso. */
 export function AchievementsCard() {
@@ -13,10 +13,9 @@ export function AchievementsCard() {
   return (
     <div className="card">
       <div className="card-title">
-        <h3>🏅 {t('achievements.title')}</h3>
+        <div className="row" style={{ gap: 8 }}><h3>🏅 {t('achievements.title')}</h3><Help title={t('achievements.title')}><div>{t('achievements.hint')}</div></Help></div>
         <span className="chip">{n} / {ACHIEVEMENTS.length}</span>
       </div>
-      <div className="tiny muted" style={{ marginBottom: 10 }}>{t('achievements.hint')}</div>
       <div className="badges">
         {sorted.map((a) => {
           const [v, goal] = a.check(g, p);

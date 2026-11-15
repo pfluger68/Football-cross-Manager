@@ -6,7 +6,7 @@ import {
 } from '../engine/finance';
 import { money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
-import { Bar, Seg } from './common';
+import { Bar, Seg, Help } from './common';
 
 const KIND_ICON: Record<MoneyKind, string> = {
   gate: '🎟️', shop: '🛍️', sponsor: '🤝', sponsorBonus: '🎯', prize: '🏆', sales: '💸', base: '📺', intl: '🌍',
@@ -46,8 +46,7 @@ export function FinanceScreen() {
       </div>
 
       <div className="card">
-        <h3 style={{ marginBottom: 4 }}>{t('finance.breakdown', { n: g.season })}</h3>
-        <div className="tiny muted" style={{ marginBottom: 10 }}>{t('finance.breakdownHint')}</div>
+        <div className="row" style={{ gap: 8, marginBottom: 10 }}><h3>{t('finance.breakdown', { n: g.season })}</h3><Help title={t('finance.breakdown', { n: g.season })}><div>{t('finance.breakdownHint')}</div></Help></div>
         <Breakdown totals={totals} />
       </div>
     </div>
@@ -137,8 +136,7 @@ function SponsorsCard() {
   const slots: SponsorSlot[] = ['main', 'stadium', 'kit'];
   return (
     <div className="card" data-tour="sponsors">
-      <h3 style={{ marginBottom: 4 }}>🤝 {t('sponsors.title')}</h3>
-      <div className="tiny muted" style={{ marginBottom: 10 }}>{t('sponsors.hint')}</div>
+      <div className="row" style={{ gap: 8, marginBottom: 10 }}><h3>🤝 {t('sponsors.title')}</h3><Help title={t('sponsors.title')}><div>{t('sponsors.hint')}</div></Help></div>
       <div className="grid3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
         {slots.map((slot) => {
           const sp = fin.sponsors[slot];

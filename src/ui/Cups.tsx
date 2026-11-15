@@ -4,7 +4,7 @@ import { CUP_PRIZES, CUP_UNLOCK_LEVEL, cupsUnlocked, groupTable, type Cup, type 
 import type { CupStage, Fixture } from '../engine/types';
 import { money, t } from '../i18n';
 import { useGameState } from '../store/game';
-import { Crest, Modal } from './common';
+import { Crest, Help, Modal } from './common';
 import { ScorersCard } from './Scorers';
 import { Bracket } from './Bracket';
 import { clubCompEntries } from '../engine/scorers';
@@ -51,11 +51,16 @@ export function CupView({ id }: { id: CupId }) {
   return (
     <div className="col" style={{ gap: 14 }}>
       <div className="card">
-        <div className="row between" style={{ gap: 10, alignItems: 'flex-start' }}>
-          <div className="small muted">{t(`cups.format.${id}`)}</div>
-          <button className="help-btn" title={t('cups.prizes')} aria-label={t('cups.prizes')} onClick={() => setShowPrizes(true)}>
-            💰 <span className="help-q">?</span>
-          </button>
+        <div className="row between" style={{ gap: 8, alignItems: 'center' }}>
+          <h3>{t(`cups.${id}`)}</h3>
+          <div className="row" style={{ gap: 6 }}>
+            <Help title={t('cups.howItWorks')} icon="📖">
+              <div>{t(`cups.format.${id}`)}</div>
+            </Help>
+            <button className="help-btn" title={t('cups.prizes')} aria-label={t('cups.prizes')} onClick={() => setShowPrizes(true)}>
+              💰 <span className="help-q">?</span>
+            </button>
+          </div>
         </div>
         {!cup.humanIn && <div className="small warn" style={{ marginTop: 8 }}>ℹ️ {t('cups.notQualified', { rule: t(`cups.rules.${id}`) })}</div>}
         {cup.humanIn && <YourRun cup={cup} />}

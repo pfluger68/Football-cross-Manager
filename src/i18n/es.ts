@@ -106,6 +106,7 @@ export const es = {
   },
   cups: {
     tbd: 'Por definir',
+    howItWorks: 'Cómo se juega',
     championShort: 'Campeón',
     bracketHint: 'En el celular deslizá la llave para ver los dos lados. Los ganadores de cada par se cruzan en la ronda siguiente.',
     allMatches: 'Ver todos los partidos (ida y vuelta)',

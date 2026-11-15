@@ -5,7 +5,7 @@ import { overall, positionLine, type PosLine } from '../engine/player';
 import { Rng } from '../engine/rng';
 import { duration, money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
-import { Nat, Ovr, Pos, Rarity, Seg, Stars, Tabs } from './common';
+import { Nat, Ovr, Pos, Rarity, Seg, Stars, Tabs, Help } from './common';
 import { useTicker } from './hooks';
 import { PlayerCardModal } from './PlayerCardModal';
 import { askNotifyPermission } from './AuctionWatch';
@@ -50,7 +50,10 @@ export function Market() {
     <div>
       <div className="row between section wrap">
         <h1>{t('market.title')}</h1>
-        <span className="tiny muted">{t('market.refreshNote')}</span>
+        <Help title={t('market.title')}>
+          <div>{t('market.refreshNote')}</div>
+          <div>⏱️ {t('market.antiSnipe')}</div>
+        </Help>
       </div>
       <div data-tour="market-tabs">
       <Tabs
@@ -67,7 +70,6 @@ export function Market() {
         <>
           <div className="row wrap between section" style={{ gap: 8 }}>
             {lineFilter}
-            <span className="tiny muted">⏱️ {t('market.antiSnipe')}</span>
           </div>
           {buying.length === 0 && <div className="card muted small">{t('market.noneOfLine')}</div>}
           <div className="grid2">

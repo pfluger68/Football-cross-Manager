@@ -1,3 +1,4 @@
+import { Help } from './common';
 import type { ReactNode } from 'react';
 import { TOP_SCORER_PRIZE, tally, type AwardComp, type ScorerEntry } from '../engine/scorers';
 import { money, t } from '../i18n';
@@ -12,10 +13,9 @@ export function ScorersCard({ comp, entries, team, limit = 10 }: { comp: AwardCo
   return (
     <div className="card" style={{ padding: 10 }}>
       <div className="card-title">
-        <h3>👟 {t('scorers.title')}</h3>
+        <div className="row" style={{ gap: 8 }}><h3>👟 {t('scorers.title')}</h3><Help title={t('scorers.title')}><div>{t('scorers.hint')}</div></Help></div>
         <span className="chip money">🏆 {money(TOP_SCORER_PRIZE[comp] * g.leagueLevel)}</span>
       </div>
-      <div className="tiny muted" style={{ marginBottom: 8 }}>{t('scorers.hint')}</div>
       {award && <div className={`small ${award.mine ? 'good' : ''}`} style={{ marginBottom: 6 }}>👟 {t('scorers.winner', { player: award.name, goals: award.goals })}</div>}
       {rows.length === 0 && <div className="small muted">{t('vitrina.d.scorerNone')}</div>}
       {rows.map((r, i) => (

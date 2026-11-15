@@ -8,7 +8,7 @@ import { myNetId } from '../net/net';
 import { useOnline } from './LiveChallenge';
 import { t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
-import { Modal } from './common';
+import { Help, Modal } from './common';
 import { CrestSvg } from './design';
 
 /** Link para desafiar a un amigo con tu equipo. */
@@ -58,9 +58,12 @@ export function FriendlyCard() {
     <div className="card" data-tour="friends" style={{ borderColor: noOfficial ? 'var(--accent)' : undefined }}>
       <div className="card-title">
         <h3>🤝 {t('friendly.title')}</h3>
+        <Help title={t('friendly.title')}>
+          <div>{t('friendly.rules')}</div>
+          <div>⚠️ {t('friends.effects')}</div>
+        </Help>
       </div>
       {noOfficial && <div className="small good" style={{ marginBottom: 8 }}>{t('friendly.noOfficial')}</div>}
-      <div className="tiny muted" style={{ marginBottom: 10 }}>{t('friendly.rules')}</div>
       <div className="row wrap" style={{ gap: 8 }}>
         <select id="friendly-opp" value={opp} onChange={(e) => setOpp(e.target.value)} style={{ maxWidth: 280 }} aria-label={t('friendly.rival')}>
           {rivals.map((c) => (
@@ -156,7 +159,6 @@ function FriendsList() {
           </div>
         ))}
       </div>
-      {friends.length > 0 && <div className="tiny muted" style={{ marginTop: 6 }}>⚠️ {t('friends.effects')}</div>}
     </div>
   );
 }

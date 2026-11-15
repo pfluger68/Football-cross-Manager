@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { positionLine, stars } from '../engine/player';
 import { crestOf } from '../engine/design';
 import type { CrestDesign, Player, Position } from '../engine/types';
@@ -175,5 +175,26 @@ export function Icon({ name, className = 'nav-ico' }: { name: string; className?
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
       <path d={ICONS[name]} />
     </svg>
+  );
+}
+
+/** Botón "?" que abre una explicación (para no llenar las pantallas de texto). */
+export function Help({ title, children, icon }: { title: string; children: ReactNode; icon?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="help-btn" title={title} aria-label={title} onClick={() => setOpen(true)}>
+        {icon && <>{icon} </>}<span className="help-q">?</span>
+      </button>
+      {open && (
+        <Modal onClose={() => setOpen(false)}>
+          <div className="card-title">
+            <h3>{title}</h3>
+            <button className="btn sm ghost" onClick={() => setOpen(false)}>✕</button>
+          </div>
+          <div className="col small help-body" style={{ gap: 8 }}>{children}</div>
+        </Modal>
+      )}
+    </>
   );
 }

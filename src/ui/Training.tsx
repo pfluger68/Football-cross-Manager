@@ -6,7 +6,7 @@ import { DRILLS } from '../engine/training';
 import { EXHAUSTED, type TrainingGain, type TrainingReport } from '../engine/training';
 import { duration, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
-import { Bar, Modal, Pos, StatusIcons } from './common';
+import { Bar, Help, Modal, Pos, StatusIcons } from './common';
 import { RecoveryInfo } from './Recovery';
 
 const DRILL_ICON: Record<string, string> = {
@@ -109,8 +109,10 @@ export function Training() {
   return (
     <div>
       <div className="section">
-        <h1>{t('training.title')}</h1>
-        <div className="muted small">{t('training.desc')}</div>
+        <div className="row" style={{ gap: 10 }}>
+          <h1>{t('training.title')}</h1>
+          <Help title={t('training.title')}><div>{t('training.desc')}</div></Help>
+        </div>
         <div style={{ marginTop: 8 }}><RecoveryInfo /></div>
         <div className="row wrap" style={{ marginTop: 8, gap: 6 }}>
           <span className={`chip ${trainLeft ? '' : 'bad'}`}>
