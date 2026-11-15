@@ -105,6 +105,10 @@ export const es = {
     saved: 'Diseño guardado.',
   },
   cups: {
+    tbd: 'Por definir',
+    championShort: 'Campeón',
+    bracketHint: 'En el celular deslizá la llave para ver los dos lados. Los ganadores de cada par se cruzan en la ronda siguiente.',
+    allMatches: 'Ver todos los partidos (ida y vuelta)',
     league: 'Liga',
     elite: 'Copa Élite',
     continental: 'Copa Continental',

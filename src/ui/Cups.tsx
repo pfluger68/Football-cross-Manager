@@ -5,6 +5,7 @@ import { money, t } from '../i18n';
 import { useGameState } from '../store/game';
 import { Crest } from './common';
 import { ScorersCard } from './Scorers';
+import { Bracket } from './Bracket';
 import { clubCompEntries } from '../engine/scorers';
 import type { GameState } from '../engine/career';
 
@@ -87,14 +88,15 @@ export function CupView({ id }: { id: CupId }) {
         </div>
       )}
 
-      {STAGE_ORDER.filter((st) => cup.ties.some((x) => x.stage === st)).map((st) => (
-        <div key={st}>
-          <h3 className="section">{t(`cups.stages.${st}`)}</h3>
-          <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 10 }}>
-            {cup.ties.filter((x) => x.stage === st).map((tie) => <TieCard key={tie.id} g={g} tie={tie} />)}
-          </div>
-        </div>
-      ))}
+      {id === 'promo' && <Bracket g={g} cup={cup} />}
+      {id === 'promo' ? (
+        <details className="card" style={{ padding: 12 }}>
+          <summary className="small" style={{ cursor: 'pointer', fontWeight: 700 }}>📋 {t('cups.allMatches')}</summary>
+          <Stages g={g} cup={cup} />
+        </details>
+      ) : (
+        <Stages g={g} cup={cup} />
+      )}
 
       <div className="card">
         <h3 style={{ marginBottom: 8 }}>💰 {t('cups.prizes')}</h3>
@@ -111,6 +113,21 @@ export function CupView({ id }: { id: CupId }) {
       </div>
       <ScorersCard comp={id} entries={clubCompEntries(g, id)} team={(cid) => clubInfo(g, cid)?.name ?? cid} />
     </div>
+  );
+}
+
+function Stages({ g, cup }: { g: GameState; cup: Cup }) {
+  return (
+    <>
+      {STAGE_ORDER.filter((st) => cup.ties.some((x) => x.stage === st)).map((st) => (
+        <div key={st}>
+          <h3 className="section">{t(`cups.stages.${st}`)}</h3>
+          <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 10 }}>
+            {cup.ties.filter((x) => x.stage === st).map((tie) => <TieCard key={tie.id} g={g} tie={tie} />)}
+          </div>
+        </div>
+      ))}
+    </>
   );
 }
 

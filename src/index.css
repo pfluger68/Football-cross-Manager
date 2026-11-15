@@ -473,3 +473,29 @@ input:focus, select:focus { border-color: var(--accent); }
 .agenda-row.sel { border-color: var(--accent); background: rgba(45, 212, 191, 0.08); }
 .agenda-chev { font-size: 1.4rem; line-height: 1; color: var(--muted); transition: transform 0.2s; }
 .agenda-chev.open { transform: rotate(90deg); color: var(--accent); }
+
+/* llave de copa */
+.bracket-card { min-width: 0; max-width: 100%; padding: 12px; background: radial-gradient(circle at 50% 45%, rgba(255, 196, 0, 0.12), transparent 55%), var(--card); }
+.bracket-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+.bracket { display: grid; grid-template-columns: repeat(3, minmax(136px, 1fr)) minmax(150px, 1.1fr) repeat(3, minmax(136px, 1fr)); gap: 12px; min-width: 1040px; min-height: 420px; }
+.br-col { display: flex; flex-direction: column; }
+.br-ties { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; position: relative; }
+.br-label { text-align: center; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.br-tie { position: relative; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); overflow: hidden; }
+.br-col.l .br-tie::after, .br-col.r .br-tie::after { content: ''; position: absolute; top: 50%; width: 12px; border-top: 2px solid var(--line); }
+.br-col.l .br-tie::after { right: -13px; }
+.br-col.r .br-tie::after { left: -13px; }
+.br-tie { overflow: visible; }
+.br-team { display: flex; align-items: center; gap: 6px; padding: 5px 8px; font-size: 0.78rem; min-width: 0; }
+.br-team + .br-team { border-top: 1px solid var(--line); }
+.br-team .br-name { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; overflow-wrap: anywhere; }
+.br-team .br-goals { font-variant-numeric: tabular-nums; }
+.br-team.me { background: rgba(45, 212, 191, 0.14); font-weight: 800; }
+.br-team.won .br-name { font-weight: 800; }
+.br-team.out { opacity: 0.45; }
+.br-team.tbd { color: var(--muted); font-style: italic; }
+.br-pens { font-size: 0.66rem; text-align: center; color: var(--accent3); padding: 2px 0 4px; }
+.br-center { display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 6px; text-align: center; }
+.br-trophy { font-size: 4.2rem; line-height: 1; filter: drop-shadow(0 6px 18px rgba(255, 196, 0, 0.45)); }
+.br-center .br-tie { border-color: var(--accent3); box-shadow: 0 0 18px rgba(255, 196, 0, 0.2); }
+.br-champ { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; color: var(--accent3); }

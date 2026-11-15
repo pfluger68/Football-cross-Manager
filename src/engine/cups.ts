@@ -492,7 +492,9 @@ export function advance(s: GameState) {
       drawCross(s, cup, 'r16', seeded, winners, rng);
     } else {
       next = cup.stage === 'r32' ? 'r16' : cup.stage === 'r16' ? 'qf' : cup.stage === 'qf' ? 'sf' : 'final';
-      const pool = rng.shuffle([...winners]);
+      const drawn = rng.shuffle([...winners]);
+      // la Copa de Ascenso tiene cuadro fijo (se ve como llave): los ganadores de cada par se cruzan
+      const pool = cup.id === 'promo' ? winners : drawn;
       for (let i = 0; i < pool.length; i += 2) addTie(s, cup, next, pool[i], pool[i + 1]);
       if (next === 'final' && cup.id === 'elite') {
         const losers = current.map((t) => (t.winner === t.a ? t.b : t.a));

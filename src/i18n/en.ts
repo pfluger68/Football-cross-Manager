@@ -107,6 +107,10 @@ export const en: Dict = {
     saved: 'Design saved.',
   },
   cups: {
+    tbd: 'To be decided',
+    championShort: 'Champion',
+    bracketHint: 'On your phone, swipe the bracket to see both sides. The winners of each pair meet in the next round.',
+    allMatches: 'See all matches (both legs)',
     league: 'League',
     elite: 'Elite Cup',
     continental: 'Continental Cup',
