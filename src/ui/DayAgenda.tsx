@@ -7,11 +7,12 @@ import { clubInfo } from '../engine/clubs';
 import { friendsOf, plansOf } from '../engine/friends';
 import { humanIntlFixtures } from '../engine/national';
 import { duration, t } from '../i18n';
-import { useGameState } from '../store/game';
+import { useGame, useGameState } from '../store/game';
+import type { GameState } from '../engine/career';
 import { countryName, flag } from './common';
 import { useTicker } from './hooks';
 
-interface Row {
+export interface AgendaRow {
   id: string;
   at: number;
   icon: string;
@@ -22,6 +23,46 @@ interface Row {
   outcome?: 'W' | 'D' | 'L';
   /** partido oficial: se puede tocar para ver el detalle */
   fx?: boolean;
+  /** liga, copa, selecciones o desafío (para filtrar) */
+  kind: 'league' | 'cup' | 'intl' | 'challenge';
+  rivalId?: string;
+  /** fecha de liga o ronda de copa */
+  detail?: string;
+}
+
+/** Todos tus partidos de la temporada (liga, copas, selecciones y desafíos programados), por horario. */
+export function agendaRows(g: GameState): AgendaRow[] {
+  const club = humanClub(g);
+  const rows: AgendaRow[] = [];
+
+  for (const f of humanFixtures(g)) {
+    const home = f.homeId === club.id;
+    const comp = f.comp ?? 'league';
+    const icon = comp === 'league' ? '🏟️' : comp === 'elite' ? '🏆' : comp === 'continental' ? '🥈' : comp === 'national' ? '🛡️' : '🚀';
+    const r = f.result;
+    const mine = r ? (home ? r.homeGoals - r.awayGoals : r.awayGoals - r.homeGoals) : 0;
+    rows.push({
+      id: f.id, at: f.scheduledAt, icon, comp: t(`cups.${comp}`), home, fx: true, kind: comp === 'league' ? 'league' : 'cup',
+      rivalId: home ? f.awayId : f.homeId,
+      rival: clubInfo(g, home ? f.awayId : f.homeId).name,
+      detail: comp === 'league' ? t('home.matchday', { n: f.round + 1, total: 26 }) : f.stage === 'groups' ? t('cups.group', { g: f.group ?? '' }) : f.stage ? `${t(`cups.stages.${f.stage}`)}${f.leg ? ` (${f.leg === 1 ? t('cups.leg1') : t('cups.leg2')})` : ''}` : undefined,
+      score: r ? `${r.homeGoals}-${r.awayGoals}` : undefined,
+      outcome: r ? (mine > 0 ? 'W' : mine < 0 ? 'L' : 'D') : undefined,
+    });
+  }
+  for (const f of humanIntlFixtures(g)) {
+    rows.push({
+      id: f.id, at: f.scheduledAt, icon: '🌍', comp: t('intl.title'), kind: 'intl',
+      rival: `${flag(f.home)} ${countryName(f.home)} - ${flag(f.away)} ${countryName(f.away)}`,
+      score: f.result ? `${f.result.homeGoals}-${f.result.awayGoals}` : undefined,
+    });
+  }
+  for (const p of plansOf(g)) {
+    const fr = friendsOf(g).find((x) => x.id === p.friendId);
+    if (fr) rows.push({ id: p.id, at: p.at, icon: '⚔️', comp: t('agenda.challenge'), rival: fr.club, kind: 'challenge' });
+  }
+  rows.sort((a, b) => a.at - b.at);
+  return rows;
 }
 
 export function DayAgenda({ selected, onSelect, playId, onPlay }: {
@@ -35,34 +76,7 @@ export function DayAgenda({ selected, onSelect, playId, onPlay }: {
   useTicker(30_000);
   const t0 = now(g);
   const today = localDay(t0);
-  const club = humanClub(g);
-  const rows: Row[] = [];
-
-  for (const f of humanFixtures(g)) {
-    const home = f.homeId === club.id;
-    const comp = f.comp ?? 'league';
-    const icon = comp === 'league' ? '🏟️' : comp === 'elite' ? '🏆' : comp === 'continental' ? '🥈' : comp === 'national' ? '🛡️' : '🚀';
-    const r = f.result;
-    const mine = r ? (home ? r.homeGoals - r.awayGoals : r.awayGoals - r.homeGoals) : 0;
-    rows.push({
-      id: f.id, at: f.scheduledAt, icon, comp: t(`cups.${comp}`), home, fx: true,
-      rival: clubInfo(g, home ? f.awayId : f.homeId).name,
-      score: r ? `${r.homeGoals}-${r.awayGoals}` : undefined,
-      outcome: r ? (mine > 0 ? 'W' : mine < 0 ? 'L' : 'D') : undefined,
-    });
-  }
-  for (const f of humanIntlFixtures(g)) {
-    rows.push({
-      id: f.id, at: f.scheduledAt, icon: '🌍', comp: t('intl.title'),
-      rival: `${flag(f.home)} ${countryName(f.home)} - ${flag(f.away)} ${countryName(f.away)}`,
-      score: f.result ? `${f.result.homeGoals}-${f.result.awayGoals}` : undefined,
-    });
-  }
-  for (const p of plansOf(g)) {
-    const fr = friendsOf(g).find((x) => x.id === p.friendId);
-    if (fr) rows.push({ id: p.id, at: p.at, icon: '⚔️', comp: t('agenda.challenge'), rival: fr.club });
-  }
-  rows.sort((a, b) => a.at - b.at);
+  const rows = agendaRows(g);
 
   const todays = rows.filter((r) => localDay(r.at) === today);
   const next = rows.find((r) => !r.score && r.at > t0);
@@ -73,8 +87,11 @@ export function DayAgenda({ selected, onSelect, playId, onPlay }: {
     <div className="card agenda" data-tour="agenda">
       <div className="card-title">
         <h3>📅 {t('agenda.title')}</h3>
-        <span className="tiny muted">{new Date(t0).toLocaleDateString(g.lang, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+        <button className="btn sm ghost" onClick={() => { useGame.setState({ leagueComp: 'calendar' }); useGame.getState().go('league'); }}>
+          📅 {t('calendar.open')} →
+        </button>
       </div>
+      <div className="tiny muted" style={{ marginBottom: 6 }}>{((x) => x.charAt(0).toUpperCase() + x.slice(1))(new Date(t0).toLocaleDateString(g.lang, { weekday: 'long', day: 'numeric', month: 'long' }))}</div>
       {!todays.length && <div className="small muted" style={{ marginBottom: shown.length ? 8 : 0 }}>{t(next ? 'agenda.noneToday' : 'agenda.none')}</div>}
       {shown.some((r) => r.fx) && <div className="tiny muted" style={{ marginBottom: 6 }}>{t('agenda.tapHint')}</div>}
       <div className="col" style={{ gap: 6 }}>

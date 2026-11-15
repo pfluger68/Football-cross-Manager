@@ -4,18 +4,24 @@ import { cupsUnlocked, type CupId } from '../engine/cups';
 import { CupView } from './Cups';
 import { NationalView } from './National';
 import { t } from '../i18n';
-import { useGameState } from '../store/game';
+import { useGame, useGameState } from '../store/game';
+import { Calendar } from './Calendar';
 import { Crest, Tabs } from './common';
 import { useTeamSheet } from './TeamSheet';
 import { ScorersCard } from './Scorers';
 import { clubCompEntries } from '../engine/scorers';
 
 type Tab = 'table' | 'fixtures' | 'scorers' | 'history';
-type Comp = 'league' | CupId | 'intl';
+type Comp = 'league' | 'calendar' | CupId | 'intl';
 
 export function League() {
   const g = useGameState();
-  const [comp, setComp] = useState<Comp>('league');
+  // se puede abrir directo en una pestaña (por ejemplo, el calendario desde Inicio)
+  const [comp, setComp] = useState<Comp>(() => {
+    const want = useGame.getState().leagueComp as Comp | null;
+    if (want) useGame.setState({ leagueComp: null });
+    return want ?? 'league';
+  });
   return (
     <div>
       <div className="row between section wrap">
@@ -23,16 +29,16 @@ export function League() {
         <span className="chip">{t('league.division', { n: g.leagueLevel })}</span>
       </div>
       <div className="comp-switch section" data-tour="comps">
-        {((g.leagueLevel === 1 ? ['league', 'promo', 'elite', 'continental', 'national', 'intl'] : ['league', 'elite', 'continental', 'national', 'intl']) as Comp[]).map((c) => (
+        {((g.leagueLevel === 1 ? ['league', 'calendar', 'promo', 'elite', 'continental', 'national', 'intl'] : ['league', 'calendar', 'elite', 'continental', 'national', 'intl']) as Comp[]).map((c) => (
           <button key={c} className={`comp-btn ${c} ${comp === c ? 'on' : ''}`} onClick={() => setComp(c)}>
-            <span className="comp-ico">{c === 'league' ? '🏟️' : c === 'elite' ? '🏆' : c === 'continental' ? '🥈' : c === 'national' ? '🛡️' : c === 'promo' ? '🚀' : '🌍'}</span>
-            {c === 'intl' ? t('intl.title') : t(`cups.${c}`)}
-            {c !== 'league' && c !== 'intl' && c !== 'promo' && !cupsUnlocked(g.leagueLevel) && <span aria-label="🔒">🔒</span>}
+            <span className="comp-ico">{c === 'league' ? '🏟️' : c === 'calendar' ? '📅' : c === 'elite' ? '🏆' : c === 'continental' ? '🥈' : c === 'national' ? '🛡️' : c === 'promo' ? '🚀' : '🌍'}</span>
+            {c === 'intl' ? t('intl.title') : c === 'calendar' ? t('calendar.title') : t(`cups.${c}`)}
+            {c !== 'league' && c !== 'calendar' && c !== 'intl' && c !== 'promo' && !cupsUnlocked(g.leagueLevel) && <span aria-label="🔒">🔒</span>}
             {c === 'intl' && !g.intl && <span aria-label="🔒">🔒</span>}
           </button>
         ))}
       </div>
-      {comp === 'league' ? <LeagueView /> : comp === 'intl' ? <NationalView /> : <CupView id={comp} />}
+      {comp === 'league' ? <LeagueView /> : comp === 'calendar' ? <Calendar /> : comp === 'intl' ? <NationalView /> : <CupView id={comp} />}
     </div>
   );
 }

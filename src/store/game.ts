@@ -100,6 +100,8 @@ interface Store {
   practice: boolean;
   /** paso del recorrido guiado (null: no se está mostrando) */
   tour: number | null;
+  /** pestaña de Liga a abrir (por ejemplo 'calendar') */
+  leagueComp: string | null;
   /** Partido de selecciones que se mira en vivo (sólo se puede alentar). */
   intlLiveId: string | null;
   /** Amistoso o desafío en curso. */
@@ -265,6 +267,7 @@ export const useGame = create<Store>((set, get) => ({
   liveFixtureId: null,
   practice: false,
   tour: null,
+  leagueComp: null,
   intlLiveId: null,
   friendly: null,
   academyRun: null,

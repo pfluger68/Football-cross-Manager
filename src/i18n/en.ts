@@ -230,6 +230,14 @@ export const en: Dict = {
   teamSheet: {
     note: 'The eleven they would field today: the best and most rested for each position.',
   },
+  calendar: {
+    title: 'Calendar',
+    open: 'Calendar',
+    all: 'All',
+    cups: 'Cups',
+    record: 'Season',
+    hint: 'All your matches of the season with time and result. Tap one to see the rival formation. Next cup rounds appear once the draw is set.',
+  },
   agenda: {
     title: 'Today',
     noneToday: 'No matches today. Next one:',

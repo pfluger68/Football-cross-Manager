@@ -228,6 +228,14 @@ export const es = {
   teamSheet: {
     note: 'El once que pondría hoy: los mejores para cada puesto y más descansados.',
   },
+  calendar: {
+    title: 'Calendario',
+    open: 'Calendario',
+    all: 'Todos',
+    cups: 'Copas',
+    record: 'Temporada',
+    hint: 'Todos tus partidos de la temporada con horario y resultado. Tocá uno para ver la formación del rival. Las próximas rondas de copa aparecen cuando se definen los cruces.',
+  },
   agenda: {
     title: 'Hoy',
     noneToday: 'Hoy no tenés partidos. El próximo:',
