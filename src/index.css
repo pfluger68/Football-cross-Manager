@@ -461,3 +461,9 @@ input:focus, select:focus { border-color: var(--accent); }
 @media (max-width: 860px) {
   .tour-card.bottom { bottom: calc(var(--nav-h) + 16px); }
 }
+
+/* agenda del día */
+.agenda-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); }
+.agenda-row.live { border-color: var(--danger); }
+.agenda-row.done { opacity: 0.75; }
+.agenda-time { font-weight: 800; font-size: 1.05rem; min-width: 54px; font-variant-numeric: tabular-nums; }

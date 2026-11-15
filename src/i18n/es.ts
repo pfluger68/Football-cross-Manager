@@ -218,6 +218,16 @@ export const es = {
     thinBench: '🪑 Sólo {n} suplente(s) en buen estado: revisá el banco.',
     goTactics: 'Ir a Tácticas',
   },
+  agenda: {
+    title: 'Hoy',
+    noneToday: 'Hoy no tenés partidos. El próximo:',
+    none: 'No tenés partidos programados.',
+    challenge: 'Desafío programado',
+    home: 'Local',
+    away: 'Visitante',
+    live: 'En juego',
+    in: 'en {time}',
+  },
   tour: {
     title: 'Recorrido',
     skip: 'Saltar',
@@ -227,6 +237,7 @@ export const es = {
     again: 'Ver el recorrido por el juego',
     steps: {
       welcome: { title: '¡Bienvenido, mánager! 👋', text: 'Te muestro dónde está cada cosa y para qué sirven los botones principales. Usá "Siguiente" y "Atrás"; podés saltarlo y volver a verlo cuando quieras desde "¿Cómo se juega?" en Inicio.' },
+      agenda: { title: 'Los partidos de hoy', text: 'Arriba de todo ves tus partidos del día con su horario: liga, copas y desafíos. Así sabés cuándo tenés que estar.' },
       next: { title: 'Tu próximo partido', text: 'Contra quién jugás, a qué hora y el informe del rival. A la hora del partido tocá "Jugar en vivo" para dirigirlo; si no entrás, se juega solo igual. "Tácticas" te lleva a preparar el equipo.' },
       round: { title: 'La fecha', text: 'Los resultados de los otros partidos de tu liga, en vivo mientras se juegan. Tocá uno para ver los goles.' },
       resources: { title: 'Recursos', text: 'Descanso (recupera el cansancio), charla (sube la moral) y médico (cura lesiones). Los ganás ganando partidos o mirando videos cortos. Usalos antes de los partidos importantes.' },
