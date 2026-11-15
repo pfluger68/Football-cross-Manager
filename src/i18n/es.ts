@@ -108,7 +108,7 @@ export const es = {
     tbd: 'Por definir',
     howItWorks: 'Cómo se juega',
     championShort: 'Campeón',
-    bracketHint: 'En el celular deslizá la llave para ver los dos lados. Los ganadores de cada par se cruzan en la ronda siguiente.',
+    bracketHint: 'Tocá un equipo para ver su formación. En el celular deslizá la llave para ver los dos lados; los ganadores de cada par se cruzan en la ronda siguiente.',
     allMatches: 'Ver todos los partidos (ida y vuelta)',
     league: 'Liga',
     elite: 'Copa Élite',
@@ -224,6 +224,9 @@ export const es = {
     useRest: '🔋 Tenés {n} descanso(s) disponibles para los cansados.',
     thinBench: '🪑 Sólo {n} suplente(s) en buen estado: revisá el banco.',
     goTactics: 'Ir a Tácticas',
+  },
+  teamSheet: {
+    note: 'El once que pondría hoy: los mejores para cada puesto y más descansados.',
   },
   agenda: {
     title: 'Hoy',

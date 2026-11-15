@@ -106,6 +106,8 @@ export interface GameState {
   /** entrenamientos hechos hoy (se reinicia cada día) */
   trainToday?: number;
   trainDay?: number;
+  /** correcciones ya aplicadas a partidas guardadas */
+  fixes?: string[];
   /** descansos usados hoy */
   restToday?: number;
   restDay?: number;
@@ -408,7 +410,14 @@ export function joinMidSeason(s: GameState, t: number) {
   const club = humanClub(s);
   const snap = { news: [...s.news], money: club.money, items: { ...s.items }, fans: club.fans, fin: JSON.stringify(finance(s)), prog: JSON.stringify(s.progress ?? null) };
   const daysDone = Math.min(SEASON_DAYS, joinDay + (todayDone ? 1 : 0));
-  for (let d = 0; d < daysDone; d++) simulateDay(s, d);
+  for (let d = 0; d < daysDone; d++) {
+    simulateDay(s, d);
+    // como en un día normal: los lesionados se van curando y los planteles descansan
+    if (d < daysDone - 1) {
+      newDayTasks(s, 1);
+      recover(s, 24);
+    }
+  }
   s.day = Math.min(joinDay, SEASON_DAYS - 1);
   if (played > 0) placeHumanInContention(s, 26 - played);
   // arrancás fresco: el plantel no jugó esos partidos de verdad

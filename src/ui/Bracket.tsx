@@ -9,6 +9,7 @@ import type { GameState } from '../engine/career';
 import type { CupStage } from '../engine/types';
 import { t } from '../i18n';
 import { Crest } from './common';
+import { useTeamSheet } from './TeamSheet';
 
 /** Goles de cada club en la serie (ida y vuelta sumadas). */
 function tieGoals(g: GameState, tie: CupTie): [number | null, number | null] {
@@ -23,13 +24,13 @@ function tieGoals(g: GameState, tie: CupTie): [number | null, number | null] {
   return [a, b];
 }
 
-function Slot({ g, id, goals, tie }: { g: GameState; id?: string; goals: number | null; tie?: CupTie }) {
+function Slot({ g, id, goals, tie, onOpen }: { g: GameState; id?: string; goals: number | null; tie?: CupTie; onOpen: (id: string) => void }) {
   if (!id) return <div className="br-team tbd">{t('cups.tbd')}</div>;
   const c = clubInfo(g, id);
   const lost = tie?.winner && tie.winner !== id;
   const won = tie?.winner === id;
   return (
-    <div className={`br-team ${c.isHuman ? 'me' : ''} ${lost ? 'out' : ''} ${won ? 'won' : ''}`} title={c.name}>
+    <div className={`br-team tap ${c.isHuman ? 'me' : ''} ${lost ? 'out' : ''} ${won ? 'won' : ''}`} title={c.name} role="button" onClick={() => onOpen(id)}>
       <Crest c={c} size={14} />
       <span className="br-name">{c.name}</span>
       {goals !== null && <b className="br-goals">{goals}</b>}
@@ -37,23 +38,23 @@ function Slot({ g, id, goals, tie }: { g: GameState; id?: string; goals: number 
   );
 }
 
-function TieBox({ g, tie }: { g: GameState; tie?: CupTie }) {
+function TieBox({ g, tie, onOpen }: { g: GameState; tie?: CupTie; onOpen: (id: string) => void }) {
   const [ga, gb] = tie ? tieGoals(g, tie) : [null, null];
   return (
     <div className="br-tie">
-      <Slot g={g} id={tie?.a} goals={ga} tie={tie} />
-      <Slot g={g} id={tie?.b} goals={gb} tie={tie} />
+      <Slot g={g} id={tie?.a} goals={ga} tie={tie} onOpen={onOpen} />
+      <Slot g={g} id={tie?.b} goals={gb} tie={tie} onOpen={onOpen} />
       {tie?.pens && <div className="br-pens">{t('cups.pens', { a: tie.pens[0], b: tie.pens[1] })}</div>}
     </div>
   );
 }
 
-function Column({ g, ties, n, label, side }: { g: GameState; ties: CupTie[]; n: number; label: string; side: 'l' | 'r' }) {
+function Column({ g, ties, n, label, side, onOpen }: { g: GameState; ties: CupTie[]; n: number; label: string; side: 'l' | 'r'; onOpen: (id: string) => void }) {
   return (
     <div className={`br-col ${side}`}>
       <div className="br-label">{label}</div>
       <div className="br-ties">
-        {Array.from({ length: n }, (_, i) => <TieBox key={i} g={g} tie={ties[i]} />)}
+        {Array.from({ length: n }, (_, i) => <TieBox key={i} g={g} tie={ties[i]} onOpen={onOpen} />)}
       </div>
     </div>
   );
@@ -67,6 +68,7 @@ export function Bracket({ g, cup }: { g: GameState; cup: Cup }) {
   const final = by('final')[0];
   const lbl = (st: CupStage) => t(`cups.stages.${st}`);
   const box = useRef<HTMLDivElement>(null);
+  const { open, sheet } = useTeamSheet();
   // en el celular, la llave arranca mostrando dónde está tu equipo
   useEffect(() => {
     const el = box.current;
@@ -81,13 +83,13 @@ export function Bracket({ g, cup }: { g: GameState; cup: Cup }) {
     <div className="card bracket-card">
       <div className="bracket-scroll" ref={box}>
         <div className="bracket">
-          <Column g={g} ties={r16.slice(0, 4)} n={4} label={lbl('r16')} side="l" />
-          <Column g={g} ties={qf.slice(0, 2)} n={2} label={lbl('qf')} side="l" />
-          <Column g={g} ties={sf.slice(0, 1)} n={1} label={lbl('sf')} side="l" />
+          <Column g={g} ties={r16.slice(0, 4)} n={4} label={lbl('r16')} side="l" onOpen={open} />
+          <Column g={g} ties={qf.slice(0, 2)} n={2} label={lbl('qf')} side="l" onOpen={open} />
+          <Column g={g} ties={sf.slice(0, 1)} n={1} label={lbl('sf')} side="l" onOpen={open} />
           <div className="br-center">
             <div className="br-trophy">🏆</div>
             <div className="br-label">{lbl('final')}</div>
-            <TieBox g={g} tie={final} />
+            <TieBox g={g} tie={final} onOpen={open} />
             {cup.champion && (
               <div className="br-champ">
                 <span className="tiny muted">{t('cups.championShort')}</span>
@@ -95,12 +97,13 @@ export function Bracket({ g, cup }: { g: GameState; cup: Cup }) {
               </div>
             )}
           </div>
-          <Column g={g} ties={sf.slice(1, 2)} n={1} label={lbl('sf')} side="r" />
-          <Column g={g} ties={qf.slice(2, 4)} n={2} label={lbl('qf')} side="r" />
-          <Column g={g} ties={r16.slice(4, 8)} n={4} label={lbl('r16')} side="r" />
+          <Column g={g} ties={sf.slice(1, 2)} n={1} label={lbl('sf')} side="r" onOpen={open} />
+          <Column g={g} ties={qf.slice(2, 4)} n={2} label={lbl('qf')} side="r" onOpen={open} />
+          <Column g={g} ties={r16.slice(4, 8)} n={4} label={lbl('r16')} side="r" onOpen={open} />
         </div>
       </div>
       <div className="tiny muted" style={{ marginTop: 6 }}>{t('cups.bracketHint')}</div>
+      {sheet}
     </div>
   );
 }

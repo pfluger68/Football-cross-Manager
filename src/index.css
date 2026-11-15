@@ -507,3 +507,8 @@ input:focus, select:focus { border-color: var(--accent); }
 .help-btn:not(:has(> :not(.help-q))) { padding: 3px; }
 .help-body { line-height: 1.45; }
 .card-title .help-btn, h1 + .help-btn { margin-left: auto; }
+.team-sheet { max-width: 420px; margin: 0 auto; }
+.br-team.tap { cursor: pointer; }
+.br-team.tap:hover { background: rgba(255, 255, 255, 0.06); }
+.tap-row { cursor: pointer; }
+.tap-row:hover td { background: rgba(255, 255, 255, 0.04); }

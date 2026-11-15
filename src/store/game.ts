@@ -225,6 +225,16 @@ function migrate(g: GameState) {
   g.auctions.forEach((a) => fix(a.player));
   g.freeAgents.forEach((f) => fix(f.player));
   for (const c of Object.values(g.clubs)) if (c.lineup.tactics.defWidth === undefined) c.lineup.tactics.defWidth = 1;
+  // al unirse a una liga empezada, los rivales acumulaban lesiones sin curarse: se reparan una vez
+  if (!g.fixes?.includes('aiInjuries')) {
+    for (const c of Object.values(g.clubs)) {
+      if (c.isHuman) continue;
+      const hurt = c.playerIds.map((id) => g.players[id]).filter((p) => p && p.injuryDays > 0).sort((a, b) => b.injuryDays - a.injuryDays);
+      if (hurt.length > 3) hurt.slice(2).forEach((p) => (p.injuryDays = 0));
+      c.lineup = autoLineup(c.playerIds.map((id) => g.players[id]).filter(Boolean), c.lineup.tactics);
+    }
+    g.fixes = [...(g.fixes ?? []), 'aiInjuries'];
+  }
 }
 
 let toastId = 0;

@@ -228,7 +228,7 @@ function PlayerList({ players, sel, onClick }: { players: Player[]; sel: Sel; on
 }
 
 /** Estilo CSS de la ficha de un jugador según su camiseta. */
-function kitStyle(k: Kit): React.CSSProperties {
+export function kitStyle(k: Kit): React.CSSProperties {
   const bg =
     k.pattern === 'vstripes' ? `repeating-linear-gradient(90deg, ${k.primary} 0 7px, ${k.secondary} 7px 12px)`
     : k.pattern === 'hstripes' ? `repeating-linear-gradient(0deg, ${k.primary} 0 7px, ${k.secondary} 7px 12px)`

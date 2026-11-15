@@ -822,3 +822,19 @@ describe('límite de descansos', () => {
     expect(applyItem(s, 'rest', ps[6].id)).toBe(true);
   });
 });
+
+describe('planteles rivales sanos', () => {
+  it('al unirse a mitad de temporada los rivales no acumulan lesiones y siempre salen 11', async () => {
+    const { joinMidSeason, DAY } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 98 });
+    s.scheduleMode = 'fixed';
+    joinMidSeason(s, s.seasonStart + 14 * DAY + 12 * 3600_000);
+    const ai = Object.values(s.clubs).filter((c) => !c.isHuman);
+    const out = ai.map((c) => c.playerIds.filter((id) => s.players[id].injuryDays > 0 || s.players[id].suspensionMatches > 0).length);
+    expect(Math.max(...out)).toBeLessThanOrEqual(7);
+    expect(out.reduce((a, b) => a + b, 0) / out.length).toBeLessThan(4);
+    const sq = ai[0].playerIds.map((id) => s.players[id]);
+    for (const p of sq) p.injuryDays = 5; // todos lesionados: igual salen 11
+    expect(autoLineup(sq, defaultTactics()).starters.length).toBe(11);
+  });
+});

@@ -60,6 +60,17 @@ export function autoLineup(players: Player[], tactics: Tactics, considerConditio
     }
   }
 
+  // si faltan disponibles (muchas bajas), completa con los demás: siempre salen 11
+  for (let i = 0; i < 11; i++) {
+    if (starters[i]) continue;
+    const extra = players
+      .filter((p) => !used.has(p.id))
+      .sort((a, b) => a.suspensionMatches - b.suspensionMatches || a.injuryDays - b.injuryDays || overallAt(b, slots[i].pos) - overallAt(a, slots[i].pos))[0];
+    if (!extra) break;
+    used.add(extra.id);
+    starters[i] = extra.id;
+  }
+
   // Suplentes: los mejores restantes, intentando cubrir un arquero
   const rest = pool.filter((p) => !used.has(p.id));
   const subs: string[] = [];

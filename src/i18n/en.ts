@@ -110,7 +110,7 @@ export const en: Dict = {
     tbd: 'To be decided',
     howItWorks: 'How it works',
     championShort: 'Champion',
-    bracketHint: 'On your phone, swipe the bracket to see both sides. The winners of each pair meet in the next round.',
+    bracketHint: 'Tap a team to see its formation. On your phone, swipe the bracket to see both sides; the winners of each pair meet in the next round.',
     allMatches: 'See all matches (both legs)',
     league: 'League',
     elite: 'Elite Cup',
@@ -226,6 +226,9 @@ export const en: Dict = {
     useRest: '🔋 You have {n} rest item(s) for tired players.',
     thinBench: '🪑 Only {n} fit substitute(s): check your bench.',
     goTactics: 'Go to Tactics',
+  },
+  teamSheet: {
+    note: 'The eleven they would field today: the best and most rested for each position.',
   },
   agenda: {
     title: 'Today',

@@ -6,6 +6,7 @@ import { NationalView } from './National';
 import { t } from '../i18n';
 import { useGameState } from '../store/game';
 import { Crest, Tabs } from './common';
+import { useTeamSheet } from './TeamSheet';
 import { ScorersCard } from './Scorers';
 import { clubCompEntries } from '../engine/scorers';
 
@@ -41,10 +42,12 @@ function LeagueView() {
   const [tab, setTab] = useState<Tab>('table');
   const [round, setRound] = useState(() => Math.min(25, g.day));
   const tbl = table(g, now(g));
+  const { open: openSheet, sheet } = useTeamSheet();
 
 
   return (
     <div>
+      {sheet}
       <div data-tour="league-tabs">
       <Tabs
         value={tab}
@@ -79,7 +82,7 @@ function LeagueView() {
                 const zone = i < promotionSpots(g.leagueLevel) ? 'var(--good)' : i >= LEAGUE_SIZE - RELEGATION_SPOTS && g.leagueLevel > 1 ? 'var(--danger)' : 'transparent';
                 const q = i < 3 ? 'elite' : i < 6 ? 'continental' : null;
                 return (
-                  <tr key={r.clubId} className={c.isHuman ? 'me' : ''}>
+                  <tr key={r.clubId} className={`${c.isHuman ? 'me' : ''} tap-row`} onClick={() => openSheet(r.clubId)}>
                     <td style={{ borderLeft: `3px solid ${zone}` }}>{i + 1}</td>
                     <td style={{ minWidth: 160 }}>
                       <div className="row" style={{ gap: 8 }}>
