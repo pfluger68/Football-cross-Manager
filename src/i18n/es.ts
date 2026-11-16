@@ -236,6 +236,20 @@ export const es = {
     record: 'Temporada',
     hint: 'Todos tus partidos de la temporada con horario y resultado. Tocá uno para ver la formación del rival. Las próximas rondas de copa aparecen cuando se definen los cruces.',
   },
+  pending: {
+    title: 'Pendientes',
+    go: 'Ir',
+    sponsors: 'Tenés {n} lugar(es) de sponsor sin firmar: firmalos para cobrar todos los días.',
+    fanEvent: 'Firma de autógrafos disponible: hacela antes del partido para levantar a la hinchada.',
+    lineup: 'Hay {n} titular(es) lesionado(s) o suspendido(s): cambialos en Tácticas.',
+    rest: '{n} titular(es) cansado(s): podés usar {r} descanso(s) hoy.',
+    train: 'Te quedan {n} entrenamiento(s) hoy.',
+    youth: '{n} juvenil(es) esperan tu decisión en la Cantera.',
+    videos: 'Podés mirar {n} video(s) hoy para ganar recursos.',
+    onOpen: 'Tenés {n} cosa(s) importante(s) pendiente(s): mirala(s) en Inicio.',
+    beforeMatch: 'Tu partido empieza en {time}. Te falta: {list}.',
+    short: { sponsors: 'firmar sponsors', fanEvent: 'la firma de autógrafos', lineup: 'cambiar lesionados del once', rest: 'descansar a los cansados', train: 'entrenar', youth: 'decidir juveniles', videos: 'videos' },
+  },
   agenda: {
     title: 'Hoy',
     noneToday: 'Hoy no tenés partidos. El próximo:',
@@ -258,6 +272,7 @@ export const es = {
     steps: {
       welcome: { title: '¡Bienvenido, mánager! 👋', text: 'Te muestro dónde está cada cosa y para qué sirven los botones principales. Usá "Siguiente" y "Atrás"; podés saltarlo y volver a verlo cuando quieras desde "¿Cómo se juega?" en Inicio.' },
       agenda: { title: 'Los partidos de hoy', text: 'Arriba de todo ves tus partidos del día con su horario: liga, copas y desafíos. Tocá uno para ver el detalle del partido.' },
+      pending: { title: 'Pendientes', text: 'Lo que todavía podés hacer para tener al equipo al máximo: firmar sponsors, la firma de autógrafos, entrenar, descansar a los cansados. Tocá uno y te lleva. El menú muestra un numerito donde hay algo pendiente, y te lo recordamos antes de cada partido.' },
       next: { title: 'Tu próximo partido', text: 'Contra quién jugás, a qué hora y el informe del rival. A la hora del partido tocá "Jugar en vivo" para dirigirlo; si no entrás, se juega solo igual. "Tácticas" te lleva a preparar el equipo.' },
       round: { title: 'La fecha', text: 'Los resultados de los otros partidos de tu liga, en vivo mientras se juegan. Tocá uno para ver los goles.' },
       resources: { title: 'Recursos', text: 'Descanso (recupera el cansancio), charla (sube la moral) y médico (cura lesiones). Los ganás ganando partidos o mirando videos cortos. Usalos antes de los partidos importantes.' },

@@ -238,6 +238,20 @@ export const en: Dict = {
     record: 'Season',
     hint: 'All your matches of the season with time and result. Tap one to see the rival formation. Next cup rounds appear once the draw is set.',
   },
+  pending: {
+    title: 'To do',
+    go: 'Go',
+    sponsors: 'You have {n} sponsor slot(s) unsigned: sign them to get paid every day.',
+    fanEvent: 'Autograph session available: do it before the match to lift the fans.',
+    lineup: '{n} starter(s) injured or suspended: change them in Tactics.',
+    rest: '{n} tired starter(s): you can use {r} rest(s) today.',
+    train: 'You have {n} training session(s) left today.',
+    youth: '{n} youngster(s) waiting for your decision in the Academy.',
+    videos: 'You can watch {n} video(s) today to earn resources.',
+    onOpen: 'You have {n} important thing(s) to do: check Home.',
+    beforeMatch: 'Your match starts in {time}. Still to do: {list}.',
+    short: { sponsors: 'sign sponsors', fanEvent: 'the autograph session', lineup: 'replace injured starters', rest: 'rest tired players', train: 'train', youth: 'decide on youngsters', videos: 'videos' },
+  },
   agenda: {
     title: 'Today',
     noneToday: 'No matches today. Next one:',
@@ -260,6 +274,7 @@ export const en: Dict = {
     steps: {
       welcome: { title: 'Welcome, manager! 👋', text: 'I will show you where everything is and what the main buttons do. Use "Next" and "Back"; you can skip it and watch it again anytime from "How to play" on Home.' },
       agenda: { title: 'Matches today', text: 'At the top you see your matches of the day with their times: league, cups and challenges. Tap one to see the match details.' },
+      pending: { title: 'To do', text: 'What you can still do to get the team at its best: sign sponsors, the autograph session, training, resting tired players. Tap one to go there. The menu shows a small number where something is pending, and we remind you before each match.' },
       next: { title: 'Your next match', text: 'Who you play, when, and the rival report. At match time tap "Play live" to manage it; if you do not come in, it is played anyway. "Tactics" takes you to prepare the team.' },
       round: { title: 'The matchday', text: 'Results of the other matches in your league, live while they are played. Tap one to see the goals.' },
       resources: { title: 'Resources', text: 'Rest (recovers fatigue), team talk (raises morale) and doctor (heals injuries). You earn them by winning matches or watching short videos. Use them before big matches.' },

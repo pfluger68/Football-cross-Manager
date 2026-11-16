@@ -1,0 +1,64 @@
+/**
+ * PENDIENTES: lo que todavía podés hacer para tener al equipo al máximo
+ * (firmar sponsors, el evento con la hinchada, entrenar, descansar a los cansados, juveniles...).
+ * Se muestra en Inicio, con un numerito en el menú y un recordatorio antes de cada partido.
+ */
+import { humanClub, nextHumanFixture, restsLeft, trainingsLeft, videosLeft, type GameState } from './career';
+import { fanEventAvailable, finance, INVESTMENTS, type SponsorSlot } from './finance';
+import type { Screen } from '../store/game';
+
+export interface Pending {
+  id: 'sponsors' | 'fanEvent' | 'train' | 'rest' | 'lineup' | 'youth' | 'videos';
+  icon: string;
+  /** clave i18n y sus datos */
+  text: string;
+  params?: Record<string, string | number>;
+  screen: Screen;
+  /** importante: se recuerda antes del partido */
+  important: boolean;
+}
+
+export function pendingTasks(s: GameState): Pending[] {
+  const out: Pending[] = [];
+  const club = humanClub(s);
+  const f = finance(s);
+  const next = nextHumanFixture(s);
+
+  // sponsors sin firmar (con ofertas esperando)
+  const empty = (['main', 'stadium', 'kit'] as SponsorSlot[]).filter((sl) => !f.sponsors[sl] && f.offers.some((o) => o.slot === sl));
+  if (empty.length) out.push({ id: 'sponsors', icon: '🤝', text: 'pending.sponsors', params: { n: empty.length }, screen: 'finance', important: true });
+
+  // evento con la hinchada (firma de autógrafos) antes del próximo partido
+  const cost = INVESTMENTS.fanEvent.cost * s.leagueLevel;
+  if (next && fanEventAvailable(s) && club.money >= cost * 2) out.push({ id: 'fanEvent', icon: '✍️', text: 'pending.fanEvent', screen: 'finance', important: true });
+
+  // el once: lesionados o suspendidos
+  const starters = club.lineup.starters.map((id) => s.players[id]).filter(Boolean);
+  const out11 = starters.filter((p) => p.injuryDays > 0 || p.suspensionMatches > 0).length;
+  if (next && (out11 > 0 || starters.length < 11)) out.push({ id: 'lineup', icon: '🚑', text: 'pending.lineup', params: { n: Math.max(out11, 11 - starters.length) }, screen: 'tactics', important: true });
+
+  // descansos para los titulares cansados
+  const tired = starters.filter((p) => p.condition < 70 && p.injuryDays <= 0).length;
+  if (next && tired > 0 && restsLeft(s) > 0) out.push({ id: 'rest', icon: '🔋', text: 'pending.rest', params: { n: tired, r: restsLeft(s) }, screen: 'training', important: true });
+
+  // entrenamientos que quedan hoy
+  const left = trainingsLeft(s);
+  if (left > 0) out.push({ id: 'train', icon: '🏋️', text: 'pending.train', params: { n: left }, screen: 'training', important: false });
+
+  // juveniles esperando decisión
+  const youth = s.youth?.candidates.length ?? 0;
+  if (youth > 0) out.push({ id: 'youth', icon: '🌱', text: 'pending.youth', params: { n: youth }, screen: 'squad', important: false });
+
+  // videos para ganar recursos
+  const v = videosLeft(s);
+  if (v > 0) out.push({ id: 'videos', icon: '🎁', text: 'pending.videos', params: { n: v }, screen: 'club', important: false });
+
+  return out;
+}
+
+/** Cuántos pendientes hay por pantalla (para el numerito del menú). */
+export function pendingByScreen(s: GameState): Partial<Record<Screen, number>> {
+  const m: Partial<Record<Screen, number>> = {};
+  for (const p of pendingTasks(s)) if (p.id !== 'videos') m[p.screen] = (m[p.screen] ?? 0) + 1;
+  return m;
+}

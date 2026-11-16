@@ -18,6 +18,7 @@ export const TOUR: Step[] = [
   { id: 'welcome', screen: 'home' },
   // Inicio
   { id: 'agenda', screen: 'home', target: 'agenda' },
+  { id: 'pending', screen: 'home', target: 'pending' },
   { id: 'next', screen: 'home', target: 'next' },
   { id: 'round', screen: 'home', target: 'round' },
   { id: 'resources', screen: 'home', target: 'resources' },

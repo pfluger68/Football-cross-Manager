@@ -838,3 +838,25 @@ describe('planteles rivales sanos', () => {
     expect(autoLineup(sq, defaultTactics()).starters.length).toBe(11);
   });
 });
+
+describe('pendientes', () => {
+  it('recuerda sponsors, entrenamientos y descansos, y desaparecen al hacerlos', async () => {
+    const { pendingTasks } = await import('../src/engine/pending');
+    const { trainSquad, humanClub, applyItem } = await import('../src/engine/career');
+    const { finance, generateOffers, signSponsor } = await import('../src/engine/finance');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 99 });
+    const f = finance(s);
+    if (!f.offers.length) f.offers = generateOffers(s);
+    const ids = () => pendingTasks(s).map((p) => p.id);
+    expect(ids()).toEqual(expect.arrayContaining(['sponsors', 'train']));
+    for (const sl of ['main', 'stadium', 'kit']) signSponsor(s, f.offers.find((o) => o.slot === sl)!.id);
+    for (let i = 0; i < 3; i++) trainSquad(s, 'recovery', humanClub(s).playerIds.slice(0, 3));
+    expect(ids()).not.toContain('sponsors');
+    expect(ids()).not.toContain('train');
+    const starter = s.players[humanClub(s).lineup.starters[0]];
+    starter.condition = 40;
+    expect(ids()).toContain('rest');
+    for (let i = 0; i < 3; i++) applyItem(s, 'rest', starter.id);
+    expect(ids()).not.toContain('rest');
+  });
+});

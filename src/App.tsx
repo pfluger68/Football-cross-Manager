@@ -12,6 +12,8 @@ import { Home } from './ui/Home';
 import { AuctionWatchBar, SigningModal, useAuctionWatch } from './ui/AuctionWatch';
 import { LiveChallengeModals } from './ui/LiveChallenge';
 import { Tour } from './ui/Tour';
+import { usePendingReminder } from './ui/Pending';
+import { pendingByScreen } from './engine/pending';
 import { useNetLink } from './net/challenges';
 import { AcademyScreen } from './ui/Academy';
 import { League } from './ui/League';
@@ -33,6 +35,8 @@ export default function App() {
   useAuctionWatch();
   // amigos conectados e invitaciones a desafíos en vivo
   useNetLink();
+  // recordatorio de pendientes antes de los partidos
+  usePendingReminder();
   const game = useGame((s) => s.game);
   const screen = useGame((s) => s.screen);
   const go = useGame((s) => s.go);
@@ -97,6 +101,7 @@ export default function App() {
   }
 
   const club = humanClub(game);
+  const pend = pendingByScreen(game);
   const body = (() => {
     switch (screen) {
       case 'squad': return <Squad />;
@@ -124,6 +129,7 @@ export default function App() {
           <button key={n} data-tour={`nav-${n}`} className={`nav-btn ${screen === n ? 'active' : ''}`} onClick={() => go(n)}>
             <Icon name={n} />
             {t(`nav.${n}`)}
+            {!!pend[n] && <span className="nav-badge">{pend[n]}</span>}
           </button>
         ))}
       </aside>
@@ -142,7 +148,7 @@ export default function App() {
             </div>
           </div>
           <div className="row">
-            <button className="chip money" data-tour="money" style={{ cursor: 'pointer' }} onClick={() => go('finance')} title={t('nav.finance')}>💰 {money(club.money)}</button>
+            <button className="chip money" data-tour="money" style={{ cursor: 'pointer' }} onClick={() => go('finance')} title={t('nav.finance')}>💰 {money(club.money)}{!!pend.finance && <span className="nav-badge">{pend.finance}</span>}</button>
             <button className="btn sm ghost" data-tour="settings" onClick={() => go('settings')} aria-label={t('nav.settings')}>
               <Icon name="settings" className="nav-ico" />
             </button>
@@ -156,6 +162,7 @@ export default function App() {
           <button key={n} data-tour={`nav-${n}`} className={`nav-btn ${screen === n ? 'active' : ''}`} onClick={() => go(n)}>
             <Icon name={n} />
             {t(`nav.${n}`)}
+            {!!pend[n] && <span className="nav-badge">{pend[n]}</span>}
           </button>
         ))}
       </nav>
