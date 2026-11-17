@@ -65,9 +65,9 @@ export function FFBoard({ sim, minute, momentum, humanSide, opacity, events }: {
         </div>
         {card && (
           <div className="ff-card">
-            <span className="ff-card-kind">{card.icon} {t(`ff.cards.${card.kind}`)}</span>
-            <b className="ellipsis">{card.name} <span className="tiny muted">· {card.team}</span></b>
-            <span className="ff-card-stat">{card.stat}</span>
+            <span className="ff-card-kind">{card.icon} <span className="ff-card-label">{t(`ff.cards.${card.kind}`)}</span></span>
+            <b className="ellipsis ff-card-name">{card.name} <span className="tiny muted ff-card-team">· {card.team}</span></b>
+            <span className="ff-card-stat ellipsis">{card.stat}</span>
           </div>
         )}
       </div>

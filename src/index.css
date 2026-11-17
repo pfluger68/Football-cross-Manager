@@ -432,7 +432,21 @@ input:focus, select:focus { border-color: var(--accent); }
 .ff-card { display: flex; flex-direction: column; gap: 1px; padding: 6px 12px; border-radius: 12px; background: rgba(34, 211, 238, 0.12); border: 1px solid rgba(34, 211, 238, 0.4); min-width: 0; }
 .ff-card-kind { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent3); }
 .ff-card-stat { font-weight: 800; }
-@media (max-width: 520px) { .ffboard { padding: 8px; gap: 6px; } .ff-rate { min-width: 24px; font-size: 0.6rem; } .ff-foot { grid-template-columns: 1fr; gap: 6px; } .ff-card { padding: 4px 10px; } }
+/* en pantallas angostas (celular) todo tiene que entrar en el recuadro del partido */
+.ffboard { overflow: hidden; }
+.ff-pitch { min-height: 0; }
+@media (max-width: 900px) {
+  .ffboard { padding: 8px 10px; gap: 6px; }
+  .ff-teams .tiny, .ff-team .tiny { font-size: 0.62rem; }
+  .ff-rate { min-width: 24px; font-size: 0.6rem; padding: 1px 4px; }
+  .ff-foot { grid-template-columns: 1fr; gap: 5px; }
+  /* la ficha destacada en una sola línea: icono · nombre · dato */
+  .ff-card { flex-direction: row; align-items: center; gap: 8px; padding: 4px 10px; white-space: nowrap; }
+  .ff-card-label, .ff-card-team { display: none; }
+  .ff-card-kind { font-size: 1rem; }
+  .ff-card-name { flex-shrink: 0; max-width: 45%; font-size: 0.8rem; }
+  .ff-card-stat { min-width: 0; font-size: 0.75rem; font-weight: 700; }
+}
 .academy-card { border-color: rgba(251, 191, 36, 0.45); background: linear-gradient(135deg, rgba(251, 191, 36, 0.08), transparent 60%), var(--card); }
 .academy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .academy-rival { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); color: var(--text); cursor: pointer; text-align: center; }
