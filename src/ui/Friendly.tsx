@@ -70,7 +70,7 @@ export function FriendlyCard() {
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </select>
-        <button className="btn primary sm" onClick={() => startFriendly({ kind: 'club', id: opp }, true)}>▶ {t('home.playLive')}</button>
+        <button className="btn primary sm" onClick={() => startFriendly({ kind: 'club', id: opp }, true)}>🤝 {t('friendly.playFriendly')}</button>
       </div>
       {tired > 0 && <div className="tiny warn" style={{ marginTop: 6 }}>⚠️ {t('friendly.tired', { n: tired })}</div>}
       <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '14px 0' }} />
@@ -145,7 +145,7 @@ function FriendsList() {
               {isOn(f.team.uid) && (
                 <button className="btn sm accent" title={t('live.challengeLive')} onClick={() => challengeLive(f.id)}>⚔️ {t('live.live')}</button>
               )}
-              <button className="btn sm primary" title={t('home.playLive')} onClick={() => startFriendly({ kind: 'challenge', team: f.team }, true)}>▶</button>
+              <button className="btn sm primary" title={t('friendly.playChallenge')} onClick={() => startFriendly({ kind: 'challenge', team: f.team }, true)}>⚔️</button>
               <button
                 className="btn sm ghost"
                 title={t('friends.remove')}
@@ -179,7 +179,7 @@ export function ChallengeModal() {
         <div className="tiny muted">{t('friendly.rules')}</div>
         <div className="tiny good">👥 {t('friends.willAdd')}</div>
         <div className="row wrap" style={{ justifyContent: 'center' }}>
-          <button className="btn primary" onClick={() => startFriendly({ kind: 'challenge', team: ct }, true)}>▶ {t('home.playLive')}</button>
+          <button className="btn primary" onClick={() => startFriendly({ kind: 'challenge', team: ct }, true)}>⚔️ {t('friendly.playChallenge')}</button>
           <button className="btn ghost" onClick={() => setPendingChallenge(null)}>{t('friendly.decline')}</button>
         </div>
       </div>

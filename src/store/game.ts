@@ -33,7 +33,7 @@ export function devProfile(): string {
 /** El modo pruebas usa su propia partida: nunca toca la partida real (ni la de la nube). */
 const DEV_SUFFIX = (() => {
   try {
-    return new URLSearchParams(window.location.search).get('modo') === 'pruebas' ? `-pruebas${devProfile() ? `-${devProfile()}` : ''}` : '';
+    return import.meta.env.DEV && new URLSearchParams(window.location.search).get('modo') === 'pruebas' ? `-pruebas${devProfile() ? `-${devProfile()}` : ''}` : '';
   } catch {
     return '';
   }
@@ -98,14 +98,28 @@ const DEV_KEY = 'fcm-dev';
  * desactiva con ?modo=normal. Permite avanzar los días con un botón.
  */
 export function isDevMode(): boolean {
+  // el modo pruebas NO existe en el juego publicado: sólo en la computadora de desarrollo
+  if (!import.meta.env.DEV) return false;
   try {
-    // antes quedaba guardado en el celular y pasaba la partida real al horario libre: ya no
-    localStorage.removeItem(DEV_KEY);
     return new URLSearchParams(window.location.search).get('modo') === 'pruebas';
   } catch {
     return false;
   }
 }
+
+/** Borra todo lo que haya dejado el modo pruebas en el dispositivo (versiones anteriores). */
+function cleanTestLeftovers() {
+  try {
+    localStorage.removeItem(DEV_KEY);
+    if (import.meta.env.DEV) return;
+    for (const k of Object.keys(localStorage)) {
+      if (k.startsWith('fcm-save-v1-pruebas') || k.startsWith('fcm-live-v1-pruebas')) localStorage.removeItem(k);
+    }
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+cleanTestLeftovers();
 
 export interface Account {
   id: string;
@@ -236,6 +250,8 @@ function prepare(g: GameState) {
   ensureCups(g);
   // el horario lo define el juego: hora fija, salvo en modo pruebas
   setScheduleMode(g, isDevMode() ? 'free' : 'fixed');
+  // en el juego real el reloj es el real, sin adelantos que hayan quedado de pruebas
+  if (g.scheduleMode === 'fixed') g.timeOffset = 0;
   // partidos que se jugaron antes de hora por el error del modo pruebas: se anulan
   annulEarlyResults(g);
   setLang(g.lang);

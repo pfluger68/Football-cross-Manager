@@ -540,6 +540,8 @@ export const es = {
     errors: { noMoney: 'No tenés dinero suficiente.', active: 'Ya hay una campaña activa.', used: 'Ya hiciste un evento: el próximo, después del partido.' },
   },
   friendly: {
+    playFriendly: 'Jugar amistoso',
+    playChallenge: 'Jugar el desafío',
     title: 'Amistosos y desafíos',
     noOfficial: 'No tenés partido oficial ahora: ¡jugá un amistoso!',
     rules: 'No suman puntos, premios ni recursos, pero cansan, cambian la moral y puede haber lesiones.',
@@ -696,6 +698,7 @@ export const es = {
     cards: { star: 'Figura del partido', keeper: 'Arquero', tired: 'Tu jugador más cansado' },
   },
   academy: {
+    playIt: 'Jugar en la Academia',
     title: 'Academia de Estrategas',
     pitch: 'Mientras esperás tu partido, enfrentá a 8 rivales con estilos distintos y aprendé a ganarle a cada uno. No cansa ni lesiona.',
     intro: 'Cada rival juega de una forma muy marcada. Antes de empezar, el asistente te dice cómo juega y cómo ganarle. Jugás con tu plantel, pero NO se cansan, no se lesionan y tu táctica oficial no cambia. Ganá para conseguir estrellas y desbloquear al siguiente.',

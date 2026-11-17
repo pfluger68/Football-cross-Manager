@@ -542,6 +542,8 @@ export const en: Dict = {
     errors: { noMoney: 'Not enough money.', active: 'A campaign is already running.', used: 'You already held an event: the next one, after the match.' },
   },
   friendly: {
+    playFriendly: 'Play friendly',
+    playChallenge: 'Play the challenge',
     title: 'Friendlies and challenges',
     noOfficial: 'No official match right now: play a friendly!',
     rules: 'They give no points, prizes or resources, but they tire players, change morale and injuries can happen.',
@@ -698,6 +700,7 @@ export const en: Dict = {
     cards: { star: 'Player of the match', keeper: 'Goalkeeper', tired: 'Your most tired player' },
   },
   academy: {
+    playIt: 'Play at the Academy',
     title: 'Strategy Academy',
     pitch: 'While you wait for your match, face 8 rivals with different styles and learn how to beat each one. No fatigue, no injuries.',
     intro: 'Each rival has a very clear style. Before kick-off the assistant explains how they play and how to beat them. You play with your squad, but players do NOT get tired or injured and your official tactics do not change. Win to earn stars and unlock the next rival.',

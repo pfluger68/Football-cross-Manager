@@ -125,7 +125,7 @@ function RivalPrep({ r }: { r: AcademyRival }) {
       </div>
       <div className="tiny muted" style={{ marginBottom: 10 }}>{t('academy.starsRule')}</div>
       <div className="row wrap" style={{ gap: 8 }}>
-        <button className="btn primary lg" onClick={() => startAcademy(r.id, plan, rivalName(r), true)}>▶ {t('home.playLive')}</button>
+        <button className="btn primary lg" onClick={() => startAcademy(r.id, plan, rivalName(r), true)}>🎓 {t('academy.playIt')}</button>
       </div>
     </div>
   );
