@@ -9,6 +9,7 @@ import { useGameState } from '../store/game';
 import { Seg } from './common';
 import { agendaRows, type AgendaRow } from './DayAgenda';
 import { useTeamSheet } from './TeamSheet';
+import { useMatchDetail } from './MatchDetail';
 
 type Filter = 'all' | 'league' | 'cup';
 
@@ -16,6 +17,7 @@ export function Calendar() {
   const g = useGameState();
   const [filter, setFilter] = useState<Filter>('all');
   const { open, sheet } = useTeamSheet();
+  const { openMatch, detail } = useMatchDetail();
   const todayRef = useRef<HTMLDivElement>(null);
   const t0 = now(g);
   const today = localDay(t0);
@@ -82,7 +84,7 @@ export function Calendar() {
                   <div
                     key={r.id}
                     className={`agenda-row ${live ? 'live' : ''} ${r.score ? 'done' : ''} ${r.rivalId ? 'tap' : ''}`}
-                    onClick={() => r.rivalId && open(r.rivalId)}
+                    onClick={() => (r.score && r.fx ? openMatch(r.id) : r.rivalId && open(r.rivalId))}
                   >
                     <span className="agenda-time">{hhmm(r.at)}</span>
                     <span className="grow" style={{ minWidth: 0 }}>
@@ -106,6 +108,7 @@ export function Calendar() {
         );
       })}
       {sheet}
+      {detail}
     </div>
   );
 }

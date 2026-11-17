@@ -8,6 +8,7 @@ import { useGame, useGameState } from '../store/game';
 import { Calendar } from './Calendar';
 import { Crest, Tabs } from './common';
 import { useTeamSheet } from './TeamSheet';
+import { useMatchDetail } from './MatchDetail';
 import { ScorersCard } from './Scorers';
 import { clubCompEntries } from '../engine/scorers';
 
@@ -49,11 +50,13 @@ function LeagueView() {
   const [round, setRound] = useState(() => Math.min(25, g.day));
   const tbl = table(g, now(g));
   const { open: openSheet, sheet } = useTeamSheet();
+  const { openMatch, detail } = useMatchDetail();
 
 
   return (
     <div>
       {sheet}
+      {detail}
       <div data-tour="league-tabs">
       <Tabs
         value={tab}
@@ -140,7 +143,12 @@ function LeagueView() {
                 const a = g.clubs[f.awayId];
                 const mine = h.isHuman || a.isHuman;
                 return (
-                  <div key={f.id} className="row" style={{ padding: '8px 6px', borderRadius: 10, background: mine ? 'rgba(34,211,166,0.08)' : undefined }}>
+                  <div
+                    key={f.id}
+                    className={`row ${f.result ? 'tap-row' : ''}`}
+                    style={{ padding: '8px 6px', borderRadius: 10, background: mine ? 'rgba(34,211,166,0.08)' : undefined }}
+                    onClick={() => f.result && openMatch(f.id)}
+                  >
                     <span className="grow ellipsis right small" style={{ fontWeight: h.isHuman ? 800 : 500 }}>{h.name}</span>
                     <Crest c={h} size={16} />
                     <b className="display" style={{ minWidth: 54, textAlign: 'center', fontSize: '1.1rem' }}>

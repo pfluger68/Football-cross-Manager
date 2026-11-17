@@ -12,7 +12,7 @@ import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
 import { CLUB_COLORS, randomClubName, shortName } from './names';
 import { crestOf, initialsOf, kitsOf, randomIdentity } from './design';
 import { pickMatchHour } from './schedule';
-import { emptyStats, overall, playerValue } from './player';
+import { emptyStats, overall, playerValue, shortPlayerName } from './player';
 import { assignShirts, generateSquad } from './squad';
 import { Rng } from './rng';
 import { adaptChance, autoLineup, counterTactics, defaultTactics } from './tactics';
@@ -27,7 +27,7 @@ import type { ChallengePlan, Friend } from './friends';
 import { awardTopScorer, clubCompEntries, closeCabinetSeason, type CabinetSeason, type SeasonAward } from './scorers';
 import { CALLUP_DAY, createIntl, INTL_HOUR, intlKindFor, playIntlDay, type IntlState } from './national';
 import { DRILLS, train, type TrainingGain, type TrainingReport } from './training';
-import type { Club, ClubKits, CrestDesign, FacilityKind, Fixture, Lineup, Player, TableRow, Tactics } from './types';
+import type { Club, ClubKits, CrestDesign, FacilityKind, Fixture, Lineup, MatchResultSummary, Player, TableRow, Tactics } from './types';
 
 export const HOUR = 3600_000;
 export const DAY = 24 * HOUR;
@@ -613,6 +613,25 @@ function hashSeed(str: string): number {
   return h >>> 0;
 }
 
+/** Resumen de lo que pasó (goles, tarjetas, cambios, lesiones) y la figura, para ver el partido después. */
+export function matchLog(s: GameState, r: MatchResult, names?: Record<string, string>): Pick<MatchResultSummary, 'log' | 'mvp'> {
+  const nm = (id?: string) => {
+    if (!id) return undefined;
+    const p = s.players[id];
+    return p ? shortPlayerName(p) : names?.[id] ?? '?';
+  };
+  const code: Partial<Record<string, 'G' | 'P' | 'Y' | 'R' | 'S' | 'I'>> = { goal: 'G', penaltyGoal: 'P', yellow: 'Y', secondYellow: 'R', red: 'R', sub: 'S', injury: 'I' };
+  const log: NonNullable<MatchResultSummary['log']> = [];
+  for (const e of r.events) {
+    const c = code[e.type];
+    if (!c || e.side === undefined) continue;
+    const other = nm(e.otherId);
+    log.push(other ? [e.minute, c, e.side as 0 | 1, nm(e.playerId) ?? '?', other] : [e.minute, c, e.side as 0 | 1, nm(e.playerId) ?? '?']);
+  }
+  const best = [...r.players].sort((a, b) => b.rating - a.rating)[0];
+  return { log, ...(best ? { mvp: { name: nm(best.id) ?? '?', side: best.side as 0 | 1, rating: Math.round(best.rating * 10) / 10 } } : {}) };
+}
+
 /** Aplica el resultado de un partido a la carrera (estadísticas, condición, tarjetas, dinero...). */
 export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Record<string, string>) {
   const rng = rngOf(s);
@@ -626,6 +645,7 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Re
     stats: r.stats,
     ...(r.pens ? { pens: r.pens } : {}),
     ...(r.extraTime ? { et: true } : {}),
+    ...matchLog(s, r, names),
   };
 
   const real = (cid: string) => !!s.clubs[cid];

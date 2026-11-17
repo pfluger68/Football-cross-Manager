@@ -7,6 +7,7 @@ import { useGameState } from '../store/game';
 import { Crest, Help, Modal } from './common';
 import { ScorersCard } from './Scorers';
 import { Bracket } from './Bracket';
+import { useMatchDetail } from './MatchDetail';
 import { clubCompEntries } from '../engine/scorers';
 import type { GameState } from '../engine/career';
 
@@ -182,8 +183,10 @@ function GroupFixtures({ g, cup, group }: { g: GameState; cup: Cup; group: strin
 function MiniFixture({ g, f }: { g: GameState; f: Fixture }) {
   const h = clubInfo(g, f.homeId);
   const a = clubInfo(g, f.awayId);
+  const { openMatch, detail } = useMatchDetail();
   return (
-    <div className="row tiny" style={{ gap: 6, fontWeight: h.isHuman || a.isHuman ? 800 : 400 }}>
+    <div className={`row tiny ${f.result ? 'tap-row' : ''}`} style={{ gap: 6, fontWeight: h.isHuman || a.isHuman ? 800 : 400 }} onClick={() => f.result && openMatch(f.id)}>
+      {detail}
       <span className="grow ellipsis right">{h.short}</span>
       <b style={{ minWidth: 34, textAlign: 'center' }}>{f.result ? `${f.result.homeGoals}-${f.result.awayGoals}` : '–'}</b>
       <span className="grow ellipsis">{a.short}</span>
@@ -201,6 +204,8 @@ function TieCard({ g, tie }: { g: GameState; tie: CupTie }) {
     gb += f.homeId === tie.b ? f.result.homeGoals : f.result.awayGoals;
   }
   const mine = tie.a === g.humanClubId || tie.b === g.humanClubId;
+  const { openMatch, detail } = useMatchDetail();
+  const played = legs.filter((f) => f.result).map((f) => f.id);
   const side = (id: string) => (
     <div className="row" style={{ gap: 6, opacity: tie.winner && tie.winner !== id ? 0.5 : 1 }}>
       <span className="grow" style={{ minWidth: 0 }}><ClubName g={g} id={id} /></span>
@@ -208,7 +213,8 @@ function TieCard({ g, tie }: { g: GameState; tie: CupTie }) {
     </div>
   );
   return (
-    <div className="card" style={{ padding: 10, borderColor: mine ? 'var(--accent)' : undefined }}>
+    <div className={`card ${played.length ? 'tap-row' : ''}`} style={{ padding: 10, borderColor: mine ? 'var(--accent)' : undefined }} onClick={() => played.length && openMatch(played)}>
+      {detail}
       {side(tie.a)}
       {side(tie.b)}
       <div className="row wrap tiny muted" style={{ marginTop: 6, gap: 10 }}>
@@ -219,6 +225,7 @@ function TieCard({ g, tie }: { g: GameState; tie: CupTie }) {
         ))}
         {tie.legs === 2 && legs.some((f) => f.result) && <b>{t('cups.aggregate', { a: ga, b: gb })}</b>}
         {tie.pens && <b className="warn">{t('cups.pens', { a: tie.pens[0], b: tie.pens[1] })}</b>}
+        {played.length > 0 && <span className="good">📋 {t('detail.open')}</span>}
       </div>
     </div>
   );

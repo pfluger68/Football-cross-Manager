@@ -204,6 +204,13 @@ export interface MatchResultSummary {
   pens?: [number, number];
   /** se jugó alargue */
   et?: boolean;
+  /**
+   * Lo que pasó en el partido, en orden: [minuto, tipo, lado (0 local / 1 visitante), jugador, otro]
+   * tipo: G gol (otro = asistencia) · P gol de penal · Y amarilla · R roja · S cambio (jugador entra, otro sale) · I lesión
+   */
+  log?: [number, 'G' | 'P' | 'Y' | 'R' | 'S' | 'I', 0 | 1, string, string?][];
+  /** figura del partido */
+  mvp?: { name: string; side: 0 | 1; rating: number };
 }
 
 export interface TableRow {

@@ -531,3 +531,26 @@ input:focus, select:focus { border-color: var(--accent); }
 .nav-badge { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; margin-left: 4px; border-radius: 99px; background: var(--accent3); color: #1a1205; font-size: 0.62rem; font-weight: 900; }
 .bottom-nav .nav-btn { position: relative; }
 .bottom-nav .nav-badge { position: absolute; top: 4px; right: 18%; margin: 0; }
+
+/* detalle de un partido jugado */
+.md-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin: 6px 0 12px; }
+.md-team { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }
+.md-result { text-align: center; }
+.md-result .display { font-size: 2.2rem; line-height: 1; }
+.md-timeline { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8px 0; }
+.md-ev { display: grid; grid-template-columns: 1fr 40px 1fr; align-items: center; gap: 6px; font-size: 0.8rem; }
+.md-ev .md-side:first-child { text-align: right; }
+.md-ev .md-min { text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.72rem; }
+.md-ev.goal { font-size: 0.86rem; }
+.md-mvp { margin-top: 10px; text-align: center; }
+.md-bar { display: flex; gap: 3px; height: 6px; margin-top: 3px; }
+.md-bar i { display: block; border-radius: 3px; }
+.md-bar i.h { background: var(--accent); }
+.md-bar i.a { background: #a78bfa; margin-left: auto; }
+.br-detail { display: block; width: 100%; padding: 3px 0; border: 0; border-top: 1px solid var(--line); background: rgba(255,255,255,0.03); color: var(--accent); font-size: 0.68rem; font-weight: 700; cursor: pointer; }
+.br-detail:hover { background: rgba(45,212,191,0.12); }
+.md-text { display: inline-flex; flex-direction: column; vertical-align: middle; line-height: 1.2; }
+.md-ev .md-side:first-child .md-text { align-items: flex-end; }
+.md-sub { font-weight: 400; }
+.md-ev .md-side { display: flex; align-items: center; gap: 6px; }
+.md-ev .md-side:first-child { justify-content: flex-end; }

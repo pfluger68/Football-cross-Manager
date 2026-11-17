@@ -909,3 +909,22 @@ describe('pujas al final de la subasta', () => {
     void minIncrement;
   });
 });
+
+describe('detalle de partidos jugados', () => {
+  it('guarda goles, tarjetas, cambios, lesiones y la figura', async () => {
+    const { nextHumanFixture, createMatch, applyResult } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 102 });
+    const f = nextHumanFixture(s)!;
+    const sim = createMatch(s, f, false);
+    sim.runToEnd();
+    applyResult(s, f, sim.result());
+    const r = f.result!;
+    expect(r.log).toBeDefined();
+    const goals = r.log!.filter((x) => x[1] === 'G' || x[1] === 'P').length;
+    expect(goals).toBe(r.homeGoals + r.awayGoals);
+    // los cambios del partido quedan registrados igual que en el motor
+    expect(r.log!.filter((x) => x[1] === 'S').length).toBe(sim.events.filter((e) => e.type === 'sub').length);
+    expect(r.mvp?.name).toBeTruthy();
+    expect(JSON.stringify(r).length).toBeLessThan(4000);
+  });
+});
