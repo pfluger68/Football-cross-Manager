@@ -169,6 +169,36 @@ function defenceValue(p: Player) {
 
 const SHOT_EVENTS = new Set<MatchEventType>(['goal', 'save', 'miss', 'blocked', 'bigChanceMiss', 'woodwork']);
 
+/** Decisión de un mánager durante el partido (para poder rehacerlo igual). */
+export interface MatchCommand {
+  tick: number;
+  kind: 'sub' | 'tactics' | 'swap';
+  side: 0 | 1;
+  a?: string;
+  b?: string;
+  tactics?: Tactics;
+}
+
+/** Vuelve a armar un partido hasta el tick indicado, con las mismas decisiones (es determinista). */
+export function rebuildMatch(recipe: MatchSim['recipe'], commands: MatchCommand[], uptoTick: number): MatchSim {
+  const sim = new MatchSim(recipe.home, recipe.away, recipe.seed, recipe.knockout);
+  let i = 0;
+  const apply = () => {
+    while (i < commands.length && commands[i].tick <= sim.tick) {
+      const c = commands[i++];
+      if (c.kind === 'tactics' && c.tactics) sim.setTactics(c.side, c.tactics);
+      else if (c.kind === 'sub' && c.a && c.b) sim.substitute(c.side, c.a, c.b);
+      else if (c.kind === 'swap') sim.swapSlots(c.side, Number(c.a), Number(c.b));
+    }
+  };
+  while (!sim.finished && sim.tick < uptoTick) {
+    apply();
+    sim.step();
+  }
+  apply();
+  return sim;
+}
+
 export class MatchSim {
   readonly rng: Rng;
   readonly teams: [SimTeam, SimTeam];
@@ -198,7 +228,15 @@ export class MatchSim {
   /** llave de eliminación: goles de la ida a sumar (local, visitante de ESTE partido); si hay empate global, alargue y penales */
   private knockout?: { carry: [number, number] };
 
+  /**
+   * Cómo se armó el partido y las decisiones de los mánagers (con su tick): alcanza para volver a
+   * armarlo igual (por ejemplo, si se recarga la página en medio del partido).
+   */
+  readonly recipe: { home: MatchTeamInput; away: MatchTeamInput; seed: number; knockout?: { carry: [number, number] } };
+  readonly commands: MatchCommand[] = [];
+
   constructor(home: MatchTeamInput, away: MatchTeamInput, seed: number, knockout?: { carry: [number, number] }) {
+    this.recipe = { home: structuredClone(home), away: structuredClone(away), seed, knockout };
     this.knockout = knockout;
     this.rng = new Rng(seed);
     this.teams = [this.buildTeam(home, 0), this.buildTeam(away, 1)];
@@ -1264,6 +1302,7 @@ export class MatchSim {
     out.minutesOut = this.minute;
     team.slots[out.slot] = inn;
     team.subsUsed++;
+    this.commands.push({ tick: this.tick, kind: 'sub', side, a: outId, b: inId });
     if (this.holder === out) this.holder = inn;
     if (this.receiver === out) this.receiver = inn;
     this.push('sub', side, inId, outId);
@@ -1274,12 +1313,14 @@ export class MatchSim {
     const team = this.teams[side];
     const changed = JSON.stringify(team.tactics) !== JSON.stringify(tactics);
     team.tactics = { ...tactics, instructions: [...tactics.instructions] };
+    if (changed) this.commands.push({ tick: this.tick, kind: 'tactics', side, tactics: structuredClone(team.tactics) });
     if (changed && this.tick > 0) this.push('tactics', side);
   }
 
   /** Intercambia los puestos de dos jugadores en cancha. */
   swapSlots(side: 0 | 1, a: number, b: number) {
     const team = this.teams[side];
+    this.commands.push({ tick: this.tick, kind: 'swap', side, a: String(a), b: String(b) });
     const pa = team.slots[a];
     const pb = team.slots[b];
     team.slots[a] = pb;

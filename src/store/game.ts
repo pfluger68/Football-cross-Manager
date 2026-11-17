@@ -9,7 +9,7 @@ import { addFriend, friendId as friendIdOf, officialBusy } from '../engine/frien
 import type { OnlineMatch } from '../net/onlineMatch';
 import { ACADEMY, createAcademyMatch, recordAcademy, type AcademyOutcome } from '../engine/academy';
 import { setLang, t } from '../i18n';
-import { MatchSim } from '../engine/match';
+import { MatchSim, rebuildMatch, type MatchCommand } from '../engine/match';
 import { applyIntlResult, createIntlMatch } from '../engine/national';
 import { checkAchievements } from '../engine/achievements';
 import { applyFriendly, createFriendly, type ChallengeTeam, type FriendlyOpponent } from '../engine/friendly';
@@ -31,6 +31,57 @@ export function devProfile(): string {
   }
 }
 const SAVE_KEY = `fcm-save-v1${devProfile() ? `-${devProfile()}` : ''}`;
+/** Partido en curso (para seguirlo si se recarga la página). */
+const LIVE_KEY = `fcm-live-v1${devProfile() ? `-${devProfile()}` : ''}`;
+/** Ritmo de la transmisión (ticks de partido por segundo real): con la página cerrada el partido sigue. */
+const RESUME_TICKS_PER_SEC = 9;
+
+interface LiveSnapshot {
+  recipe: MatchSim['recipe'];
+  commands: MatchCommand[];
+  tick: number;
+  at: number;
+  liveFixtureId: string | null;
+  intlLiveId: string | null;
+  practice: boolean;
+  friendly: { challenge?: ChallengeTeam } | null;
+  academyRun: { rivalId: string } | null;
+  online: boolean;
+  humanSide: 0 | 1;
+}
+
+/** Guarda el partido en curso (se llama seguido mientras se mira). */
+export function saveLiveSnapshot(shownTick: number) {
+  const st = useGame.getState();
+  const sim = st.live;
+  if (!sim || !st.game) return;
+  const snap: LiveSnapshot = {
+    recipe: sim.recipe,
+    commands: sim.commands,
+    tick: shownTick,
+    at: Date.now(),
+    liveFixtureId: st.liveFixtureId,
+    intlLiveId: st.intlLiveId,
+    practice: st.practice,
+    friendly: st.friendly,
+    academyRun: st.academyRun,
+    online: !!st.online,
+    humanSide: sim.teams[1].input.clubId === st.game.humanClubId ? 1 : 0,
+  };
+  try {
+    localStorage.setItem(LIVE_KEY, JSON.stringify(snap));
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
+function clearLiveSnapshot() {
+  try {
+    localStorage.removeItem(LIVE_KEY);
+  } catch {
+    /* sin almacenamiento */
+  }
+}
 const OFFLINE_KEY = 'fcm-offline';
 const DEV_KEY = 'fcm-dev';
 
@@ -90,6 +141,8 @@ interface Store {
   liveFixtureId: string | null;
   toasts: Toast[];
   load: () => void;
+  /** Retoma el partido que se estaba jugando antes de recargar la página. */
+  resumeLive: () => void;
   start: (o: NewGameOptions) => void;
   /** Modifica el estado del juego y guarda. */
   mutate: (fn: (g: GameState) => void) => void;
@@ -293,8 +346,54 @@ export const useGame = create<Store>((set, get) => ({
       prepare(g);
       lsSet(SAVE_KEY, JSON.stringify(g));
       set({ game: g, rev: get().rev + 1 });
+      get().resumeLive();
     } catch (e) {
       console.error('Partida dañada', e);
+    }
+  },
+
+  resumeLive() {
+    const g = get().game;
+    if (!g || get().live) return;
+    let snap: LiveSnapshot | null = null;
+    try {
+      snap = JSON.parse(lsGet(LIVE_KEY) ?? 'null');
+    } catch {
+      snap = null;
+    }
+    if (!snap) return;
+    clearLiveSnapshot();
+    // muy viejo: ya no se retoma
+    const away = Math.max(0, Date.now() - snap.at);
+    if (away > 3 * 3600_000) return;
+    if (snap.liveFixtureId) {
+      const f = g.fixtures.find((x) => x.id === snap!.liveFixtureId);
+      if (!f || f.result) return;
+      g.liveFixtureId = f.id;
+    }
+    if (snap.intlLiveId) {
+      const f = g.intl?.fixtures.find((x) => x.id === snap!.intlLiveId);
+      if (!f || f.result) return;
+      g.intl!.liveId = f.id;
+    }
+    try {
+      // el partido siguió corriendo mientras la página estaba cerrada
+      const target = snap.tick + Math.floor((away / 1000) * RESUME_TICKS_PER_SEC);
+      const sim = rebuildMatch(snap.recipe, snap.commands, target);
+      // desafío en vivo: el amigo ya no está conectado a este partido, su equipo lo dirige la computadora
+      if (snap.online) sim.teams[(1 - snap.humanSide) as 0 | 1].input.aiControlled = true;
+      set({
+        live: sim,
+        liveFixtureId: snap.liveFixtureId,
+        intlLiveId: snap.intlLiveId,
+        practice: snap.practice,
+        friendly: snap.friendly,
+        academyRun: snap.academyRun,
+        screen: 'match',
+      });
+      get().toast(t('match.resumed'), 'info');
+    } catch (e) {
+      console.error('No se pudo retomar el partido', e);
     }
   },
 
@@ -473,6 +572,7 @@ export const useGame = create<Store>((set, get) => ({
   },
 
   finishLive() {
+    clearLiveSnapshot();
     const { game: g, live, liveFixtureId, practice, intlLiveId } = get();
     if (practice) {
       set({ live: null, practice: false, screen: 'home' });
@@ -545,6 +645,7 @@ export const useGame = create<Store>((set, get) => ({
 
   reset() {
     lsSet(SAVE_KEY, null);
+    clearLiveSnapshot();
     const user = get().user;
     if (user) deleteCloudSave(user.id).catch((e) => console.error(e));
     set({ game: null, screen: 'home', live: null, liveFixtureId: null, rev: get().rev + 1 });

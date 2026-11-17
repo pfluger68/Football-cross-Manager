@@ -958,6 +958,8 @@ export const es = {
     paceGood: '⚡ Tus delanteros son más rápidos que sus defensores: el contraataque y los pases al hueco te favorecen.',
   },
   match: {
+    resumed: '▶ Seguís con el partido que se estaba jugando.',
+    no3d: 'La vista 3D no se pudo cargar en este momento: seguimos en 2D. Probá de nuevo en un rato.',
     replay: 'Repetición',
     others: 'Otros partidos',
     secondHalfIn: 'El segundo tiempo arranca en {n} s.',

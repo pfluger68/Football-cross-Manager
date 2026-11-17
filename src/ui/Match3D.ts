@@ -573,8 +573,13 @@ function animateRig(f: Figure, rg: Rig, touch: Touch | null, side: 1 | -1, dt: n
   b.armR.rotateX(f.armR.rotation.x);
 }
 
-export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClubId: string) {
+export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClubId: string, onLost?: () => void) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
+  // si el celular le quita la placa de video a la página (otra app, poca memoria), se vuelve a armar
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    onLost?.();
+  });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1316,6 +1321,8 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
       }
     });
     renderer.dispose();
+    // libera la placa de video (los navegadores permiten pocas vistas 3D a la vez)
+    renderer.forceContextLoss();
     renderer.domElement.remove();
   }
 

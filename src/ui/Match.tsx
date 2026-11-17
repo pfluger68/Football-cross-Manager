@@ -6,7 +6,7 @@ import { drawKitDisc } from './design';
 import { shortPlayerName } from '../engine/player';
 import type { MatchStats } from '../engine/types';
 import { t, tl } from '../i18n';
-import { useGame } from '../store/game';
+import { saveLiveSnapshot, useGame } from '../store/game';
 import { Bar, Crest, Pos, Seg, Tabs } from './common';
 import { TacticsControls } from './TacticsControls';
 import { Broadcast, type Kick, type Pace, type PitchView } from './broadcast';
@@ -55,6 +55,8 @@ export function MatchScreen() {
   const box3d = useRef<HTMLDivElement>(null);
   const r3d = useRef<Renderer3D | null>(null);
   const [loading3d, setLoading3d] = useState(false);
+  /** se incrementa para volver a armar la vista 3D */
+  const [gl, setGl] = useState(0);
   const tv = useRef<Broadcast | null>(null);
   if (sim && (!tv.current || tv.current.sim !== sim)) tv.current = new Broadcast(sim, controls.get(sim) as OnlineMatch | undefined);
   const [paused, setPaused] = useState(false);
@@ -90,6 +92,7 @@ export function MatchScreen() {
     let raf = 0;
     let last = performance.now();
     let lastUi = 0;
+    let lastSave = 0;
     /**
      * Avanza la transmisión con el tiempo real transcurrido (en pasos cortos, así no se saltea nada).
      * Si saliste de la pestaña o se bloqueó la pantalla, el partido sigue corriendo igual que un
@@ -131,6 +134,11 @@ export function MatchScreen() {
       const view = b.view();
       if (r3d.current) r3d.current.render(view, humanSide);
       else if (canvas.current) draw(canvas.current, view, humanSide, b.fastForward < 0.35);
+      if (ts - lastSave > 2000) {
+        lastSave = ts;
+        // si se recarga la página, el partido sigue desde acá
+        if (!b.shown().done || !sim.finished) saveLiveSnapshot(b.shown().tick);
+      }
       if (ts - lastUi > 150) {
         lastUi = ts;
         // leyenda para el evento importante más reciente que ya se mostró
@@ -170,20 +178,30 @@ export function MatchScreen() {
     let alive = true;
     let r: Renderer3D | null = null;
     setLoading3d(true);
-    import('./Match3D')
+    // se descarga la vista 3D (si falla la conexión, se reintenta una vez)
+    const load = () => import('./Match3D');
+    load()
+      .catch(() => new Promise((ok) => window.setTimeout(ok, 1200)).then(load))
       .then(({ createRenderer3D }) => {
         if (!alive || !box3d.current) return;
-        r = createRenderer3D(box3d.current, sim, game.humanClubId);
+        r = createRenderer3D(box3d.current, sim, game.humanClubId, () => {
+          // se perdió la placa de video: se vuelve a armar la vista 3D
+          if (alive) window.setTimeout(() => setGl((x) => x + 1), 300);
+        });
         r3d.current = r;
       })
-      .catch(() => setMode('2d'))
+      .catch((e) => {
+        console.error('3D no disponible', e);
+        useGame.getState().toast(t('match.no3d'), 'bad');
+        setMode('2d');
+      })
       .finally(() => setLoading3d(false));
     return () => {
       alive = false;
       r3d.current = null;
       r?.dispose();
     };
-  }, [mode, sim, game.humanClubId]);
+  }, [mode, sim, game.humanClubId, gl]);
 
   if (!sim) return null;
   const [home, away] = sim.teams;

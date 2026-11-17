@@ -960,6 +960,8 @@ export const en: Dict = {
     paceGood: '⚡ Your forwards are faster than their defenders: counters and through balls favour you.',
   },
   match: {
+    resumed: '▶ Back to the match that was being played.',
+    no3d: 'The 3D view could not load right now: staying in 2D. Try again in a while.',
     replay: 'Replay',
     others: 'Other matches',
     secondHalfIn: 'Second half starts in {n} s.',

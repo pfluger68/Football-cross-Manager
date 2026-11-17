@@ -213,7 +213,9 @@ export class Broadcast {
   constructor(sim: MatchSim, hooks?: { gate(): number; before(tick: number): void }) {
     this.sim = sim;
     this.hooks = hooks;
-    this.frames.push(this.snapshot(0, false, false));
+    // (puede arrancar con el partido ya empezado, por ejemplo al recargar la página)
+    this.halfResumed = sim.tick > HALF_TICK;
+    this.frames.push(this.snapshot(sim.events.length, false, false));
   }
 
   private snapshot(ev: number, chance: boolean, cut: boolean): Frame {

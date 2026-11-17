@@ -860,3 +860,30 @@ describe('pendientes', () => {
     expect(ids()).not.toContain('rest');
   });
 });
+
+describe('retomar un partido', () => {
+  it('se rearma igual, con los cambios y la táctica que hizo el mánager', async () => {
+    const { rebuildMatch } = await import('../src/engine/match');
+    const { createFriendly } = await import('../src/engine/friendly');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 100 });
+    const sim = createFriendly(s, { kind: 'surprise' }, true);
+    const me = sim.teams[0];
+    while (sim.tick < 1500) {
+      if (sim.tick === 600) sim.setTactics(0, { ...me.tactics, mentality: 2, pressing: 2 });
+      if (sim.tick === 1400) {
+        const out = me.slots.find((x) => x && x.slot > 0)!;
+        const inn = me.bench.find((b) => !b.onPitch)!;
+        sim.substitute(0, out.p.id, inn.p.id);
+      }
+      sim.step();
+    }
+    const copy = rebuildMatch(JSON.parse(JSON.stringify(sim.recipe)), JSON.parse(JSON.stringify(sim.commands)), 1500);
+    expect(copy.tick).toBe(sim.tick);
+    expect(copy.stats).toEqual(sim.stats);
+    expect(copy.events.length).toBe(sim.events.length);
+    sim.runToEnd();
+    copy.runToEnd();
+    expect(copy.result().homeGoals).toBe(sim.result().homeGoals);
+    expect(copy.result().awayGoals).toBe(sim.result().awayGoals);
+  });
+});
