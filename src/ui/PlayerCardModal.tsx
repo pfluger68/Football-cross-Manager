@@ -6,7 +6,7 @@ import { cm } from './OpponentReport';
 import { PositionMap, SkillRadar } from './PlayerVisuals';
 
 /** Ficha de solo lectura (jugadores de mercado o rivales). */
-export function PlayerCardModal({ p, onClose }: { p: Player; onClose: () => void }) {
+export function PlayerCardModal({ p, onClose, children }: { p: Player; onClose: () => void; children?: React.ReactNode }) {
   const ovr = overall(p);
   return (
     <Modal onClose={onClose}>
@@ -24,6 +24,8 @@ export function PlayerCardModal({ p, onClose }: { p: Player; onClose: () => void
         <button className="btn sm" onClick={onClose}>✕</button>
       </div>
       <div className="small muted" style={{ margin: '8px 0' }}>{t('common.value')}: {money(playerValue(p))}</div>
+      {/* la subasta, en vivo, dentro de la ficha */}
+      {children && <div style={{ marginBottom: 12 }}>{children}</div>}
       <div className="grid2" style={{ marginBottom: 14, alignItems: 'center' }}>
         <div className="card flat" style={{ padding: 10, display: 'grid', placeItems: 'center' }}>
           <SkillRadar p={p} />

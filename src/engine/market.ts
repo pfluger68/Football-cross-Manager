@@ -34,8 +34,12 @@ export interface FreeAgent {
   mood: number;
 }
 
-/** si alguien puja, siempre quedan al menos estos segundos para responder */
-export const ANTI_SNIPE_MS = 45_000;
+/**
+ * Pujas al final: si alguien puja cuando quedan menos de 20 s, la subasta queda con 12 s
+ * (tiempo para pensar y responder, pero no demasiado).
+ */
+export const ANTI_SNIPE_WINDOW_MS = 20_000;
+export const ANTI_SNIPE_MS = 12_000;
 
 /**
  * Ritmo del mercado: al llenarse la lista, los 3 primeros terminan a los 2 min, del 4 al 6 a los 3 min y
@@ -118,7 +122,7 @@ export function placeHumanBid(a: Auction, amount: number, money: number, squadSi
   a.leader = 'human';
   a.humanBid = true;
   a.bids++;
-  if (a.endsAt - now < ANTI_SNIPE_MS) a.endsAt = now + ANTI_SNIPE_MS;
+  if (a.endsAt - now < ANTI_SNIPE_WINDOW_MS) a.endsAt = Math.max(a.endsAt, now + ANTI_SNIPE_MS);
   return null;
 }
 
@@ -147,7 +151,7 @@ export function aiReact(rng: Rng, a: Auction, now: number, names: string[]): boo
     a.leader = 'ai';
     a.leaderName = rng.pick(names);
     a.bids++;
-    if (remaining < ANTI_SNIPE_MS) a.endsAt = now + ANTI_SNIPE_MS;
+    if (remaining < ANTI_SNIPE_WINDOW_MS) a.endsAt = Math.max(a.endsAt, now + ANTI_SNIPE_MS);
     return true;
   }
   return false;

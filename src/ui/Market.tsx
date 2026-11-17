@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { humanClub, now, signPlayer, tickAuctions } from '../engine/career';
 import { minIncrement, offerContract, placeHumanBid, type Auction, type FreeAgent } from '../engine/market';
 import { overall, positionLine, type PosLine } from '../engine/player';
+import type { Player } from '../engine/types';
 import { Rng } from '../engine/rng';
 import { duration, money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
@@ -44,7 +45,15 @@ export function Market() {
     />
   );
   const selling = g.auctions.filter((a) => a.sellerIsHuman);
-  const viewed = view ? [...g.auctions.map((a) => a.player), ...g.freeAgents.map((f) => f.player)].find((p) => p.id === view) : null;
+  // la ficha queda abierta aunque la lista cambie (aparecen y terminan subastas)
+  const [kept, setKept] = useState<Player | null>(null);
+  const liveView = view ? [...g.auctions.map((a) => a.player), ...g.freeAgents.map((f) => f.player)].find((p) => p.id === view) : null;
+  const viewed = liveView ?? (view && kept?.id === view ? kept : null);
+  const viewedAuction = view ? g.auctions.find((a) => a.player.id === view && !a.sellerIsHuman) : undefined;
+  const openView = (p: Player) => {
+    setKept(p);
+    setView(p.id);
+  };
 
   return (
     <div>
@@ -74,7 +83,7 @@ export function Market() {
           {buying.length === 0 && <div className="card muted small">{t('market.noneOfLine')}</div>}
           <div className="grid2">
             {buying.map((a) => (
-              <AuctionCard key={a.id} a={a} onView={() => setView(a.player.id)} />
+              <AuctionCard key={a.id} a={a} onView={() => openView(a.player)} />
             ))}
           </div>
         </>
@@ -83,7 +92,7 @@ export function Market() {
         <div className="grid2">
           <div style={{ gridColumn: '1 / -1' }}>{lineFilter}</div>
           {g.freeAgents.filter((fa) => fits(fa.player)).map((fa) => (
-            <FreeAgentCard key={fa.player.id} fa={fa} onView={() => setView(fa.player.id)} />
+            <FreeAgentCard key={fa.player.id} fa={fa} onView={() => openView(fa.player)} />
           ))}
         </div>
       )}
@@ -93,20 +102,30 @@ export function Market() {
           <h3>{t('market.yourListings')}</h3>
           <div className="grid2">
             {selling.map((a) => (
-              <AuctionCard key={a.id} a={a} onView={() => setView(a.player.id)} />
+              <AuctionCard key={a.id} a={a} onView={() => openView(a.player)} />
             ))}
           </div>
         </div>
       )}
-      {viewed && <PlayerCardModal p={viewed} onClose={() => setView(null)} />}
+      {viewed && (
+        <PlayerCardModal p={viewed} onClose={() => setView(null)}>
+          {viewedAuction ? (
+            <AuctionCard a={viewedAuction} inModal />
+          ) : view && kept && !liveView ? (
+            <div className="card flat small">
+              {humanClub(g).playerIds.includes(view) ? `✅ ${t('watch.won', { player: kept.lastName })}` : `⏱️ ${t('market.auctionOver')}`}
+            </div>
+          ) : null}
+        </PlayerCardModal>
+      )}
     </div>
   );
 }
 
-function PlayerHead({ p, onView }: { p: Auction['player']; onView: () => void }) {
+function PlayerHead({ p, onView }: { p: Auction['player']; onView?: () => void }) {
   const ovr = overall(p);
   return (
-    <div className="row" style={{ cursor: 'pointer' }} onClick={onView}>
+    <div className="row" style={{ cursor: onView ? 'pointer' : undefined }} onClick={onView}>
       <Ovr v={ovr} />
       <div className="grow" style={{ minWidth: 0 }}>
         <div className="row" style={{ gap: 6 }}>
@@ -123,7 +142,7 @@ function PlayerHead({ p, onView }: { p: Auction['player']; onView: () => void })
   );
 }
 
-function AuctionCard({ a, onView }: { a: Auction; onView: () => void }) {
+function AuctionCard({ a, onView, inModal }: { a: Auction; onView?: () => void; inModal?: boolean }) {
   const g = useGameState();
   const { mutate, toast } = useGame.getState();
   const club = humanClub(g);
@@ -133,8 +152,8 @@ function AuctionCard({ a, onView }: { a: Auction; onView: () => void }) {
 
   return (
     <div className="card" data-tour="auction" style={{ borderColor: leading ? 'var(--good)' : undefined }}>
-      <PlayerHead p={a.player} onView={onView} />
-      <div className="row between" style={{ marginTop: 12 }}>
+      {!inModal && <PlayerHead p={a.player} onView={onView} />}
+      <div className="row between" style={{ marginTop: inModal ? 0 : 12 }}>
         <div>
           <div className="tiny muted">{a.currentBid ? t('market.currentBid') : t('market.startPrice')}</div>
           <div className="display" style={{ fontSize: '1.5rem', color: 'var(--accent3)' }}>{money(a.currentBid || a.startPrice)}</div>

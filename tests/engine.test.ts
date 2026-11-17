@@ -887,3 +887,25 @@ describe('retomar un partido', () => {
     expect(copy.result().awayGoals).toBe(sim.result().awayGoals);
   });
 });
+
+describe('pujas al final de la subasta', () => {
+  it('con menos de 20 s, una puja deja la subasta en 12 s (no suma de más)', async () => {
+    const { placeHumanBid, minIncrement, ANTI_SNIPE_MS } = await import('../src/engine/market');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 101 });
+    const a = s.auctions.find((x) => !x.sellerIsHuman)!;
+    const t0 = a.endsAt - 5_000;
+    expect(placeHumanBid(a, a.startPrice, 1e9, 20, t0)).toBeNull();
+    expect(a.endsAt).toBe(t0 + ANTI_SNIPE_MS);
+    // con 40 s por delante no cambia el reloj
+    const b = s.auctions.filter((x) => !x.sellerIsHuman)[1];
+    const end = b.endsAt;
+    placeHumanBid(b, b.startPrice, 1e9, 20, end - 40_000);
+    expect(b.endsAt).toBe(end);
+    // con 15 s por delante, la puja no acorta el reloj
+    const c = s.auctions.filter((x) => !x.sellerIsHuman)[2];
+    const endC = c.endsAt;
+    placeHumanBid(c, c.startPrice, 1e9, 20, endC - 15_000);
+    expect(c.endsAt).toBe(endC);
+    void minIncrement;
+  });
+});
