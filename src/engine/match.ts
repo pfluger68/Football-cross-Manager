@@ -589,6 +589,18 @@ export class MatchSim {
 
   /** Avanza un tick (2 segundos de juego). */
   step(): void {
+    this.stepping = true;
+    try {
+      this.stepInner();
+    } finally {
+      this.stepping = false;
+    }
+  }
+
+  /** dentro de un tick: los cambios que hace el propio motor (lesiones, la IA) no son decisiones del mánager */
+  private stepping = false;
+
+  private stepInner(): void {
     if (this.finished) return;
     if (this.tick === HALF_TICK && !this.pausedForHalf) {
       this.pausedForHalf = true;
@@ -1302,7 +1314,7 @@ export class MatchSim {
     out.minutesOut = this.minute;
     team.slots[out.slot] = inn;
     team.subsUsed++;
-    this.commands.push({ tick: this.tick, kind: 'sub', side, a: outId, b: inId });
+    if (!this.stepping) this.commands.push({ tick: this.tick, kind: 'sub', side, a: outId, b: inId });
     if (this.holder === out) this.holder = inn;
     if (this.receiver === out) this.receiver = inn;
     this.push('sub', side, inId, outId);
@@ -1313,14 +1325,14 @@ export class MatchSim {
     const team = this.teams[side];
     const changed = JSON.stringify(team.tactics) !== JSON.stringify(tactics);
     team.tactics = { ...tactics, instructions: [...tactics.instructions] };
-    if (changed) this.commands.push({ tick: this.tick, kind: 'tactics', side, tactics: structuredClone(team.tactics) });
+    if (changed && !this.stepping) this.commands.push({ tick: this.tick, kind: 'tactics', side, tactics: structuredClone(team.tactics) });
     if (changed && this.tick > 0) this.push('tactics', side);
   }
 
   /** Intercambia los puestos de dos jugadores en cancha. */
   swapSlots(side: 0 | 1, a: number, b: number) {
     const team = this.teams[side];
-    this.commands.push({ tick: this.tick, kind: 'swap', side, a: String(a), b: String(b) });
+    if (!this.stepping) this.commands.push({ tick: this.tick, kind: 'swap', side, a: String(a), b: String(b) });
     const pa = team.slots[a];
     const pb = team.slots[b];
     team.slots[a] = pb;
