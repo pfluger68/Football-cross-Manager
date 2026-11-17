@@ -340,6 +340,12 @@ export const en: Dict = {
     started: 'Your match against {rival} has started!',
     allowNotify: 'Notify me even when I am in another app',
   },
+  annul: {
+    title: 'Sorry: your match was played early',
+    text: 'Because of an error on our side, a match could be played before its time. To keep the league fair for everyone, that match will be replayed at the scheduled time, like the rest of the matchday. We already fixed it so it does not happen again.',
+    gift: 'As an apology we give you a rest and a team talk.',
+    ok: 'Got it',
+  },
   agenda: {
     title: 'Today',
     noneToday: 'No matches today. Next one:',

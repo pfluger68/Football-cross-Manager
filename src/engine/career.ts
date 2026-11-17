@@ -107,6 +107,8 @@ export interface GameState {
   /** entrenamientos hechos hoy (se reinicia cada día) */
   trainToday?: number;
   trainDay?: number;
+  /** aviso (con disculpas) de partidos anulados por haberse jugado antes de hora */
+  annulNotice?: { n: number; at: number };
   /** temporada en la que ya se anunciaron los retiros */
   retireSeason?: number;
   farewellSeason?: number;
@@ -188,8 +190,29 @@ export function upgradeFacility(s: GameState, kind: FacilityKind): UpgradeError 
 
 // ------------------------------------------------------------------ helpers
 
+/**
+ * Diferencia entre el reloj del dispositivo y la hora real (la del servidor). Si alguien adelanta
+ * el reloj del celular (a propósito o sin querer), los partidos igual se juegan a la hora pactada.
+ */
+let clockSkew = 0;
+export function setClockSkew(ms: number) {
+  clockSkew = Number.isFinite(ms) ? ms : 0;
+}
+/** Hasta confirmar la hora real, no se juegan ni se habilitan partidos de hora fija. */
+let clockReady = true;
+export function setClockReady(v: boolean) {
+  clockReady = v;
+}
+export function isClockReady() {
+  return clockReady;
+}
+/** Hora real (corregida con la del servidor si el reloj del dispositivo está mal). */
+export function realNow(): number {
+  return Date.now() + clockSkew;
+}
+
 export function now(s: GameState): number {
-  return Date.now() + s.timeOffset;
+  return (s.scheduleMode === 'fixed' ? realNow() : Date.now()) + s.timeOffset;
 }
 
 function rngOf(s: GameState): Rng {
@@ -341,7 +364,7 @@ export function seasonStartFor(t: number, matchHour: number): number {
 
 export function newGame(o: NewGameOptions): GameState {
   const rng = new Rng(o.seed);
-  const t = Date.now();
+  const t = realNow();
   const mode: ScheduleMode = o.scheduleMode ?? 'fixed';
   const matchHour = pickMatchHour(rng);
   const s: GameState = {
@@ -509,7 +532,7 @@ export function matchAvailability(s: GameState): MatchAvailability {
   const f = nextHumanFixture(s);
   if (!f) return 'seasonOver';
   if (fixtureDay(f) > s.day) return 'dayDone';
-  if (s.scheduleMode === 'fixed' && now(s) < f.scheduledAt) return 'waiting';
+  if (s.scheduleMode === 'fixed' && (!clockReady || now(s) < f.scheduledAt)) return 'waiting';
   return 'ready';
 }
 
@@ -911,7 +934,7 @@ export function sync(s: GameState): void {
   refreshMarket(s);
   processYouth(s);
 
-  if (s.scheduleMode === 'fixed') {
+  if (s.scheduleMode === 'fixed' && clockReady) {
     // avanzar días según la hora real
     const targetDay = Math.floor((t - s.seasonStart) / DAY);
     while (s.day < Math.min(targetDay, SEASON_DAYS)) {
@@ -1341,9 +1364,10 @@ export function setScheduleMode(s: GameState, mode: ScheduleMode) {
     s.timeOffset = 0;
     if (!s.matchHour) s.matchHour = pickMatchHour(rng);
     // el día actual de la temporada pasa a ser hoy (o mañana si ya pasó la hora del partido)
-    const today = startOfDay(Date.now());
-    s.seasonStart = (Date.now() < today + s.matchHour * HOUR ? today : today + DAY) - s.day * DAY;
-    s.lastSync = Date.now();
+    const tNow = realNow();
+    const today = startOfDay(tNow);
+    s.seasonStart = (tNow < today + s.matchHour * HOUR ? today : today + DAY) - s.day * DAY;
+    s.lastSync = tNow;
   } else {
     s.seasonStart = startOfDay(now(s)) - s.day * DAY;
   }
@@ -1407,8 +1431,18 @@ export function annulEarlyResults(s: GameState): number {
     f.result = undefined;
     f.shownFrom = undefined;
   }
-  if (bad.length + cupN) addNews(s, 'resultsAnnulled', { n: bad.length + cupN });
-  return bad.length + cupN;
+  const total = bad.length + cupN;
+  if (total) {
+    addNews(s, 'resultsAnnulled', { n: total });
+    // fue un error del juego, no del usuario: se explica y se compensa
+    const mine = early.some((f) => f.homeId === human || f.awayId === human);
+    if (mine) {
+      s.items.rest++;
+      s.items.morale++;
+      s.annulNotice = { n: total, at: t };
+    }
+  }
+  return total;
 }
 
 export function rescheduleFixtures(s: GameState) {

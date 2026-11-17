@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import {
-  applyResult, createMatch, ensureCups, matchInput, squadOverall, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, matchAvailability, annulEarlyResults, SAVE_VERSION, simNames, simulateSiblings, kickoffSiblings, sync,
+  applyResult, createMatch, ensureCups, now, matchInput, squadOverall, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, matchAvailability, annulEarlyResults, SAVE_VERSION, simNames, simulateSiblings, kickoffSiblings, sync,
   type GameState, type NewGameOptions,
 } from '../engine/career';
 import { legacyHeight } from '../engine/player';
@@ -588,6 +588,8 @@ export const useGame = create<Store>((set, get) => ({
     const g = get().game;
     const f = g?.intl?.fixtures.find((x) => x.id === fixtureId);
     if (!g || !f || f.result) return;
+    // también a la hora pactada
+    if (g.scheduleMode === 'fixed' && now(g) < f.scheduledAt) return;
     const sim = createIntlMatch(g, f, countryName);
     g.intl!.liveId = f.id;
     set({ live: sim, intlLiveId: f.id, liveFixtureId: null, practice: false, friendly: null, screen: 'match' });
@@ -649,6 +651,7 @@ export const useGame = create<Store>((set, get) => ({
     if (!g) return;
     const f = nextHumanFixture(g);
     if (!f) return;
+    if (matchAvailability(g) !== 'ready') return;
     ensureValidLineup(g);
     const sim = createMatch(g, f, false);
     sim.runToEnd();

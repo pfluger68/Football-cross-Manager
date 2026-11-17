@@ -338,6 +338,12 @@ export const es = {
     started: '¡Tu partido contra {rival} ya empezó!',
     allowNotify: 'Avisarme aunque esté en otra app',
   },
+  annul: {
+    title: 'Perdón: tu partido se jugó antes de hora',
+    text: 'Por un error nuestro, se pudo jugar un partido antes de su horario. Para que la liga sea justa para todos, ese partido se vuelve a jugar a la hora pactada, como el resto de la fecha. Ya lo corregimos para que no vuelva a pasar.',
+    gift: 'Como disculpa te regalamos un descanso y una charla motivadora.',
+    ok: 'Entendido',
+  },
   agenda: {
     title: 'Hoy',
     noneToday: 'Hoy no tenés partidos. El próximo:',

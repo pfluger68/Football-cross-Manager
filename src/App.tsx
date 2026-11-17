@@ -15,7 +15,9 @@ import { Tour } from './ui/Tour';
 import { usePendingReminder } from './ui/Pending';
 import { useOfferAlerts } from './ui/Contracts';
 import { FarewellModal } from './ui/Legends';
+import { AnnulNotice } from './ui/AnnulNotice';
 import { MatchCountdownBar, useMatchAlerts } from './ui/MatchAlert';
+import { bootClock, syncClock } from './net/clock';
 import { pendingByScreen } from './engine/pending';
 import { useNetLink } from './net/challenges';
 import { AcademyScreen } from './ui/Academy';
@@ -54,11 +56,19 @@ export default function App() {
   const offline = useGame((s) => s.offline);
 
   useEffect(() => {
+    // hora real: hasta confirmarla con el servidor no se juegan partidos de hora fija
+    bootClock();
     useGame.getState().load();
     useGame.getState().initAuth();
+    void syncClock().then(() => {
+      const st = useGame.getState();
+      if (st.game) st.mutate((g) => sync(g));
+    });
+    const clockId = window.setInterval(() => void syncClock(), 10 * 60_000);
     // ¿se abrió un link de desafío?
     const ct = readChallengeFromUrl();
     if (ct) useGame.getState().setPendingChallenge(ct);
+    return () => window.clearInterval(clockId);
   }, []);
 
   // reloj: cada 30 s sincroniza (mejoras, subastas, partidos de hora fija) y, en cuanto
@@ -178,6 +188,7 @@ export default function App() {
       <LiveChallengeModals />
       <SigningModal />
       <FarewellModal />
+      <AnnulNotice />
       <Tour />
       <Toasts />
     </div>
