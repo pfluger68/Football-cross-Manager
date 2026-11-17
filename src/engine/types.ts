@@ -60,6 +60,8 @@ export interface Player {
   contractYears: number;
   /** anunció que se retira al final de la temporada */
   retiring?: boolean;
+  /** lo que hizo en tu club en las temporadas anteriores (para su despedida) */
+  career?: { seasons: number; apps: number; goals: number; assists: number };
   /** negociaciones del día (renovación y ofertas de otros clubes) */
   renewTries?: number;
   renewBlockedDay?: number;

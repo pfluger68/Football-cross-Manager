@@ -7,7 +7,7 @@
  * - Vos también podés ofertar por jugadores de los clubes de tu liga.
  */
 import { addNews, humanClub, localDay, now, removeFromLineup, signPlayer, squadOf, type GameState } from './career';
-import { record } from './finance';
+import { finance, record } from './finance';
 import { fairWage, overall, playerValue } from './player';
 import { Rng } from './rng';
 import { autoLineup } from './tactics';
@@ -28,6 +28,8 @@ export interface TransferOffer {
 export const OFFER_HOURS = 48;
 /** Con menos jugadores que esto, los clubes de la computadora no venden. */
 export const MIN_AI_SQUAD = 18;
+/** Con tu plantel en este número o menos, no llegan ofertas por tus jugadores. */
+export const MIN_SQUAD_SELL = 18;
 
 // ------------------------------------------------------------------ renovaciones
 
@@ -47,8 +49,9 @@ export function renewalDemand(s: GameState, p: Player, years: number): number {
   if (overall(p) > avg + 6) w *= 1.12;
   // los jóvenes piden un poco más por contratos largos, los grandes prefieren cortos
   w *= 1 + (p.age <= 26 ? 0.03 : -0.02) * (years - 1);
-  // nunca menos de lo que gana
-  return Math.max(Math.round(w / 500) * 500, p.wage);
+  // los jóvenes no aceptan cobrar menos; desde los 30 aceptan una rebaja (hasta un 25%)
+  const floor = p.age >= 30 ? p.wage * 0.75 : p.wage;
+  return Math.max(Math.round(w / 500) * 500, Math.round(floor / 500) * 500);
 }
 
 export type RenewResult = 'accepted' | 'rejected' | 'refuses' | 'retiring' | 'tooLong';
@@ -119,7 +122,7 @@ export function offersOf(s: GameState): TransferOffer[] {
 export function maybeTransferOffer(s: GameState, rng: Rng) {
   const club = humanClub(s);
   const list = offersOf(s);
-  if (list.length >= 3 || club.playerIds.length <= 16 || !rng.chance(0.3)) return;
+  if (list.length >= 3 || club.playerIds.length <= MIN_SQUAD_SELL || !rng.chance(0.3)) return;
   const squad = squadOf(s, club.id).filter((p) => !p.retiring && p.injuryDays <= 0 && !list.some((o) => o.playerId === p.id));
   if (!squad.length) return;
   // los del último año de contrato y los mejores son los más buscados
@@ -215,3 +218,66 @@ export function offerLeft(s: GameState, o: TransferOffer): number {
   return Math.max(0, o.expiresAt - now(s));
 }
 
+
+// ------------------------------------------------------------------ despedidas y leyendas
+
+/** Una leyenda del club: un jugador que se retiró en tu equipo. */
+export interface Legend {
+  id: string;
+  name: string;
+  nationality: string;
+  position: Player['position'];
+  shirt: number;
+  age: number;
+  /** temporada en la que se retiró */
+  season: number;
+  seasons: number;
+  apps: number;
+  goals: number;
+  assists: number;
+  ovr: number;
+  /** su rol en el club después de retirarse (lo elegís en la despedida), vale la temporada siguiente */
+  role?: LegendRole;
+}
+
+export type LegendRole = 'coach' | 'youth' | 'ambassador';
+
+/** Al retirarse: queda en las leyendas del club y espera su despedida (elegir su rol). */
+export function retirePlayer(s: GameState, p: Player) {
+  const c = p.career ?? { seasons: 0, apps: 0, goals: 0, assists: 0 };
+  const legend: Legend = {
+    id: p.id, name: `${p.firstName} ${p.lastName}`, nationality: p.nationality, position: p.position, shirt: p.shirt, age: p.age,
+    season: s.season, seasons: c.seasons + 1, apps: c.apps + p.stats.apps, goals: c.goals + p.stats.goals, assists: c.assists + p.stats.assists, ovr: overall(p),
+  };
+  s.legends = [...(s.legends ?? []), legend];
+  s.farewells = [...(s.farewells ?? []), p.id];
+}
+
+/** Rol activo de una leyenda (durante la temporada siguiente a su retiro). */
+export function activeRole(s: GameState, role: LegendRole): Legend | undefined {
+  return (s.legends ?? []).find((l) => l.role === role && s.season === l.season + 1);
+}
+
+/** Elegir el homenaje: ayudante de campo, formador en la Cantera o embajador del club. */
+export function chooseLegendRole(s: GameState, id: string, role: LegendRole) {
+  const l = (s.legends ?? []).find((x) => x.id === id);
+  s.farewells = (s.farewells ?? []).filter((x) => x !== id);
+  if (!l) return;
+  l.role = role;
+  if (role === 'ambassador') {
+    // la hinchada lo quiere: más ánimo, más hinchas y mejores sponsors la temporada que viene
+    const f = finance(s);
+    f.mood = Math.min(100, f.mood + 10);
+    humanClub(s).fans = Math.round(humanClub(s).fans * 1.04);
+    f.prestige = (f.prestige ?? 0) + 0.05;
+  }
+  addNews(s, 'legendRole', { player: l.name, role });
+}
+
+/** Antes del último partido de la temporada: el plantel quiere despedir a los que se retiran. */
+export function farewellMatchDay(s: GameState) {
+  const leaving = squadOf(s, s.humanClubId).filter((p) => p.retiring);
+  if (!leaving.length) return;
+  for (const p of squadOf(s, s.humanClubId)) p.morale = Math.min(100, p.morale + (p.retiring ? 30 : 6));
+  for (const p of leaving) addNews(s, 'farewellMatch', { player: `${p.firstName} ${p.lastName}` });
+}

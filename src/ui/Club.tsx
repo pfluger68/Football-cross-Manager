@@ -1,3 +1,4 @@
+import { LegendsCard } from './Legends';
 import { humanClub, now, squadOf, upgradeFacility, type GameState } from '../engine/career';
 import { canUpgrade, FACILITY_KINDS, MAX_FACILITY_LEVEL, STADIUM_CAPACITY, upgradeCost, upgradeDurationMs } from '../engine/facilities';
 import type { FacilityKind } from '../engine/types';
@@ -47,6 +48,7 @@ export function Club() {
       </div>
       <IdentityCard />
       <VitrinaCard />
+      <LegendsCard />
       <AchievementsCard />
       <div data-tour="facilities">
         <h2 className="section">{t('club.facilities')}</h2>

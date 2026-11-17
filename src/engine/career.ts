@@ -27,7 +27,7 @@ import type { ChallengePlan, Friend } from './friends';
 import { awardTopScorer, clubCompEntries, closeCabinetSeason, type CabinetSeason, type SeasonAward } from './scorers';
 import { CALLUP_DAY, createIntl, INTL_HOUR, intlKindFor, playIntlDay, type IntlState } from './national';
 import { DRILLS, train, type TrainingGain, type TrainingReport } from './training';
-import { announceRetirements, maybeTransferOffer, type TransferOffer } from './contracts';
+import { activeRole, announceRetirements, farewellMatchDay, maybeTransferOffer, retirePlayer, type Legend, type TransferOffer } from './contracts';
 import type { Club, ClubKits, CrestDesign, FacilityKind, Fixture, Lineup, MatchResultSummary, Player, TableRow, Tactics } from './types';
 
 export const HOUR = 3600_000;
@@ -109,6 +109,11 @@ export interface GameState {
   trainDay?: number;
   /** temporada en la que ya se anunciaron los retiros */
   retireSeason?: number;
+  farewellSeason?: number;
+  /** jugadores que se retiraron en tu club */
+  legends?: Legend[];
+  /** despedidas por mostrar (elegir el rol de la leyenda) */
+  farewells?: string[];
   /** pedidos de otros clubes para negociar con tus jugadores */
   transferOffers?: TransferOffer[];
   /** correcciones ya aplicadas a partidas guardadas */
@@ -856,6 +861,11 @@ function newDayTasks(s: GameState, days: number) {
     s.retireSeason = s.season;
     announceRetirements(s, crng);
   }
+  // el día de la última fecha: partido despedida de los que se retiran
+  if (s.day === 25 && s.farewellSeason !== s.season) {
+    s.farewellSeason = s.season;
+    farewellMatchDay(s);
+  }
   saveRng(s, crng);
   for (let i = 0; i < days; i++) {
     for (const club of Object.values(s.clubs)) {
@@ -945,7 +955,8 @@ export function trainSquad(s: GameState, drillId: string, playerIds: string[], r
   const rng = rngOf(s);
   const club = humanClub(s);
   const players = playerIds.map((id) => s.players[id]).filter((p) => p && club.playerIds.includes(p.id));
-  const gains = train(rng, players, drill, trainingBonus(club), reports);
+  // una leyenda como ayudante de campo: +10% en los entrenamientos
+  const gains = train(rng, players, drill, trainingBonus(club) * (activeRole(s, 'coach') ? 1.1 : 1), reports);
   bump(s, 'trainings');
   for (const r of reports) {
     const p = s.players[r.playerId];
@@ -1240,17 +1251,21 @@ export function endSeason(s: GameState) {
       const decline = p.age - 30;
       for (const k of ['pace', 'stamina', 'strength'] as const) p.skills[k] = Math.max(1, p.skills[k] - rng.int(0, decline));
     }
-    p.stats = emptyStats();
-    p.yellowCards = 0;
-    p.suspensionMatches = 0;
-    // retiros anunciados en la temporada
+    // retiros anunciados en la temporada: queda en las leyendas del club
     if (p.retiring) {
+      retirePlayer(s, p);
       addNews(s, 'retired', { player: `${p.firstName} ${p.lastName}`, age: p.age });
       club.playerIds = club.playerIds.filter((id) => id !== p.id);
       removeFromLineup(club, p.id);
       delete s.players[p.id];
       continue;
     }
+    // lo que hizo en el club (para el historial y su despedida)
+    const c = p.career ?? { seasons: 0, apps: 0, goals: 0, assists: 0 };
+    p.career = { seasons: c.seasons + 1, apps: c.apps + p.stats.apps, goals: c.goals + p.stats.goals, assists: c.assists + p.stats.assists };
+    p.stats = emptyStats();
+    p.yellowCards = 0;
+    p.suspensionMatches = 0;
     // contrato vencido: se va libre
     if (p.contractYears <= 0) {
       addNews(s, 'contractExpired', { player: `${p.firstName} ${p.lastName}` });

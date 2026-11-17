@@ -14,6 +14,7 @@ import { LiveChallengeModals } from './ui/LiveChallenge';
 import { Tour } from './ui/Tour';
 import { usePendingReminder } from './ui/Pending';
 import { useOfferAlerts } from './ui/Contracts';
+import { FarewellModal } from './ui/Legends';
 import { pendingByScreen } from './engine/pending';
 import { useNetLink } from './net/challenges';
 import { AcademyScreen } from './ui/Academy';
@@ -172,6 +173,7 @@ export default function App() {
       <ChallengeModal />
       <LiveChallengeModals />
       <SigningModal />
+      <FarewellModal />
       <Tour />
       <Toasts />
     </div>

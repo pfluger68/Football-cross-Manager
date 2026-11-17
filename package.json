@@ -11,6 +11,7 @@
     "test": "vitest run",
     "calibrate": "npx tsx scripts/calibrate.ts",
     "balance": "vite-node scripts/balance.ts",
+    "economy": "vite-node scripts/economy.ts",
     "audit": "vite-node scripts/audit.ts"
   },
   "dependencies": {

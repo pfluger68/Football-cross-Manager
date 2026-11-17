@@ -971,3 +971,28 @@ describe('contratos, retiros y ofertas', () => {
     expect(rival.playerIds).not.toContain(target.id);
   });
 });
+
+describe('despedidas y leyendas', () => {
+  it('el que se retira queda como leyenda, con su historial y el rol que elegís', async () => {
+    const { activeRole, chooseLegendRole } = await import('../src/engine/contracts');
+    const { humanClub, endSeason } = await import('../src/engine/career');
+    const { finance } = await import('../src/engine/finance');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 104 });
+    const p = s.players[humanClub(s).playerIds[5]];
+    p.career = { seasons: 3, apps: 80, goals: 20, assists: 9 };
+    p.stats.apps = 20;
+    p.stats.goals = 4;
+    p.retiring = true;
+    endSeason(s);
+    const l = s.legends!.find((x) => x.id === p.id)!;
+    expect(l.seasons).toBe(4);
+    expect(l.apps).toBe(100);
+    expect(l.goals).toBe(24);
+    expect(s.farewells).toContain(p.id);
+    const mood = finance(s).mood;
+    chooseLegendRole(s, p.id, 'ambassador');
+    expect(s.farewells).not.toContain(p.id);
+    expect(finance(s).mood).toBeGreaterThan(mood);
+    expect(activeRole(s, 'ambassador')?.id).toBe(p.id);
+  });
+});

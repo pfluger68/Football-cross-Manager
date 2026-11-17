@@ -9,7 +9,7 @@ import type { Screen } from '../store/game';
 import { expiringPlayers, offersOf } from './contracts';
 
 export interface Pending {
-  id: 'sponsors' | 'fanEvent' | 'train' | 'rest' | 'lineup' | 'youth' | 'videos' | 'contracts' | 'offers';
+  id: 'sponsors' | 'fanEvent' | 'train' | 'rest' | 'lineup' | 'youth' | 'videos' | 'contracts' | 'offers' | 'squadShort';
   icon: string;
   /** clave i18n y sus datos */
   text: string;
@@ -41,6 +41,9 @@ export function pendingTasks(s: GameState): Pending[] {
   // descansos para los titulares cansados
   const tired = starters.filter((p) => p.condition < 70 && p.injuryDays <= 0).length;
   if (next && tired > 0 && restsLeft(s) > 0) out.push({ id: 'rest', icon: '🔋', text: 'pending.rest', params: { n: tired, r: restsLeft(s) }, screen: 'training', important: true });
+
+  // plantel corto (retiros, contratos vencidos, ventas): conviene sumar jugadores
+  if (club.playerIds.length < 18) out.push({ id: 'squadShort', icon: '👥', text: 'pending.squadShort', params: { n: club.playerIds.length }, screen: 'market', important: club.playerIds.length < 16 });
 
   // ofertas de otros clubes por tus jugadores
   const offers = offersOf(s).length;

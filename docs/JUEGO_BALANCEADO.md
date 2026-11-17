@@ -67,3 +67,16 @@ Se corre con `npm run audit` (200-300 partidos por escenario) y `npm run balance
 Para tener en cuenta: un equipo que no toca su táctica pierde más seguido contra la IA que se adapta
 (34% G · 41% P contra un rival que presiona). Es intencional: el mánager que se adapta gana; cuando no
 mirás el partido, tu equipo también se adapta solo.
+
+## Contratos y economía (chequeo con `npm run economy`)
+
+4 temporadas seguidas con un mánager que **renueva todos los contratos pagando lo que piden** (el caso más caro):
+
+| Escenario | Sueldos por temporada | Ingresos por temporada | Caja tras 4 temporadas | Plantel |
+|---|---|---|---|---|
+| Rechaza todas las ofertas | 176K – 220K | 2,0M – 5,4M | 12,5M – 15,3M | 19 – 22 |
+| Acepta 1 de cada 3 ofertas | 145K – 180K | 1,5M – 5,7M | 11,8M – 15,7M | 15 – 18 |
+
+- Los sueldos son el 4–9% de los ingresos: los contratos **no funden a nadie**.
+- Desde los 30 años los jugadores aceptan rebajas al renovar (hasta 25%): los sueldos no suben sin fin.
+- El riesgo real es quedarse **con pocos jugadores** (retiros + contratos vencidos + ventas): no llegan ofertas con 18 o menos y "Pendientes" avisa con menos de 18.

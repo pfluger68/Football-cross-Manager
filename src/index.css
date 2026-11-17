@@ -554,3 +554,13 @@ input:focus, select:focus { border-color: var(--accent); }
 .md-sub { font-weight: 400; }
 .md-ev .md-side { display: flex; align-items: center; gap: 6px; }
 .md-ev .md-side:first-child { justify-content: flex-end; }
+
+/* despedidas y leyendas */
+.legend-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; margin: 6px 0; }
+.legend-stats div { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 10px; background: var(--bg2); }
+.legend-stats b { font-size: 1.2rem; font-family: Rajdhani, Inter, sans-serif; }
+.legend-stats span { font-size: 0.66rem; color: var(--muted); }
+.legend-role { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); color: var(--text); cursor: pointer; }
+.legend-role.on { border-color: var(--accent3); box-shadow: inset 0 0 0 1px var(--accent3); }
+.shirt-num { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 6px; background: var(--accent3); color: #1a1205; font-weight: 900; font-size: 0.8rem; }
+.farewell h2 { margin: 0; }

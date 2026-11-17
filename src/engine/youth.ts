@@ -6,6 +6,7 @@
  */
 import { addNews, baseQualityForLevel, humanClub, now, signPlayer, type GameState } from './career';
 import { MAX_SQUAD } from './market';
+import { activeRole } from './contracts';
 import { bump } from './achievements';
 import { generateYouth, overall } from './player';
 import { Rng } from './rng';
@@ -48,8 +49,10 @@ export function processYouth(s: GameState) {
   if (t < y.nextAt) return;
   const rng = new Rng(s.rngState);
   const club = humanClub(s);
-  const n = batchSize(club.facilities.youth.level);
-  const q = youthQuality(s);
+  // una leyenda como formador en la Cantera: un juvenil más por camada y un poco mejores
+  const mentor = !!activeRole(s, 'youth');
+  const n = batchSize(club.facilities.youth.level) + (mentor ? 1 : 0);
+  const q = youthQuality(s) + (mentor ? 2 : 0);
   let legend = '';
   for (let i = 0; i < n; i++) {
     const p = generateYouth(rng, q, club.facilities.scouting.level);
