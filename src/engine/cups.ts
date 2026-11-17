@@ -568,3 +568,53 @@ export function enforceCupLocks(s: GameState) {
     s.fixtures = s.fixtures.filter((f) => f.comp !== id);
   }
 }
+
+const KO_ORDER: CupStage[] = ['playoff', 'r32', 'r16', 'qf', 'sf', 'third', 'final'];
+
+/**
+ * Anula partidos de copa (de eliminación) que se jugaron antes de hora: la llave vuelve a quedar
+ * abierta y se quitan las rondas siguientes que ya se habían sorteado (sin partidos jugados).
+ * Devuelve cuántos partidos se anularon.
+ */
+export function annulEarlyCupFixtures(s: GameState, bad: Fixture[]): number {
+  let n = 0;
+  const human = s.humanClubId;
+  for (const f of bad) {
+    const cup = f.comp && f.comp !== 'league' ? s.cups?.[f.comp] : undefined;
+    // sólo eliminación directa (los grupos que ya terminaron no se desarman)
+    if (!cup || !f.tieId || !f.result) continue;
+    for (const sc of f.result.scorers) {
+      const p = s.players[sc.playerId];
+      if (p && p.stats.goals > 0) p.stats.goals--;
+    }
+    f.result = undefined;
+    f.shownFrom = undefined;
+    n++;
+    const tie = cup.ties.find((t) => t.id === f.tieId);
+    if (tie) {
+      tie.winner = undefined;
+      tie.pens = undefined;
+      if (cup.humanOut === tie.stage && (tie.a === human || tie.b === human)) cup.humanOut = undefined;
+    }
+    if (cup.champion && f.stage === 'final') {
+      cup.champion = undefined;
+      cup.runnerUp = undefined;
+    }
+  }
+  // en cada copa: la ronda vuelve a la más temprana con llaves abiertas; las siguientes (sin jugar) se quitan
+  for (const cup of Object.values(s.cups ?? {})) {
+    if (!cup) continue;
+    const open = cup.ties.filter((t) => !t.winner).map((t) => KO_ORDER.indexOf(t.stage)).filter((i) => i >= 0);
+    if (!open.length) continue;
+    const first = Math.min(...open);
+    const later = cup.ties.filter((t) => KO_ORDER.indexOf(t.stage) > first && t.stage !== 'third');
+    const removable = later.filter((t) => !s.fixtures.some((x) => x.tieId === t.id && x.result));
+    if (removable.length) {
+      const ids = new Set(removable.map((t) => t.id));
+      cup.ties = cup.ties.filter((t) => !ids.has(t.id));
+      s.fixtures = s.fixtures.filter((x) => !x.tieId || !ids.has(x.tieId));
+    }
+    if (KO_ORDER.indexOf(cup.stage as CupStage) > first) cup.stage = KO_ORDER[first];
+  }
+  return n;
+}

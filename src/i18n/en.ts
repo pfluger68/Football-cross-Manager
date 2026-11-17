@@ -1119,6 +1119,7 @@ export const en: Dict = {
     },
   },
   news: {
+    resultsAnnulled: '↩️ {n} match(es) played before their time were annulled: they will be played at the scheduled time.',
     farewellMatch: '👋 Last match for {player}: the squad wants a great farewell (morale up).',
     legendRole: '🏛️ {player} is now a club legend.',
     retiringSoon: '👋 {player} ({age}) announced he will retire at the end of the season.',

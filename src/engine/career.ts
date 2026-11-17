@@ -18,7 +18,7 @@ import { Rng } from './rng';
 import { adaptChance, autoLineup, counterTactics, defaultTactics } from './tactics';
 import { scoutReport } from './scouting';
 import { clubInfo, clubQuality, clubSquad, clubTactics, type ExtClub } from './clubs';
-import { afterCupResult, knockoutInfo, createCups, createPromoCup, swapClubInCups, CUP_UNLOCK_LEVEL, cupsUnlocked, enforceCupLocks, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
+import { afterCupResult, annulEarlyCupFixtures, knockoutInfo, createCups, createPromoCup, swapClubInCups, CUP_UNLOCK_LEVEL, cupsUnlocked, enforceCupLocks, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
 import { cupHour } from './schedule';
 import { processYouth, type YouthAcademy } from './youth';
 import { bump, progress, type Progress } from './achievements';
@@ -1340,8 +1340,9 @@ export function setScheduleMode(s: GameState, mode: ScheduleMode) {
   if (mode === 'fixed') {
     s.timeOffset = 0;
     if (!s.matchHour) s.matchHour = pickMatchHour(rng);
-    // el día actual de la temporada pasa a ser hoy (o mañana si ya pasó la hora)
-    s.seasonStart = seasonStartFor(Date.now(), s.matchHour) - s.day * DAY;
+    // el día actual de la temporada pasa a ser hoy (o mañana si ya pasó la hora del partido)
+    const today = startOfDay(Date.now());
+    s.seasonStart = (Date.now() < today + s.matchHour * HOUR ? today : today + DAY) - s.day * DAY;
     s.lastSync = Date.now();
   } else {
     s.seasonStart = startOfDay(now(s)) - s.day * DAY;
@@ -1351,6 +1352,65 @@ export function setScheduleMode(s: GameState, mode: ScheduleMode) {
 }
 
 /** Recalcula el horario de todos los partidos (liga a la hora de la liga, copas a la suya). */
+/**
+ * Partidos de liga con resultado pero cuya hora todavía no llegó: sólo pueden venir del error del
+ * modo pruebas (se jugaban cuando uno quería). Se anulan para que se jueguen a la hora pactada:
+ * la tabla vuelve atrás, se descuentan los goles y, en tu partido, lo que entró por ese partido.
+ */
+export function annulEarlyResults(s: GameState): number {
+  if (s.scheduleMode !== 'fixed') return 0;
+  const t = now(s);
+  const early = s.fixtures.filter((f) => f.result && f.scheduledAt > t + 60_000);
+  if (!early.length) return 0;
+  const bad = early.filter((f) => isLeague(f));
+  const human = s.humanClubId;
+  // copas: la plata de premios de esos días (si era tu partido) y las llaves se abren de nuevo
+  const myCupDays = new Set(early.filter((f) => !isLeague(f) && (f.homeId === human || f.awayId === human)).map((f) => fixtureDay(f)));
+  if (myCupDays.size) {
+    const fin = finance(s);
+    const club = humanClub(s);
+    fin.ledger = fin.ledger.filter((e) => {
+      if (e.season === s.season && myCupDays.has(e.day) && (e.kind === 'prize' || e.kind === 'gate' || e.kind === 'shop')) {
+        club.money -= e.amount;
+        return false;
+      }
+      return true;
+    });
+  }
+  const cupN = annulEarlyCupFixtures(s, early.filter((f) => !isLeague(f)));
+  for (const f of bad) {
+    const r = f.result!;
+    for (const sc of r.scorers) {
+      const p = s.players[sc.playerId];
+      if (p && p.stats.goals > 0) p.stats.goals--;
+    }
+    if (f.homeId === human || f.awayId === human) {
+      const mine = f.homeId === human ? r.homeGoals : r.awayGoals;
+      const theirs = f.homeId === human ? r.awayGoals : r.homeGoals;
+      const pr = progress(s);
+      pr.goals = Math.max(0, pr.goals - mine);
+      if (mine > theirs) pr.wins = Math.max(0, pr.wins - 1);
+      // la taquilla, la tienda y el bono del sponsor de ese partido se devuelven
+      const fin = finance(s);
+      const day = fixtureDay(f);
+      const club = humanClub(s);
+      fin.ledger = fin.ledger.filter((e) => {
+        if (e.season === s.season && e.day === day && (e.kind === 'gate' || e.kind === 'shop' || e.kind === 'sponsorBonus')) {
+          club.money -= e.amount;
+          return false;
+        }
+        return true;
+      });
+      for (const p of squadOf(s, human)) if (p.stats.apps > 0 && club.lineup.starters.includes(p.id)) p.stats.apps--;
+      if (s.lastMatch?.fixtureId === f.id) s.lastMatch = undefined;
+    }
+    f.result = undefined;
+    f.shownFrom = undefined;
+  }
+  if (bad.length + cupN) addNews(s, 'resultsAnnulled', { n: bad.length + cupN });
+  return bad.length + cupN;
+}
+
 export function rescheduleFixtures(s: GameState) {
   for (const f of s.fixtures) {
     const hour = isLeague(f) ? s.matchHour : cupHour(f.comp as CupId);

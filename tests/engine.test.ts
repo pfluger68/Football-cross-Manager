@@ -1019,3 +1019,35 @@ describe('muchas leyendas', () => {
     expect(chooseLegendRole(s, p.id, 'coach')).toBe(true);
   });
 });
+
+describe('partidos jugados antes de hora', () => {
+  it('al volver a la hora fija se anulan y la fecha se juega hoy a las 19', async () => {
+    const { vi } = await import('vitest');
+    const { simulateDay, setScheduleMode, annulEarlyResults, humanClub, table, nextHumanFixture, advanceDay } = await import('../src/engine/career');
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 16, 21, 0));
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 106 });
+    s.matchHour = 19;
+    // se juegan las fechas 1 a 4 normal y la fecha 5 (día 4) "antes de hora", en el modo pruebas
+    for (let d = 0; d < 4; d++) advanceDay(s);
+    const money = humanClub(s).money;
+    simulateDay(s, 4);
+    expect(table(s).every((r) => r.played === 5)).toBe(true);
+    // al otro día a la mañana vuelve al juego normal
+    vi.setSystemTime(new Date(2026, 10, 17, 10, 0));
+    setScheduleMode(s, 'fixed');
+    const n = annulEarlyResults(s);
+    const left = s.fixtures.filter((x) => x.result && x.scheduledAt > Date.now());
+    // 7 de liga (14 equipos) y los de la Copa de Ascenso de ese día
+    expect(left.length).toBe(0);
+    expect(n).toBeGreaterThanOrEqual(7);
+    const promo = s.cups?.promo;
+    if (promo) expect(promo.ties.filter((x) => x.stage === 'r16').every((x) => !x.winner)).toBe(true);
+    expect(table(s).every((r) => r.played === 4)).toBe(true);
+    expect(humanClub(s).money).toBeLessThanOrEqual(money);
+    const f = nextHumanFixture(s)!;
+    expect(new Date(f.scheduledAt).getHours()).toBe(19);
+    expect(new Date(f.scheduledAt).getDate()).toBe(17);
+    vi.useRealTimers();
+  });
+});

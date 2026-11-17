@@ -1117,6 +1117,7 @@ export const es = {
     },
   },
   news: {
+    resultsAnnulled: '↩️ Se anularon {n} partido(s) que se habían jugado antes de hora: se juegan a la hora pactada.',
     farewellMatch: '👋 Último partido de {player}: el plantel quiere despedirlo a lo grande (moral arriba).',
     legendRole: '🏛️ {player} ya es leyenda del club.',
     retiringSoon: '👋 {player} ({age}) anunció que se retira al final de la temporada.',

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import {
-  applyResult, createMatch, ensureCups, matchInput, squadOverall, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, matchAvailability, SAVE_VERSION, simNames, simulateSiblings, kickoffSiblings, sync,
+  applyResult, createMatch, ensureCups, matchInput, squadOverall, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, matchAvailability, annulEarlyResults, SAVE_VERSION, simNames, simulateSiblings, kickoffSiblings, sync,
   type GameState, type NewGameOptions,
 } from '../engine/career';
 import { legacyHeight } from '../engine/player';
@@ -236,6 +236,8 @@ function prepare(g: GameState) {
   ensureCups(g);
   // el horario lo define el juego: hora fija, salvo en modo pruebas
   setScheduleMode(g, isDevMode() ? 'free' : 'fixed');
+  // partidos que se jugaron antes de hora por el error del modo pruebas: se anulan
+  annulEarlyResults(g);
   setLang(g.lang);
   sync(g);
   ensureValidLineup(g);
