@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import {
-  applyResult, createMatch, ensureCups, matchInput, squadOverall, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, SAVE_VERSION, simNames, simulateSiblings, kickoffSiblings, sync,
+  applyResult, createMatch, ensureCups, matchInput, squadOverall, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, matchAvailability, SAVE_VERSION, simNames, simulateSiblings, kickoffSiblings, sync,
   type GameState, type NewGameOptions,
 } from '../engine/career';
 import { legacyHeight } from '../engine/player';
@@ -30,9 +30,17 @@ export function devProfile(): string {
     return '';
   }
 }
-const SAVE_KEY = `fcm-save-v1${devProfile() ? `-${devProfile()}` : ''}`;
+/** El modo pruebas usa su propia partida: nunca toca la partida real (ni la de la nube). */
+const DEV_SUFFIX = (() => {
+  try {
+    return new URLSearchParams(window.location.search).get('modo') === 'pruebas' ? `-pruebas${devProfile() ? `-${devProfile()}` : ''}` : '';
+  } catch {
+    return '';
+  }
+})();
+const SAVE_KEY = `fcm-save-v1${DEV_SUFFIX}`;
 /** Partido en curso (para seguirlo si se recarga la página). */
-const LIVE_KEY = `fcm-live-v1${devProfile() ? `-${devProfile()}` : ''}`;
+const LIVE_KEY = `fcm-live-v1${DEV_SUFFIX}`;
 /** Ritmo de la transmisión (ticks de partido por segundo real): con la página cerrada el partido sigue. */
 const RESUME_TICKS_PER_SEC = 9;
 
@@ -91,10 +99,9 @@ const DEV_KEY = 'fcm-dev';
  */
 export function isDevMode(): boolean {
   try {
-    const q = new URLSearchParams(window.location.search).get('modo');
-    if (q === 'pruebas') localStorage.setItem(DEV_KEY, '1');
-    if (q === 'normal') localStorage.removeItem(DEV_KEY);
-    return localStorage.getItem(DEV_KEY) === '1';
+    // antes quedaba guardado en el celular y pasaba la partida real al horario libre: ya no
+    localStorage.removeItem(DEV_KEY);
+    return new URLSearchParams(window.location.search).get('modo') === 'pruebas';
   } catch {
     return false;
   }
@@ -202,7 +209,7 @@ function persist(g: GameState) {
   saveTimer = window.setTimeout(() => lsSet(SAVE_KEY, JSON.stringify(g)), 150);
   // con sesión iniciada, se sube a la nube unos segundos después del último cambio
   const user = useGame.getState().user;
-  if (user) {
+  if (user && !isDevMode()) {
     g.ownerId = user.id;
     window.clearTimeout(cloudTimer);
     cloudTimer = window.setTimeout(() => void pushCloud(), 4000);
@@ -246,6 +253,8 @@ function accountFrom(u: { id: string; email?: string; user_metadata?: Record<str
 
 /** Al iniciar sesión: se queda con la copia más nueva entre la nube y el dispositivo. */
 async function onSignedIn(user: Account) {
+  // en modo pruebas no se baja ni se pisa la partida de la nube
+  if (isDevMode()) return;
   const st = useGame.getState();
   useGame.setState({ cloudStatus: 'syncing' });
   try {
@@ -500,6 +509,8 @@ export const useGame = create<Store>((set, get) => ({
     if (g.scheduleMode === 'fixed') sync(g);
     const f = nextHumanFixture(g);
     if (!f) return;
+    // los partidos oficiales se juegan a la hora pactada: antes, no
+    if (matchAvailability(g) !== 'ready') return;
     ensureValidLineup(g);
     const sim = createMatch(g, f, true);
     g.liveFixtureId = f.id;
