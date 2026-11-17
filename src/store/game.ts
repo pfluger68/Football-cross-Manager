@@ -290,6 +290,15 @@ function migrate(g: GameState) {
     }
     g.fixes = [...(g.fixes ?? []), 'aiInjuries'];
   }
+  // los contratos ahora vencen: a los que ya estaban en 0 (antes no pasaba nada) se les dan 2 temporadas
+  if (!g.fixes?.includes('contracts')) {
+    for (const id of g.clubs[g.humanClubId]?.playerIds ?? []) {
+      const p = g.players[id];
+      // (al menos una temporada entera de aviso antes de que se venza)
+      if (p && p.contractYears <= 1) p.contractYears = 2;
+    }
+    g.fixes = [...(g.fixes ?? []), 'contracts'];
+  }
 }
 
 let toastId = 0;

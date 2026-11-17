@@ -5,11 +5,13 @@
 import { useState } from 'react';
 import { clubInfo, clubSquad, clubTactics } from '../engine/clubs';
 import { FORMATIONS } from '../engine/formations';
-import { overallAt } from '../engine/player';
+import { overall, overallAt, POSITION_ORDER } from '../engine/player';
+import type { Player } from '../engine/types';
 import { autoLineup } from '../engine/tactics';
 import { t, tl } from '../i18n';
 import { useGameState } from '../store/game';
-import { Modal, ovrColor } from './common';
+import { Modal, ovrColor, Pos } from './common';
+import { BuyBox } from './Contracts';
 import { CrestSvg } from './design';
 import { originLabel } from './Cups';
 import { kitStyle, Pitch } from './Tactics';
@@ -71,6 +73,7 @@ export function TeamSheet({ clubId, onClose }: { clubId: string; onClose: () => 
         </Pitch>
       </div>
       {!club?.isHuman && <div className="tiny muted" style={{ marginTop: 8 }}>{t('teamSheet.note')}</div>}
+      {club && !club.isHuman && <SquadForSale clubId={clubId} squad={squad} />}
     </Modal>
   );
 }
@@ -80,4 +83,30 @@ export function useTeamSheet() {
   const [id, setId] = useState<string | null>(null);
   const sheet = id ? <TeamSheet clubId={id} onClose={() => setId(null)} /> : null;
   return { open: setId, sheet };
+}
+
+/** El plantel de otro club de tu liga: tocando un jugador, le hacés una oferta. */
+function SquadForSale({ clubId, squad }: { clubId: string; squad: Player[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const list = [...squad].sort((a, b) => POSITION_ORDER.indexOf(a.position) - POSITION_ORDER.indexOf(b.position) || overall(b) - overall(a));
+  return (
+    <div style={{ marginTop: 12 }}>
+      <h3 style={{ marginBottom: 4 }}>👥 {t('teamSheet.squad')}</h3>
+      <div className="tiny muted" style={{ marginBottom: 6 }}>{t('teamSheet.buyHint')}</div>
+      <div className="col" style={{ gap: 3 }}>
+        {list.map((p) => (
+          <div key={p.id}>
+            <div className={`list-player ${open === p.id ? 'sel' : ''}`} onClick={() => setOpen(open === p.id ? null : p.id)}>
+              <Pos p={p.position} />
+              <span className="grow ellipsis small" style={{ fontWeight: 600 }}>{p.firstName[0]}. {p.lastName}</span>
+              <span className="tiny muted">{p.age} {t('common.yearsShort')}</span>
+              {p.contractYears <= 1 && <span className="tiny warn" title={t('contracts.lastYear')}>📝1</span>}
+              <span style={{ color: ovrColor(overall(p)), fontWeight: 800 }} className="small">{overall(p)}</span>
+            </div>
+            {open === p.id && <BuyBox clubId={clubId} p={p} />}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }

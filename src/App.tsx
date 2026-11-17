@@ -13,6 +13,7 @@ import { AuctionWatchBar, SigningModal, useAuctionWatch } from './ui/AuctionWatc
 import { LiveChallengeModals } from './ui/LiveChallenge';
 import { Tour } from './ui/Tour';
 import { usePendingReminder } from './ui/Pending';
+import { useOfferAlerts } from './ui/Contracts';
 import { pendingByScreen } from './engine/pending';
 import { useNetLink } from './net/challenges';
 import { AcademyScreen } from './ui/Academy';
@@ -37,6 +38,8 @@ export default function App() {
   useNetLink();
   // recordatorio de pendientes antes de los partidos
   usePendingReminder();
+  // ofertas de otros clubes por tus jugadores
+  useOfferAlerts();
   const game = useGame((s) => s.game);
   const screen = useGame((s) => s.screen);
   const go = useGame((s) => s.go);

@@ -20,6 +20,7 @@ import { RecoveryInfo } from './Recovery';
 import { RoundCard } from './RoundCard';
 import { DayAgenda } from './DayAgenda';
 import { PendingCard } from './Pending';
+import { OffersCard } from './Contracts';
 import { AcademyCard } from './Academy';
 
 export function newsText(n: NewsItem): string {
@@ -83,6 +84,7 @@ export function Home() {
     <div className="col" style={{ gap: 16 }}>
       <DayAgenda selected={sel?.id ?? null} onSelect={select} playId={avail === 'ready' ? f?.id : undefined} onPlay={() => startLive()} />
       <PendingCard />
+      <OffersCard />
       {showHero && (
       <div className="card hero" data-tour="next">
         <div className="row between wrap" style={{ marginBottom: 12 }}>

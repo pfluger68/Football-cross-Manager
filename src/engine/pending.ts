@@ -6,9 +6,10 @@
 import { humanClub, nextHumanFixture, restsLeft, trainingsLeft, videosLeft, type GameState } from './career';
 import { fanEventAvailable, finance, INVESTMENTS, type SponsorSlot } from './finance';
 import type { Screen } from '../store/game';
+import { expiringPlayers, offersOf } from './contracts';
 
 export interface Pending {
-  id: 'sponsors' | 'fanEvent' | 'train' | 'rest' | 'lineup' | 'youth' | 'videos';
+  id: 'sponsors' | 'fanEvent' | 'train' | 'rest' | 'lineup' | 'youth' | 'videos' | 'contracts' | 'offers';
   icon: string;
   /** clave i18n y sus datos */
   text: string;
@@ -40,6 +41,14 @@ export function pendingTasks(s: GameState): Pending[] {
   // descansos para los titulares cansados
   const tired = starters.filter((p) => p.condition < 70 && p.injuryDays <= 0).length;
   if (next && tired > 0 && restsLeft(s) > 0) out.push({ id: 'rest', icon: '🔋', text: 'pending.rest', params: { n: tired, r: restsLeft(s) }, screen: 'training', important: true });
+
+  // ofertas de otros clubes por tus jugadores
+  const offers = offersOf(s).length;
+  if (offers) out.push({ id: 'offers', icon: '💼', text: 'contracts.offersPending', params: { n: offers }, screen: 'home', important: true });
+
+  // contratos que vencen esta temporada (a partir de la mitad, es importante)
+  const exp = expiringPlayers(s).length;
+  if (exp) out.push({ id: 'contracts', icon: '📝', text: 'contracts.expiringPending', params: { n: exp }, screen: 'squad', important: s.day >= 13 });
 
   // entrenamientos que quedan hoy
   const left = trainingsLeft(s);

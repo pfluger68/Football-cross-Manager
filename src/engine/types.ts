@@ -56,7 +56,15 @@ export interface Player {
   suspensionMatches: number;
   yellowCards: number;
   wage: number;
+  /** temporadas de contrato que le quedan (contando la actual): al terminar la temporada en 1, se va libre */
   contractYears: number;
+  /** anunció que se retira al final de la temporada */
+  retiring?: boolean;
+  /** negociaciones del día (renovación y ofertas de otros clubes) */
+  renewTries?: number;
+  renewBlockedDay?: number;
+  bidTries?: number;
+  bidDay?: number;
   /** Estadísticas de temporada */
   stats: PlayerSeasonStats;
   /** Calificaciones de los últimos 5 partidos */

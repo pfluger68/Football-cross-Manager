@@ -928,3 +928,46 @@ describe('detalle de partidos jugados', () => {
     expect(JSON.stringify(r).length).toBeLessThan(4000);
   });
 });
+
+describe('contratos, retiros y ofertas', () => {
+  it('renovar, vencer, retirarse, vender con permiso y comprar a otro club', async () => {
+    const { renewContract, renewalDemand, acceptOffer, maybeTransferOffer, offersOf, offerForPlayer, askingPrice, expiringPlayers } = await import('../src/engine/contracts');
+    const { humanClub, endSeason } = await import('../src/engine/career');
+    const { Rng: R } = await import('../src/engine/rng');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 103 });
+    const club = humanClub(s);
+    const ps = club.playerIds.map((id) => s.players[id]);
+    // renovación pagando lo que pide
+    const a = ps.find((p) => p.age < 29)!;
+    a.contractYears = 1;
+    expect(expiringPlayers(s).some((p) => p.id === a.id)).toBe(true);
+    expect(renewContract(s, a.id, 2, renewalDemand(s, a, 2))).toBe('accepted');
+    expect(a.contractYears).toBe(3);
+    // otro sin renovar: se va libre al terminar la temporada; y un veterano que anunció su retiro
+    const b = ps.find((p) => p.id !== a.id && !club.lineup.starters.includes(p.id))!;
+    b.contractYears = 1;
+    const c = ps.find((p) => p.id !== a.id && p.id !== b.id)!;
+    c.retiring = true;
+    c.contractYears = 3;
+    endSeason(s);
+    expect(humanClub(s).playerIds).not.toContain(b.id);
+    expect(humanClub(s).playerIds).not.toContain(c.id);
+    expect(humanClub(s).playerIds).toContain(a.id);
+    // ofertas por tus jugadores: autorizás y cobrás
+    const rng = new R(5);
+    for (let i = 0; i < 40 && !offersOf(s).length; i++) maybeTransferOffer(s, rng);
+    const o = offersOf(s)[0];
+    expect(o).toBeTruthy();
+    const money = humanClub(s).money;
+    expect(acceptOffer(s, o.id)).toBe(true);
+    expect(humanClub(s).money).toBe(money + o.fee);
+    expect(humanClub(s).playerIds).not.toContain(o.playerId);
+    // comprar a otro club de la liga pagando lo que piden
+    const rival = Object.values(s.clubs).find((x) => !x.isHuman && x.playerIds.length > 18)!;
+    const target = s.players[rival.playerIds[0]];
+    humanClub(s).money = 1e9;
+    expect(offerForPlayer(s, rival.id, target.id, askingPrice(s, rival.id, target))).toBe('accepted');
+    expect(humanClub(s).playerIds).toContain(target.id);
+    expect(rival.playerIds).not.toContain(target.id);
+  });
+});

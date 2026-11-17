@@ -74,6 +74,7 @@ function SquadList() {
               <th style={{ minWidth: 80 }}>{t('common.cond')}</th>
               <th style={{ minWidth: 80 }}>{t('common.morale')}</th>
               <th className="num">{t('squad.avgRating')}</th>
+              <th className="num" title={t('contracts.title')}>📝</th>
             </tr>
           </thead>
           <tbody>
@@ -111,6 +112,9 @@ function Row({ p, starter, listed, onClick }: { p: Player; starter: boolean; lis
       <td><Bar v={p.condition} /></td>
       <td><Bar v={p.morale} color="var(--accent2)" /></td>
       <td className="num">{avg}</td>
+      <td className="num small" style={{ whiteSpace: 'nowrap' }}>
+        {p.retiring ? <span title={t('contracts.retiring')}>👋</span> : <span className={p.contractYears <= 1 ? 'warn' : 'muted'} title={t('contracts.left', { n: p.contractYears })}>{p.contractYears <= 1 ? '⚠️ ' : ''}{p.contractYears}</span>}
+      </td>
     </tr>
   );
 }

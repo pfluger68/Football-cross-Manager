@@ -27,6 +27,7 @@ import type { ChallengePlan, Friend } from './friends';
 import { awardTopScorer, clubCompEntries, closeCabinetSeason, type CabinetSeason, type SeasonAward } from './scorers';
 import { CALLUP_DAY, createIntl, INTL_HOUR, intlKindFor, playIntlDay, type IntlState } from './national';
 import { DRILLS, train, type TrainingGain, type TrainingReport } from './training';
+import { announceRetirements, maybeTransferOffer, type TransferOffer } from './contracts';
 import type { Club, ClubKits, CrestDesign, FacilityKind, Fixture, Lineup, MatchResultSummary, Player, TableRow, Tactics } from './types';
 
 export const HOUR = 3600_000;
@@ -106,6 +107,10 @@ export interface GameState {
   /** entrenamientos hechos hoy (se reinicia cada día) */
   trainToday?: number;
   trainDay?: number;
+  /** temporada en la que ya se anunciaron los retiros */
+  retireSeason?: number;
+  /** pedidos de otros clubes para negociar con tus jugadores */
+  transferOffers?: TransferOffer[];
   /** correcciones ya aplicadas a partidas guardadas */
   fixes?: string[];
   /** descansos usados hoy */
@@ -379,8 +384,16 @@ export function newGame(o: NewGameOptions): GameState {
   refreshMarket(s, true);
   processYouth(s);
   addNews(s, 'welcome', { club: o.clubName, manager: o.managerName });
+  // tu plantel arranca con contratos de 2 a 4 temporadas (que no se vaya medio equipo al primer año)
+  for (const p of squadOf(s, s.humanClubId)) p.contractYears = 2 + (hashId(p.id) % 3);
   if (mode === 'fixed') joinMidSeason(s, t);
   return s;
+}
+
+function hashId(x: string) {
+  let h = 0;
+  for (let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0;
+  return Math.abs(h);
 }
 
 // ------------------------------------------------------------------ calendario mundial
@@ -836,6 +849,14 @@ function recover(s: GameState, hours: number) {
 }
 
 function newDayTasks(s: GameState, days: number) {
+  // ofertas de otros clubes por tus jugadores y, a mitad de temporada, anuncios de retiro
+  const crng = rngOf(s);
+  for (let i = 0; i < days; i++) maybeTransferOffer(s, crng);
+  if (s.day >= 18 && s.retireSeason !== s.season) {
+    s.retireSeason = s.season;
+    announceRetirements(s, crng);
+  }
+  saveRng(s, crng);
   for (let i = 0; i < days; i++) {
     for (const club of Object.values(s.clubs)) {
       for (const pid of club.playerIds) {
@@ -1126,6 +1147,9 @@ export function signPlayer(s: GameState, p: Player) {
   p.stats = emptyStats();
   p.condition = Math.max(p.condition, 80);
   p.morale = 70;
+  // contrato nuevo: al menos 3 temporadas
+  p.contractYears = Math.max(p.contractYears ?? 0, 3);
+  p.retiring = undefined;
   s.players[p.id] = p;
   club.playerIds.push(p.id);
   p.shirt = 0;
@@ -1219,8 +1243,17 @@ export function endSeason(s: GameState) {
     p.stats = emptyStats();
     p.yellowCards = 0;
     p.suspensionMatches = 0;
-    if (p.age >= 35 && rng.chance(0.4 + (p.age - 35) * 0.2)) {
+    // retiros anunciados en la temporada
+    if (p.retiring) {
       addNews(s, 'retired', { player: `${p.firstName} ${p.lastName}`, age: p.age });
+      club.playerIds = club.playerIds.filter((id) => id !== p.id);
+      removeFromLineup(club, p.id);
+      delete s.players[p.id];
+      continue;
+    }
+    // contrato vencido: se va libre
+    if (p.contractYears <= 0) {
+      addNews(s, 'contractExpired', { player: `${p.firstName} ${p.lastName}` });
       club.playerIds = club.playerIds.filter((id) => id !== p.id);
       removeFromLineup(club, p.id);
       delete s.players[p.id];
