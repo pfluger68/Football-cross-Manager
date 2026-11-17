@@ -565,3 +565,10 @@ input:focus, select:focus { border-color: var(--accent); }
 .shirt-num { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 6px; background: var(--accent3); color: #1a1205; font-weight: 900; font-size: 0.8rem; }
 .farewell h2 { margin: 0; }
 .legend-role:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* aviso de tu partido */
+.match-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: linear-gradient(90deg, rgba(45, 212, 191, 0.16), var(--card)); border: 1px solid var(--accent); }
+.match-bar .mb-time { font-weight: 900; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.match-bar.urgent { border-color: var(--accent3); background: linear-gradient(90deg, rgba(255, 176, 32, 0.2), var(--card)); }
+.match-bar.urgent .mb-time { color: var(--accent3); animation: livepulse 1s infinite; }
+.match-bar.started { border-color: var(--danger); background: linear-gradient(90deg, rgba(255, 77, 109, 0.18), var(--card)); }

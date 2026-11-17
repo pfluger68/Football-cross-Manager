@@ -15,6 +15,7 @@ import { Tour } from './ui/Tour';
 import { usePendingReminder } from './ui/Pending';
 import { useOfferAlerts } from './ui/Contracts';
 import { FarewellModal } from './ui/Legends';
+import { MatchCountdownBar, useMatchAlerts } from './ui/MatchAlert';
 import { pendingByScreen } from './engine/pending';
 import { useNetLink } from './net/challenges';
 import { AcademyScreen } from './ui/Academy';
@@ -41,6 +42,8 @@ export default function App() {
   usePendingReminder();
   // ofertas de otros clubes por tus jugadores
   useOfferAlerts();
+  // "tu partido comienza en 10 minutos / en 1 minuto"
+  useMatchAlerts();
   const game = useGame((s) => s.game);
   const screen = useGame((s) => s.screen);
   const go = useGame((s) => s.go);
@@ -158,6 +161,7 @@ export default function App() {
             </button>
           </div>
         </div>
+        <MatchCountdownBar />
         <AuctionWatchBar />
         {body}
       </main>

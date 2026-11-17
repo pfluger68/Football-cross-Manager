@@ -332,6 +332,14 @@ export const en: Dict = {
       ambassador: { name: 'Club ambassador', desc: 'Right now: happier fans, new supporters and better sponsor offers next season.' },
     },
   },
+  matchAlert: {
+    title: 'Your match',
+    in10: 'Your match against {rival} starts in 10 minutes.',
+    in1: 'Your match against {rival} starts in 1 minute!',
+    bar: 'Your match against {rival} is about to start',
+    started: 'Your match against {rival} has started!',
+    allowNotify: 'Notify me even when I am in another app',
+  },
   agenda: {
     title: 'Today',
     noneToday: 'No matches today. Next one:',

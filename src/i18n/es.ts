@@ -330,6 +330,14 @@ export const es = {
       ambassador: { name: 'Embajador del club', desc: 'Ya mismo: la hinchada se pone contenta, llegan hinchas nuevos y los sponsors ofrecen más la temporada que viene.' },
     },
   },
+  matchAlert: {
+    title: 'Tu partido',
+    in10: 'Tu partido contra {rival} comienza en 10 minutos.',
+    in1: '¡Tu partido contra {rival} comienza en 1 minuto!',
+    bar: 'Tu partido contra {rival} está por empezar',
+    started: '¡Tu partido contra {rival} ya empezó!',
+    allowNotify: 'Avisarme aunque esté en otra app',
+  },
   agenda: {
     title: 'Hoy',
     noneToday: 'Hoy no tenés partidos. El próximo:',
