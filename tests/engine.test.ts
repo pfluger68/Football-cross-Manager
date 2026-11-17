@@ -996,3 +996,26 @@ describe('despedidas y leyendas', () => {
     expect(activeRole(s, 'ambassador')?.id).toBe(p.id);
   });
 });
+
+describe('muchas leyendas', () => {
+  it('un lugar por rol cada temporada; el homenaje en el estadio siempre está', async () => {
+    const { chooseLegendRole, retirePlayer, roleTakenBy } = await import('../src/engine/contracts');
+    const { humanClub } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 105 });
+    const ids = humanClub(s).playerIds.slice(0, 5);
+    for (const id of ids) retirePlayer(s, s.players[id]);
+    expect(chooseLegendRole(s, ids[0], 'coach')).toBe(true);
+    expect(chooseLegendRole(s, ids[1], 'coach')).toBe(false); // ya está ocupado este año
+    expect(roleTakenBy(s, s.legends![1], 'coach')?.id).toBe(ids[0]);
+    expect(chooseLegendRole(s, ids[1], 'youth')).toBe(true);
+    expect(chooseLegendRole(s, ids[2], 'ambassador')).toBe(true);
+    expect(chooseLegendRole(s, ids[3], 'tribute')).toBe(true);
+    expect(chooseLegendRole(s, ids[4], 'tribute')).toBe(true);
+    expect(s.farewells).toEqual([]);
+    // la temporada siguiente los lugares se liberan
+    s.season++;
+    const p = s.players[humanClub(s).playerIds[6]];
+    retirePlayer(s, p);
+    expect(chooseLegendRole(s, p.id, 'coach')).toBe(true);
+  });
+});

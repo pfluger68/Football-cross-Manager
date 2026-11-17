@@ -240,7 +240,9 @@ export interface Legend {
   role?: LegendRole;
 }
 
-export type LegendRole = 'coach' | 'youth' | 'ambassador';
+/** Roles del club: hay UN lugar por rol cada temporada. El homenaje en el estadio no tiene límite. */
+export type LegendRole = 'coach' | 'youth' | 'ambassador' | 'tribute';
+export const LIMITED_ROLES: LegendRole[] = ['coach', 'youth', 'ambassador'];
 
 /** Al retirarse: queda en las leyendas del club y espera su despedida (elegir su rol). */
 export function retirePlayer(s: GameState, p: Player) {
@@ -258,12 +260,27 @@ export function activeRole(s: GameState, role: LegendRole): Legend | undefined {
   return (s.legends ?? []).find((l) => l.role === role && s.season === l.season + 1);
 }
 
-/** Elegir el homenaje: ayudante de campo, formador en la Cantera o embajador del club. */
-export function chooseLegendRole(s: GameState, id: string, role: LegendRole) {
+/** ¿Ese rol ya lo tiene otra leyenda que se retiró en la misma temporada? (un lugar por rol) */
+export function roleTakenBy(s: GameState, l: Legend, role: LegendRole): Legend | undefined {
+  if (!LIMITED_ROLES.includes(role)) return undefined;
+  return (s.legends ?? []).find((x) => x.id !== l.id && x.season === l.season && x.role === role);
+}
+
+/** Elegir el homenaje: ayudante de campo, formador, embajador (un lugar cada uno) u homenaje en el estadio. */
+export function chooseLegendRole(s: GameState, id: string, role: LegendRole): boolean {
   const l = (s.legends ?? []).find((x) => x.id === id);
+  if (!l) {
+    s.farewells = (s.farewells ?? []).filter((x) => x !== id);
+    return false;
+  }
+  if (roleTakenBy(s, l, role)) return false;
   s.farewells = (s.farewells ?? []).filter((x) => x !== id);
-  if (!l) return;
   l.role = role;
+  if (role === 'tribute') {
+    // homenaje en el estadio: la hinchada lo ovaciona
+    const f = finance(s);
+    f.mood = Math.min(100, f.mood + 4);
+  }
   if (role === 'ambassador') {
     // la hinchada lo quiere: más ánimo, más hinchas y mejores sponsors la temporada que viene
     const f = finance(s);
@@ -272,6 +289,7 @@ export function chooseLegendRole(s: GameState, id: string, role: LegendRole) {
     f.prestige = (f.prestige ?? 0) + 0.05;
   }
   addNews(s, 'legendRole', { player: l.name, role });
+  return true;
 }
 
 /** Antes del último partido de la temporada: el plantel quiere despedir a los que se retiran. */
