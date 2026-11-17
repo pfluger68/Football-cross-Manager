@@ -1051,3 +1051,31 @@ describe('partidos jugados antes de hora', () => {
     vi.useRealTimers();
   });
 });
+
+describe('el partido arranca a la hora en punto', () => {
+  it('entrás tarde y seguís desde el minuto que va; si no entrás, se termina solo con el mismo arranque', async () => {
+    const { vi } = await import('vitest');
+    const { nextHumanFixture, matchInProgress, sync, ensureKickoff, MATCH_REAL_MS } = await import('../src/engine/career');
+    const { rebuildMatch } = await import('../src/engine/match');
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 17, 10, 0));
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', seed: 107 });
+    const f = nextHumanFixture(s)!;
+    // 2 minutos después de la hora: el partido ya va por el minuto ~33
+    vi.setSystemTime(new Date(f.scheduledAt + 2 * 60_000));
+    sync(s);
+    expect(s.kickoff?.fixtureId).toBe(f.id);
+    const live = matchInProgress(s, f);
+    expect(live.minute).toBeGreaterThan(25);
+    expect(live.minute).toBeLessThan(40);
+    // lo que habría pasado sin entrar (mismo arranque)
+    const expected = rebuildMatch(structuredClone(ensureKickoff(s, f).recipe), [], Infinity);
+    // no entra: a los 5 minutos y medio se termina solo, con el mismo resultado
+    vi.setSystemTime(new Date(f.scheduledAt + MATCH_REAL_MS + 60_000));
+    sync(s);
+    expect(f.result).toBeDefined();
+    expect([f.result!.homeGoals, f.result!.awayGoals]).toEqual(expected.result().score);
+    expect(s.kickoff).toBeUndefined();
+    vi.useRealTimers();
+  });
+});

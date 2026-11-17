@@ -5,7 +5,7 @@
  */
 import { useEffect } from 'react';
 import { clubInfo } from '../engine/clubs';
-import { matchAvailability, nextHumanFixture, now } from '../engine/career';
+import { MATCH_REAL_MS, matchAvailability, nextHumanFixture, now } from '../engine/career';
 import { t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { useTicker } from './hooks';
@@ -88,7 +88,7 @@ export function MatchCountdownBar() {
     <div className={`match-bar ${left <= 60_000 ? 'urgent' : ''} ${left <= 0 ? 'started' : ''}`}>
       <span className="mb-time">{left > 0 ? `⏱️ ${mmss(left)}` : '🔴'}</span>
       <span className="grow small" style={{ minWidth: 0 }}>
-        <b className="ellipsis" style={{ display: 'block' }}>{left > 0 ? t('matchAlert.bar', { rival }) : t('matchAlert.started', { rival })}</b>
+        <b className="ellipsis" style={{ display: 'block' }}>{left > 0 ? t('matchAlert.bar', { rival }) : t('matchAlert.started', { rival, minute: Math.min(90, Math.floor((-left / MATCH_REAL_MS) * 90) + 1) })}</b>
         {canAsk && left > 0 && (
           <button className="link-btn tiny muted" onClick={askNotifyPermission}>🔔 {t('matchAlert.allowNotify')}</button>
         )}

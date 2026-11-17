@@ -3,7 +3,7 @@
  * Qué partidos se juegan hoy y cómo van "ahora": los de los demás se simulan a su hora y se
  * muestran como si se estuvieran jugando (minuto y goles a medida que pasan, en 5 minutos reales).
  */
-import { HOUR, LIVE_SHOW_MS, now, type GameState } from './career';
+import { LIVE_SHOW_MS, MATCH_REAL_MS, now, type GameState } from './career';
 import { fixtureDay } from './cups';
 import type { Fixture } from './types';
 
@@ -33,8 +33,9 @@ export function roundState(s: GameState, f: Fixture, at = now(s)): RoundMatch {
   const base = { f, mine, score: [0, 0] as [number, number], goals: [] as RoundMatch['goals'], minute: 0 };
   if (!r) {
     if (at < f.scheduledAt) return { ...base, status: 'upcoming' };
-    // ya es la hora: los de los demás se están por simular; el tuyo te espera
-    return { ...base, status: mine ? 'waiting' : 'live', autoAt: mine ? f.scheduledAt + 2 * HOUR : undefined };
+    // ya es la hora: los de los demás se están por simular; el tuyo se está jugando (entrá a dirigirlo)
+    const min = Math.min(90, Math.floor(((at - f.scheduledAt) / MATCH_REAL_MS) * 90) + 1);
+    return { ...base, status: mine ? 'waiting' : 'live', minute: mine ? min : 0, autoAt: mine ? f.scheduledAt + MATCH_REAL_MS : undefined };
   }
   const full = r.et ? 120 : 90;
   const elapsed = at - (f.shownFrom ?? f.scheduledAt);

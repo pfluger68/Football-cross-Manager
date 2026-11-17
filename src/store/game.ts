@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import {
-  applyResult, createMatch, ensureCups, now, matchInput, squadOverall, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, matchAvailability, annulEarlyResults, SAVE_VERSION, simNames, simulateSiblings, kickoffSiblings, sync,
+  applyResult, createMatch, ensureCups, now, matchInProgress, matchInput, squadOverall, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, matchAvailability, annulEarlyResults, SAVE_VERSION, simNames, simulateSiblings, kickoffSiblings, sync,
   type GameState, type NewGameOptions,
 } from '../engine/career';
 import { legacyHeight } from '../engine/player';
@@ -245,6 +245,13 @@ async function pushCloud() {
 
 function prepare(g: GameState) {
   g.liveFixtureId = undefined;
+  // si se estaba mirando tu partido (y se recargó la página), se retoma: no se termina solo
+  try {
+    const snap = JSON.parse(lsGet(LIVE_KEY) ?? 'null') as { liveFixtureId?: string; at?: number } | null;
+    if (snap?.liveFixtureId && Date.now() - (snap.at ?? 0) < 3 * 3600_000) g.liveFixtureId = snap.liveFixtureId;
+  } catch {
+    /* sin datos */
+  }
   if (g.intl) g.intl.liveId = undefined;
   migrate(g);
   ensureCups(g);
@@ -399,12 +406,21 @@ export const useGame = create<Store>((set, get) => ({
     }
     if (!snap) return;
     clearLiveSnapshot();
+    // si no se puede retomar, tu partido se termina solo como cualquier otro
+    const giveUp = () => {
+      if (g.liveFixtureId) {
+        g.liveFixtureId = undefined;
+        sync(g);
+        persist(g);
+        set({ rev: get().rev + 1 });
+      }
+    };
     // muy viejo: ya no se retoma
     const away = Math.max(0, Date.now() - snap.at);
-    if (away > 3 * 3600_000) return;
+    if (away > 3 * 3600_000) return giveUp();
     if (snap.liveFixtureId) {
       const f = g.fixtures.find((x) => x.id === snap!.liveFixtureId);
-      if (!f || f.result) return;
+      if (!f || f.result) return giveUp();
       g.liveFixtureId = f.id;
     }
     if (snap.intlLiveId) {
@@ -427,9 +443,12 @@ export const useGame = create<Store>((set, get) => ({
         academyRun: snap.academyRun,
         screen: 'match',
       });
-      get().toast(t('match.resumed'), 'info');
+      // si terminó mientras no estabas, va directo al resultado
+      if (sim.finished) get().finishLive();
+      else get().toast(t('match.resumed'), 'info');
     } catch (e) {
       console.error('No se pudo retomar el partido', e);
+      giveUp();
     }
   },
 
@@ -530,10 +549,15 @@ export const useGame = create<Store>((set, get) => ({
     // los partidos oficiales se juegan a la hora pactada: antes, no
     if (matchAvailability(g) !== 'ready') return;
     ensureValidLineup(g);
-    const sim = createMatch(g, f, true);
+    let sim: MatchSim;
+    if (g.scheduleMode === 'fixed') {
+      // arrancó a las en punto: entrás en el minuto que va (los demás partidos ya se están jugando)
+      sim = matchInProgress(g, f);
+    } else {
+      sim = createMatch(g, f, true);
+      kickoffSiblings(g, f);
+    }
     g.liveFixtureId = f.id;
-    // los demás partidos de tu fecha arrancan junto con el tuyo
-    kickoffSiblings(g, f);
     set({ live: sim, liveFixtureId: f.id, practice: false, friendly: null, screen: 'match' });
   },
 

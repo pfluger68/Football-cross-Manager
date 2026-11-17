@@ -89,7 +89,7 @@ function Row({ m, open, onToggle }: { m: RoundMatch; open: boolean; onToggle: ()
         </div>
       )}
       {m.status === 'waiting' && m.autoAt && (
-        <div className="tiny muted round-goals">{t('round.waiting', { time: new Date(m.autoAt).toLocaleTimeString(g.lang, { hour: '2-digit', minute: '2-digit' }) })}</div>
+        <div className="tiny muted round-goals">{t('round.waiting', { minute: m.minute })}</div>
       )}
     </div>
   );

@@ -8,7 +8,7 @@ import { changeMood, dailySponsorIncome, homeSupport, fansAfterMatch, finance, g
 import { startUpgrade, type UpgradeError } from './facilities';
 import { defaultFacilities, processUpgrades, recoveryIntervalMs, recoveryPerHour, STADIUM_CAPACITY, trainingBonus } from './facilities';
 import { aiReact, AUCTION_NEW_MIN, AUCTION_TIERS_MIN, generateAuctions, generateFreeAgents, settle, type Auction, type FreeAgent } from './market';
-import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
+import { MATCH_TICKS, MatchSim, rebuildMatch, type MatchResult, type MatchTeamInput } from './match';
 import { CLUB_COLORS, randomClubName, shortName } from './names';
 import { crestOf, initialsOf, kitsOf, randomIdentity } from './design';
 import { pickMatchHour } from './schedule';
@@ -107,6 +107,8 @@ export interface GameState {
   /** entrenamientos hechos hoy (se reinicia cada día) */
   trainToday?: number;
   trainDay?: number;
+  /** cómo arrancó tu partido a la hora en punto (para entrar tarde y que siga igual) */
+  kickoff?: { fixtureId: string; recipe: MatchSim['recipe'] };
   /** aviso (con disculpas) de partidos anulados por haberse jugado antes de hora */
   annulNotice?: { n: number; at: number };
   /** temporada en la que ya se anunciaron los retiros */
@@ -803,9 +805,41 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Re
 
 /** Juega con el motor completo un partido (de liga, o de copa con el jugador). */
 export function playFixture(s: GameState, f: Fixture) {
-  const sim = createMatch(s, f, false);
+  // tu partido arrancó a su hora: se termina igual que como venía (mismo arranque)
+  const k = s.kickoff?.fixtureId === f.id ? s.kickoff : undefined;
+  const sim = k ? rebuildMatch(k.recipe, [], Infinity) : createMatch(s, f, false);
   sim.runToEnd();
   applyResult(s, f, sim.result(), simNames(sim));
+  if (k) s.kickoff = undefined;
+}
+
+/** Cuánto dura en tiempo real tu partido (si no lo mirás, se termina solo después de esto). */
+export const MATCH_REAL_MS = 5.5 * 60_000;
+/** Ritmo con el que avanza tu partido mientras no estás (ticks por segundo real). */
+export const MATCH_TICKS_PER_SEC = MATCH_TICKS / (MATCH_REAL_MS / 1000);
+
+/**
+ * A la hora en punto tu partido arranca: se guarda cómo empezó (tu once y tu táctica de ese
+ * momento; si no estás, la computadora lo dirige). Si entrás tarde, lo seguís desde el minuto que va.
+ */
+export function ensureKickoff(s: GameState, f: Fixture) {
+  if (s.kickoff?.fixtureId === f.id) return s.kickoff;
+  ensureValidLineup(s);
+  // si no estás, tu equipo lo dirige la computadora (cambios incluidos) hasta que entres
+  const sim = createMatch(s, f, false);
+  s.kickoff = { fixtureId: f.id, recipe: structuredClone(sim.recipe) };
+  return s.kickoff;
+}
+
+/** Tu partido tal como va ahora (si arrancó a su hora y entrás tarde). */
+export function matchInProgress(s: GameState, f: Fixture): MatchSim {
+  const k = ensureKickoff(s, f);
+  const elapsed = Math.max(0, now(s) - f.scheduledAt);
+  const sim = rebuildMatch(k.recipe, [], Math.floor((elapsed / 1000) * MATCH_TICKS_PER_SEC));
+  // desde que entrás, lo dirigís vos
+  const side = sim.teams[0].input.clubId === s.humanClubId ? 0 : 1;
+  sim.takeControl(side);
+  return sim;
 }
 
 /** Nombres cortos de todos los jugadores de un partido (para el informe). */
@@ -825,7 +859,7 @@ export function simulateDay(s: GameState, day: number, due?: number) {
   // el tuyo espera: lo mirás en vivo o se simula solo 2 horas después
   const mine = (f: Fixture) => f.homeId === human || f.awayId === human;
   const pending = (f: Fixture) =>
-    fixtureDay(f) === day && !f.result && f.id !== s.liveFixtureId && (due === undefined || (mine(f) ? f.scheduledAt + 2 * HOUR < due : f.scheduledAt <= due));
+    fixtureDay(f) === day && !f.result && f.id !== s.liveFixtureId && (due === undefined || (mine(f) ? f.scheduledAt + MATCH_REAL_MS + 30_000 < due : f.scheduledAt <= due));
   // copas entre clubes de la IA (modelo rápido)
   playAiCupFixtures(s, day, pending);
   // liga (todos) y copas del jugador, con el motor completo, en orden de horario
@@ -944,7 +978,10 @@ export function sync(s: GameState): void {
       newDayTasks(s, 1);
       refreshMarket(s);
     }
-    // partidos de hoy vencidos (más de 2 horas tarde)
+    // tu partido arranca a la hora en punto (estés o no)
+    const mineNow = s.fixtures.find((f) => !f.result && fixtureDay(f) === s.day && (f.homeId === s.humanClubId || f.awayId === s.humanClubId) && f.scheduledAt <= t && f.id !== s.liveFixtureId);
+    if (mineNow) ensureKickoff(s, mineNow);
+    // los partidos que ya terminaron (el tuyo, a los 5 minutos y medio si no lo estás mirando)
     simulateDay(s, s.day, t);
     if (s.day >= SEASON_DAYS) endSeason(s);
   }
