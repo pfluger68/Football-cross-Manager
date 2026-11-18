@@ -181,7 +181,8 @@ describe('copas', () => {
     const perDay: Record<number, number> = {};
     for (const f of s.fixtures) if (f.homeId === 'human' || f.awayId === 'human') perDay[f.day!] = (perDay[f.day!] ?? 0) + 1;
     expect(Math.max(...Object.values(perDay))).toBeLessThanOrEqual(2);
-    expect(s.fixtures.every((f) => f.result)).toBe(true);
+    // (la Supercopa de Campeones se juega el último día)
+    expect(s.fixtures.filter((f) => f.comp !== 'super').every((f) => f.result)).toBe(true);
   }, 120_000);
 
   it('clasificación: 1-3 Élite, 4-6 Continental, 1-6 Nacional', async () => {
@@ -443,7 +444,7 @@ describe('goleadores y vitrina', () => {
     s.fixtures = s.fixtures.filter((f) => f.comp === 'league');
     createCups(s);
     for (let d = 0; d < 27; d++) advanceDay(s);
-    for (const f of s.fixtures.filter((x) => x.comp && x.comp !== 'league')) {
+    for (const f of s.fixtures.filter((x) => x.comp && x.comp !== 'league' && x.comp !== 'super')) {
       expect(f.result!.scorers.length).toBe(f.result!.homeGoals + f.result!.awayGoals);
     }
     const comps = (s.seasonAwards ?? []).map((a) => a.comp);
