@@ -46,7 +46,7 @@ export const MAX_VIDEOS_PER_DAY = 5;
 /** Entrenamientos por día (cualquier ejercicio, también Recuperación): el plantel no se entrena sin fin. */
 export const MAX_TRAININGS_PER_DAY = 3;
 /** Descansos que se pueden usar por día (aunque tengas más guardados). */
-export const MAX_RESTS_PER_DAY = 3;
+export const MAX_RESTS_PER_DAY = 5;
 export const SAVE_VERSION = 1;
 
 export type Lang = 'es' | 'en';
@@ -749,6 +749,17 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Re
     if (!real(cid)) continue;
     const played = new Set(r.players.map((x) => x.id));
     for (const p of squadOf(s, cid)) if (!played.has(p.id) && p.morale > 45 && p.injuryDays <= 0) p.morale -= 1;
+    // tu plantel: los que nunca juegan se impacientan y piden minutos (los arqueros suplentes, no)
+    if (cid !== human) continue;
+    for (const p of squadOf(s, cid)) {
+      if (played.has(p.id)) { p.benchStreak = 0; continue; }
+      if (p.injuryDays > 0 || p.suspensionMatches > 0 || p.position === 'GK') continue;
+      p.benchStreak = (p.benchStreak ?? 0) + 1;
+      if (p.benchStreak >= WANTS_MINUTES) {
+        p.morale = Math.max(5, p.morale - 2);
+        if (p.benchStreak % WANTS_MINUTES === 0) addNews(s, 'wantsMinutes', { player: `${p.firstName} ${p.lastName}`, n: p.benchStreak });
+      }
+    }
   }
 
   // taquilla y tienda para el local (en copas, más interés según la fase)
@@ -808,10 +819,61 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Re
   // copas: premios, llaves (global y penales) y sorteos
   afterCupResult(s, f);
   if (f.homeId === human || f.awayId === human) {
+    playReserve(s, f, r);
     s.lastMatch = { fixtureId: f.id, result: r, homeId: f.homeId, awayId: f.awayId, names, pens: f.result.pens };
     const ht = s.clubs[human].lineup.tactics;
     s.lastHumanTactics = { ...ht, instructions: [...ht.instructions] };
   }
+}
+
+/** Partidos oficiales seguidos en el banco tras los que un jugador pide minutos. */
+export const WANTS_MINUTES = 5;
+
+/**
+ * Partido de reserva: después de cada partido oficial tuyo, los que no jugaron (completados
+ * con chicos de la cantera) juegan solos contra la reserva de otro club. Suman experiencia (la mitad que
+ * uno oficial), se cansan algo y pueden lesionarse. No da puntos ni premios.
+ */
+export function playReserve(s: GameState, f: Fixture, r: MatchResult) {
+  const club = humanClub(s);
+  const played = new Set(r.players.map((x) => x.id));
+  const avail = squadOf(s, club.id).filter((p) => !played.has(p.id) && p.injuryDays <= 0 && p.suspensionMatches <= 0);
+  if (avail.length < 4) return;
+  const rng = rngOf(s);
+  // completan chicos de la cantera del club (no ocupan lugar en tu plantel)
+  const kids = generateSquad(new Rng(rng.int(1, 2 ** 31)), baseQualityForLevel(s.leagueLevel) - 9);
+  const team = [...avail, ...kids];
+  const oppName = clubInfo(s, f.homeId === club.id ? f.awayId : f.homeId).name;
+  const oppSquad = generateSquad(new Rng(rng.int(1, 2 ** 31)), baseQualityForLevel(s.leagueLevel) - 7);
+  const oppTactics = defaultTactics('4-4-2');
+  const home: MatchTeamInput = {
+    clubId: club.id, name: club.name, short: club.short, colors: club.colors, squad: team,
+    lineup: autoLineup(team, club.lineup.tactics), aiControlled: true, kits: kitsOf(club), crest: crestOf(club),
+  };
+  const opp = clubInfo(s, f.homeId === club.id ? f.awayId : f.homeId);
+  const away: MatchTeamInput = {
+    clubId: 'reserve_opp', name: oppName, short: opp.short, colors: opp.colors, squad: oppSquad,
+    lineup: autoLineup(oppSquad, oppTactics), aiControlled: true, kits: opp.kits, crest: opp.crest,
+  };
+  const sim = new MatchSim(home, away, rng.int(1, 2 ** 31));
+  sim.runToEnd();
+  const res = sim.result();
+  let grew = 0;
+  const mine = new Set(avail.map((p) => p.id));
+  for (const pr of res.players) {
+    const p = s.players[pr.id];
+    if (!p || pr.side !== 0 || !mine.has(p.id)) continue;
+    // cansa, pero menos que uno oficial
+    p.condition = Math.max(pr.condition, p.condition - 15);
+    if (pr.injured) {
+      p.injuryDays = Math.max(1, Math.round(rng.int(1, 4) * (1 - 0.06 * (club.facilities.medical.level - 1))));
+      addNews(s, 'injury', { player: `${p.firstName} ${p.lastName}`, days: p.injuryDays });
+    }
+    if (matchGrowth(p, pr.minutes, pr.rating, rng, 0.5)) grew++;
+  }
+  saveRng(s, rng);
+  const [a, b] = res.score;
+  addNews(s, 'reserveResult', { opp: oppName, score: `${a}-${b}`, n: grew });
 }
 
 /** Juega con el motor completo un partido (de liga, o de copa con el jugador). */

@@ -45,6 +45,8 @@ export interface Player {
   skills: Skills;
   /** Techo de calidad (1-100). */
   potential: number;
+  /** partidos oficiales seguidos sin jugar estando disponible (pide minutos) */
+  benchStreak?: number;
   /** partidos de práctica (amistosos/Academia) que ya le dieron experiencia hoy */
   practiceDay?: number;
   practiceN?: number;

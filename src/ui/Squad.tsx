@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { humanClub, squadOf } from '../engine/career';
+import { humanClub, squadOf, WANTS_MINUTES } from '../engine/career';
 import { overall, positionLine, POSITION_ORDER } from '../engine/player';
 import type { Player } from '../engine/types';
 import { money, t } from '../i18n';
@@ -78,6 +78,7 @@ function SquadList() {
               <th>★</th>
               <th style={{ minWidth: 80 }}>{t('common.cond')}</th>
               <th style={{ minWidth: 80 }}>{t('common.morale')}</th>
+              <th className="num" title={t('squad.appsHint')}>{t('squad.apps')}</th>
               <th className="num">{t('squad.avgRating')}</th>
               <th className="num" title={t('contracts.title')}>📝</th>
             </tr>
@@ -108,6 +109,7 @@ function Row({ p, starter, listed, onClick }: { p: Player; starter: boolean; lis
           <Rarity p={p} />
           <StatusIcons p={p} />
           {listed && <span title={t('squad.listed')}>🏷️</span>}
+          {(p.benchStreak ?? 0) >= WANTS_MINUTES && <span title={t('squad.wantsMinutes', { n: p.benchStreak ?? 0 })}>😤</span>}
         </div>
       </td>
       <td className="num">{p.age}</td>
@@ -116,6 +118,7 @@ function Row({ p, starter, listed, onClick }: { p: Player; starter: boolean; lis
       <td><Stars ovr={ovr} /></td>
       <td><Bar v={p.condition} /></td>
       <td><Bar v={p.morale} color="var(--accent2)" /></td>
+      <td className={`num ${p.stats.apps === 0 ? 'muted' : ''}`}>{p.stats.apps}</td>
       <td className="num">{avg}</td>
       <td className="num small" style={{ whiteSpace: 'nowrap' }}>
         {p.retiring ? <span title={t('contracts.retiring')}>👋</span> : <span className={p.contractYears <= 1 ? 'warn' : 'muted'} title={t('contracts.left', { n: p.contractYears })}>{p.contractYears <= 1 ? '⚠️ ' : ''}{p.contractYears}</span>}

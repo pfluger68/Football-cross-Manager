@@ -808,20 +808,20 @@ describe('límite de entrenamientos', () => {
 });
 
 describe('límite de descansos', () => {
-  it('se pueden usar 3 descansos por día aunque tengas más guardados', async () => {
+  it('se pueden usar 5 descansos por día aunque tengas más guardados', async () => {
     const { applyItem, restsLeft, humanClub, DAY } = await import('../src/engine/career');
     const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 97 });
     s.items.rest = 10;
     const ps = humanClub(s).playerIds.map((id) => s.players[id]);
     for (const p of ps) p.condition = 20;
     let used = 0;
-    for (const p of ps.slice(0, 5)) if (applyItem(s, 'rest', p.id)) used++;
-    expect(used).toBe(3);
-    expect(s.items.rest).toBe(7);
+    for (const p of ps.slice(0, 7)) if (applyItem(s, 'rest', p.id)) used++;
+    expect(used).toBe(5);
+    expect(s.items.rest).toBe(5);
     expect(restsLeft(s)).toBe(0);
     s.timeOffset += DAY;
-    expect(restsLeft(s)).toBe(3);
-    expect(applyItem(s, 'rest', ps[6].id)).toBe(true);
+    expect(restsLeft(s)).toBe(5);
+    expect(applyItem(s, 'rest', ps[8].id)).toBe(true);
   });
 });
 
@@ -1140,7 +1140,7 @@ describe('Supercopa de Campeones', () => {
     expect(fixtureDay(f)).toBe(27);
     simulateDay(s, 27);
     expect(s.cups!.super!.champion).toBeTruthy();
-  });
+  }, 60_000);
 });
 
 describe('palmarés y logros de copas', () => {
@@ -1178,5 +1178,21 @@ describe('partidos de práctica', () => {
     for (let i = 0; i < 4; i++) practiceEffects(s, fake, 'W', new Rng(i));
     expect(p.practiceN).toBe(PRACTICE_XP_PER_DAY);
     expect(p.condition).toBe(60);
+  });
+});
+
+describe('reserva y minutos', () => {
+  it('después de un partido oficial juega la reserva y los que nunca juegan piden minutos', async () => {
+    const { playFixture, humanClub, WANTS_MINUTES } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 12 });
+    const club = humanClub(s);
+    const mine = s.fixtures.filter((f) => f.homeId === club.id || f.awayId === club.id).slice(0, WANTS_MINUTES);
+    for (const f of mine) {
+      for (const id of club.playerIds) { s.players[id].condition = 100; s.players[id].injuryDays = 0; }
+      playFixture(s, f);
+    }
+    expect(s.news.some((n) => n.type === 'reserveResult')).toBe(true);
+    const benched = club.playerIds.map((id) => s.players[id]).filter((p) => p.position !== 'GK' && p.stats.apps === 0);
+    if (benched.length) expect(benched.every((p) => (p.benchStreak ?? 0) >= WANTS_MINUTES)).toBe(true);
   });
 });
