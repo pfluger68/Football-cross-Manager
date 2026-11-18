@@ -586,3 +586,5 @@ input:focus, select:focus { border-color: var(--accent); }
 .match-bar.urgent { border-color: var(--accent3); background: linear-gradient(90deg, rgba(255, 176, 32, 0.2), var(--card)); }
 .match-bar.urgent .mb-time { color: var(--accent3); animation: livepulse 1s infinite; }
 .match-bar.started { border-color: var(--danger); background: linear-gradient(90deg, rgba(255, 77, 109, 0.18), var(--card)); }
+@keyframes flashring { 0%, 100% { box-shadow: none; } 30%, 70% { box-shadow: 0 0 0 3px var(--accent3), 0 0 24px rgba(255, 176, 32, 0.5); } }
+.flash { animation: flashring 1.6s ease; }

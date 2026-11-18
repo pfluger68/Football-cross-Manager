@@ -62,7 +62,7 @@ export function OffersCard() {
   const list = offersOf(g);
   if (!list.length) return null;
   return (
-    <div className="card offers-card">
+    <div className="card offers-card" data-tour="offers">
       <div className="card-title">
         <h3>💼 {t('contracts.offersTitle')}</h3>
         <span className="chip">{list.length}</span>

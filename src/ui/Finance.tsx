@@ -228,7 +228,7 @@ function InvestCard() {
   const g = useGameState();
   const { mutate, toast } = useGame.getState();
   return (
-    <div className="card">
+    <div className="card" data-tour="fan-event">
       <h3 style={{ marginBottom: 8 }}>📈 {t('invest.title')}</h3>
       <div className="col" style={{ gap: 10 }}>
         {(['marketing', 'fanEvent'] as InvestmentKind[]).map((k) => {

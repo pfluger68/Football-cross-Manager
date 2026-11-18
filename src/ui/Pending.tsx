@@ -12,6 +12,25 @@ export function PendingCard() {
   const g = useGameState();
   const go = useGame((s) => s.go);
   const list = pendingTasks(g);
+  // lleva a la pantalla y a la parte exacta (y la ilumina un momento)
+  const goTo = (screen: Parameters<typeof go>[0], anchor?: string) => {
+    if (useGame.getState().screen !== screen) go(screen);
+    if (!anchor) return;
+    let tries = 0;
+    const find = () => {
+      const el = document.querySelector<HTMLElement>(`[data-tour="${anchor}"]`);
+      if (!el) {
+        if (tries++ < 15) window.setTimeout(find, 100);
+        return;
+      }
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('flash');
+      void el.offsetWidth;
+      el.classList.add('flash');
+      window.setTimeout(() => el.classList.remove('flash'), 1800);
+    };
+    window.setTimeout(find, 80);
+  };
   if (!list.length) return null;
   return (
     <div className="card pending-card" data-tour="pending">
@@ -21,7 +40,7 @@ export function PendingCard() {
       </div>
       <div className="col" style={{ gap: 6 }}>
         {list.map((p) => (
-          <button key={p.id} className={`pending-row ${p.important ? 'imp' : ''}`} onClick={() => go(p.screen)}>
+          <button key={p.id} className={`pending-row ${p.important ? 'imp' : ''}`} onClick={() => goTo(p.screen, p.anchor)}>
             <span className="pending-ico">{p.icon}</span>
             <span className="grow small" style={{ textAlign: 'left' }}>{t(p.text, p.params)}</span>
             <span className="tiny muted">{t('pending.go')} →</span>

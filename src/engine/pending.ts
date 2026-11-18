@@ -15,6 +15,8 @@ export interface Pending {
   text: string;
   params?: Record<string, string | number>;
   screen: Screen;
+  /** parte de la pantalla a la que lleva (data-tour) */
+  anchor?: string;
   /** importante: se recuerda antes del partido */
   important: boolean;
 }
@@ -27,11 +29,11 @@ export function pendingTasks(s: GameState): Pending[] {
 
   // sponsors sin firmar (con ofertas esperando)
   const empty = (['main', 'stadium', 'kit'] as SponsorSlot[]).filter((sl) => !f.sponsors[sl] && f.offers.some((o) => o.slot === sl));
-  if (empty.length) out.push({ id: 'sponsors', icon: '🤝', text: 'pending.sponsors', params: { n: empty.length }, screen: 'finance', important: true });
+  if (empty.length) out.push({ id: 'sponsors', icon: '🤝', text: 'pending.sponsors', params: { n: empty.length }, screen: 'finance', anchor: 'sponsors', important: true });
 
   // evento con la hinchada (firma de autógrafos) antes del próximo partido
   const cost = INVESTMENTS.fanEvent.cost * s.leagueLevel;
-  if (next && fanEventAvailable(s) && club.money >= cost * 2) out.push({ id: 'fanEvent', icon: '✍️', text: 'pending.fanEvent', screen: 'finance', important: true });
+  if (next && fanEventAvailable(s) && club.money >= cost * 2) out.push({ id: 'fanEvent', icon: '✍️', text: 'pending.fanEvent', screen: 'finance', anchor: 'fan-event', important: true });
 
   // el once: lesionados o suspendidos
   const starters = club.lineup.starters.map((id) => s.players[id]).filter(Boolean);
@@ -47,11 +49,11 @@ export function pendingTasks(s: GameState): Pending[] {
 
   // ofertas de otros clubes por tus jugadores
   const offers = offersOf(s).length;
-  if (offers) out.push({ id: 'offers', icon: '💼', text: 'contracts.offersPending', params: { n: offers }, screen: 'home', important: true });
+  if (offers) out.push({ id: 'offers', icon: '💼', text: 'contracts.offersPending', params: { n: offers }, screen: 'home', anchor: 'offers', important: true });
 
   // contratos que vencen esta temporada (a partir de la mitad, es importante)
   const exp = expiringPlayers(s).length;
-  if (exp) out.push({ id: 'contracts', icon: '📝', text: 'contracts.expiringPending', params: { n: exp }, screen: 'squad', important: s.day >= 13 });
+  if (exp) out.push({ id: 'contracts', icon: '📝', text: 'contracts.expiringPending', params: { n: exp }, screen: 'squad', anchor: 'squad-table', important: s.day >= 13 });
 
   // entrenamientos que quedan hoy
   const left = trainingsLeft(s);
@@ -59,11 +61,11 @@ export function pendingTasks(s: GameState): Pending[] {
 
   // juveniles esperando decisión
   const youth = s.youth?.candidates.length ?? 0;
-  if (youth > 0) out.push({ id: 'youth', icon: '🌱', text: 'pending.youth', params: { n: youth }, screen: 'squad', important: false });
+  if (youth > 0) out.push({ id: 'youth', icon: '🌱', text: 'pending.youth', params: { n: youth }, screen: 'squad', anchor: 'squad-switch', important: false });
 
   // videos para ganar recursos
   const v = videosLeft(s);
-  if (v > 0) out.push({ id: 'videos', icon: '🎁', text: 'pending.videos', params: { n: v }, screen: 'club', important: false });
+  if (v > 0) out.push({ id: 'videos', icon: '🎁', text: 'pending.videos', params: { n: v }, screen: 'club', anchor: 'resources', important: false });
 
   return out;
 }
