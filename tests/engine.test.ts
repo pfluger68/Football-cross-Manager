@@ -1160,3 +1160,23 @@ describe('palmarés y logros de copas', () => {
     expect(got).toEqual(expect.arrayContaining(['double', 'treble', 'perfectSeason']));
   });
 });
+
+describe('partidos de práctica', () => {
+  it('el once alternativo deja descansar a los titulares y la experiencia tiene tope diario', async () => {
+    const { rotationLineup, practiceEffects, PRACTICE_XP_PER_DAY } = await import('../src/engine/friendly');
+    const { humanClub } = await import('../src/engine/career');
+    const { Rng } = await import('../src/engine/rng');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 5 });
+    const club = humanClub(s);
+    const xi = rotationLineup(s, club.lineup.tactics);
+    expect(xi.starters.length).toBe(11);
+    const reused = xi.starters.filter((id) => club.lineup.starters.includes(id)).length;
+    // sólo se repiten titulares si no alcanzan los suplentes (y quizás el arquero)
+    expect(reused).toBeLessThanOrEqual(Math.max(1, 11 - (club.playerIds.length - 11)));
+    const p = s.players[club.playerIds[0]];
+    const fake = { players: [{ id: p.id, side: 0, rating: 7, goals: 0, assists: 0, condition: 60, yellow: 0, red: false, injured: false, minutes: 90 }] } as never;
+    for (let i = 0; i < 4; i++) practiceEffects(s, fake, 'W', new Rng(i));
+    expect(p.practiceN).toBe(PRACTICE_XP_PER_DAY);
+    expect(p.condition).toBe(60);
+  });
+});

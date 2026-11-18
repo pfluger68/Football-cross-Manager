@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { humanClub, rewardVideo, squadOf, applyItem, videosLeft, MAX_RESTS_PER_DAY, restsLeft, restsUsedToday, type ItemKind } from '../engine/career';
+import { humanClub, rewardVideo, squadOf, applyItem, videosLeft, MAX_RESTS_PER_DAY, MAX_VIDEOS_PER_DAY, restsLeft, restsUsedToday, type ItemKind } from '../engine/career';
 import { overall } from '../engine/player';
 import { t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
@@ -16,10 +16,9 @@ export function Resources() {
   const { mutate, toast } = useGame.getState();
   const [ad, setAd] = useState<ItemKind | null>(null);
   const [using, setUsing] = useState<ItemKind | null>(null);
-  const left = videosLeft(g);
 
   const watch = (k: ItemKind) => {
-    if (left <= 0) {
+    if (videosLeft(g, k) <= 0) {
       toast(t('items.noVideos'), 'bad');
       return;
     }
@@ -36,7 +35,7 @@ export function Resources() {
     <div className="card" data-tour="resources">
       <div className="card-title">
         <h3>{t('items.title')}</h3>
-        <span className="tiny muted">{t('items.videosLeft', { n: left })}</span>
+        <span className="tiny muted">{t('items.videosPerKind', { n: MAX_VIDEOS_PER_DAY })}</span>
       </div>
       <div className="grid3">
         {KINDS.map(({ k, icon }) => (
@@ -58,7 +57,7 @@ export function Resources() {
             )}
             <div className="row" style={{ marginTop: 10 }}>
               <button className="btn sm grow" disabled={g.items[k] <= 0 || (k === 'rest' && !restsLeft(g))} onClick={() => setUsing(k)}>{t('items.use')}</button>
-              <button className="btn sm accent grow" disabled={left <= 0} onClick={() => watch(k)}>▶ {t('items.watchVideo')}</button>
+              <button className="btn sm accent grow" disabled={videosLeft(g, k) <= 0} onClick={() => watch(k)}>▶ {t('items.watchVideo')} ({videosLeft(g, k)})</button>
             </div>
           </div>
         ))}

@@ -7,9 +7,10 @@ import { humanClub, nextHumanFixture, restsLeft, trainingsLeft, videosLeft, type
 import { fanEventAvailable, finance, INVESTMENTS, type SponsorSlot } from './finance';
 import type { Screen } from '../store/game';
 import { expiringPlayers, offersOf } from './contracts';
+import { benchProspects } from './friendly';
 
 export interface Pending {
-  id: 'sponsors' | 'fanEvent' | 'train' | 'rest' | 'lineup' | 'youth' | 'videos' | 'contracts' | 'offers' | 'squadShort';
+  id: 'sponsors' | 'fanEvent' | 'train' | 'rest' | 'lineup' | 'youth' | 'videos' | 'contracts' | 'offers' | 'squadShort' | 'rotate';
   icon: string;
   /** clave i18n y sus datos */
   text: string;
@@ -57,6 +58,10 @@ export function pendingTasks(s: GameState): Pending[] {
   const exp = expiringPlayers(s).length;
   if (exp) out.push({ id: 'contracts', icon: '📝', text: 'contracts.expiringPending', params: { n: exp }, screen: 'squad', anchor: 'squad-table', important: s.day >= 13 });
 
+  // promesas en el banco: conviene darles rodaje en amistosos o la Academia con el once alternativo
+  const prospects = benchProspects(s).length;
+  if (prospects > 0 && !s.rotatePractice) out.push({ id: 'rotate', icon: '🔄', text: 'pending.rotate', params: { n: prospects }, screen: 'home', anchor: 'friends', important: false });
+
   // entrenamientos que quedan hoy
   const left = trainingsLeft(s);
   if (left > 0) out.push({ id: 'train', icon: '🏋️', text: 'pending.train', params: { n: left }, screen: 'training', important: false });
@@ -75,6 +80,6 @@ export function pendingTasks(s: GameState): Pending[] {
 /** Cuántos pendientes hay por pantalla (para el numerito del menú). */
 export function pendingByScreen(s: GameState): Partial<Record<Screen, number>> {
   const m: Partial<Record<Screen, number>> = {};
-  for (const p of pendingTasks(s)) if (p.id !== 'videos') m[p.screen] = (m[p.screen] ?? 0) + 1;
+  for (const p of pendingTasks(s)) if (p.id !== 'videos' && p.id !== 'rotate') m[p.screen] = (m[p.screen] ?? 0) + 1;
   return m;
 }

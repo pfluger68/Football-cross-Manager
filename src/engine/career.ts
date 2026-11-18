@@ -104,6 +104,10 @@ export interface GameState {
   items: Record<ItemKind, number>;
   videosToday: number;
   videosDay: number;
+  /** videos vistos hoy de cada tipo */
+  videosKind?: Partial<Record<ItemKind, number>>;
+  /** amistosos y Academia con el once alternativo (suplentes y juveniles) */
+  rotatePractice?: boolean;
   /** entrenamientos hechos hoy (se reinicia cada día) */
   trainToday?: number;
   trainDay?: number;
@@ -1091,16 +1095,24 @@ export function rewardVideo(s: GameState, kind: ItemKind): boolean {
   if (s.videosDay !== today) {
     s.videosDay = today;
     s.videosToday = 0;
+    s.videosKind = {};
   }
-  if (s.videosToday >= MAX_VIDEOS_PER_DAY) return false;
+  const k = s.videosKind ?? (s.videosKind = {});
+  if ((k[kind] ?? 0) >= MAX_VIDEOS_PER_DAY) return false;
+  k[kind] = (k[kind] ?? 0) + 1;
   s.videosToday++;
   s.items[kind]++;
   return true;
 }
 
-export function videosLeft(s: GameState): number {
+const ITEM_KINDS: ItemKind[] = ['rest', 'morale', 'medic'];
+
+/** Videos que quedan hoy: de un tipo (5 por tipo), o en total si no se indica. */
+export function videosLeft(s: GameState, kind?: ItemKind): number {
   const today = localDay(now(s));
-  return s.videosDay !== today ? MAX_VIDEOS_PER_DAY : MAX_VIDEOS_PER_DAY - s.videosToday;
+  const used = (k: ItemKind) => (s.videosDay !== today ? 0 : s.videosKind?.[k] ?? 0);
+  if (kind) return Math.max(0, MAX_VIDEOS_PER_DAY - used(kind));
+  return ITEM_KINDS.reduce((a, k) => a + Math.max(0, MAX_VIDEOS_PER_DAY - used(k)), 0);
 }
 
 // ------------------------------------------------------------------ mercado

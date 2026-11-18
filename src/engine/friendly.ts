@@ -6,7 +6,8 @@
  * No suman puntos, premios ni recursos, pero SÍ cansan, cambian la moral y puede
  * haber lesiones.
  */
-import { addNews, baseQualityForLevel, humanClub, matchInput, squadOf, type GameState } from './career';
+import { addNews, baseQualityForLevel, humanClub, localDay, matchInput, now, squadOf, type GameState } from './career';
+import { matchGrowth } from './training';
 import type { ExtClub } from './clubs';
 import { crestOf, initialsOf, kitsOf, randomIdentity } from './design';
 import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
@@ -17,7 +18,7 @@ import { emptyStats, overall } from './player';
 import { Rng } from './rng';
 import { generateSquad } from './squad';
 import { autoLineup, defaultTactics } from './tactics';
-import { SKILLS, type ClubKits, type CrestDesign, type Player, type Position, type Tactics } from './types';
+import { SKILLS, type ClubKits, type CrestDesign, type Lineup, type Player, type Position, type Tactics } from './types';
 
 // ------------------------------------------------------------------ desafíos por link
 
@@ -151,13 +152,13 @@ function surpriseInput(s: GameState): MatchTeamInput {
 
 export function createFriendly(s: GameState, opp: FriendlyOpponent, humanWatching: boolean): MatchSim {
   const home = matchInput(s, s.humanClubId, !humanWatching);
+  if (s.rotatePractice) home.lineup = rotationLineup(s, home.lineup.tactics);
   const away = opponentInput(s, opp);
   return new MatchSim(home, away, (Date.now() ^ 0x9e3779b9) >>> 0);
 }
 
 /** Efectos del amistoso sobre tu plantel: cansancio, moral y lesiones (sin puntos ni premios). */
 export function applyFriendly(s: GameState, sim: MatchSim, r: MatchResult, challenge?: ChallengeTeam) {
-  const mine = new Set(humanClub(s).playerIds);
   const rng = new Rng(s.rngState ^ 0xf00d);
   // (en un desafío en vivo podés ser local o visitante)
   const side = sim.teams[0].input.clubId === s.humanClubId ? 0 : 1;
@@ -169,17 +170,7 @@ export function applyFriendly(s: GameState, sim: MatchSim, r: MatchResult, chall
     bump(s, 'challenges');
     recordFriendResult(s, challenge, hg, ag);
   }
-  for (const pr of r.players) {
-    if (!mine.has(pr.id)) continue;
-    const p = s.players[pr.id];
-    p.condition = pr.condition;
-    p.morale = Math.max(5, Math.min(100, p.morale + (res === 'W' ? 3 : res === 'L' ? -2 : 1)));
-    if (pr.injured) {
-      const med = humanClub(s).facilities.medical.level;
-      p.injuryDays = Math.max(1, Math.round(rng.int(1, 7) * (1 - 0.06 * (med - 1))));
-      addNews(s, 'injury', { player: `${p.firstName} ${p.lastName}`, days: p.injuryDays });
-    }
-  }
+  practiceEffects(s, r, res, rng);
   s.rngState = rng.getState() ^ 0xf00d;
   const names: Record<string, string> = {};
   for (const tm of sim.teams) for (const sp of tm.all) names[sp.p.id] = `${sp.p.firstName[0]}. ${sp.p.lastName}`;
@@ -191,4 +182,68 @@ export function applyFriendly(s: GameState, sim: MatchSim, r: MatchResult, chall
 export function tiredStarters(s: GameState): number {
   const club = humanClub(s);
   return squadOf(s, club.id).filter((p) => club.lineup.starters.includes(p.id) && p.condition < 50).length;
+}
+
+/** Partidos de práctica por día que le dan experiencia a cada jugador (para que no se abuse). */
+export const PRACTICE_XP_PER_DAY = 2;
+/** La experiencia de un partido de práctica, comparada con uno oficial. */
+export const PRACTICE_XP = 0.6;
+
+/**
+ * Lo que le pasa a TU plantel en un partido de práctica (amistoso, desafío o Academia),
+ * igual que en uno oficial: cansancio, moral, lesiones y experiencia para los jóvenes.
+ */
+export function practiceEffects(s: GameState, r: MatchResult, res: 'W' | 'D' | 'L', rng: Rng) {
+  const club = humanClub(s);
+  const mine = new Set(club.playerIds);
+  const today = localDay(now(s));
+  let grew = 0;
+  for (const pr of r.players) {
+    if (!mine.has(pr.id)) continue;
+    const p = s.players[pr.id];
+    p.condition = pr.condition;
+    p.morale = Math.max(5, Math.min(100, p.morale + (res === 'W' ? 3 : res === 'L' ? -2 : 1)));
+    if (pr.injured) {
+      const med = club.facilities.medical.level;
+      p.injuryDays = Math.max(1, Math.round(rng.int(1, 7) * (1 - 0.06 * (med - 1))));
+      addNews(s, 'injury', { player: `${p.firstName} ${p.lastName}`, days: p.injuryDays });
+    }
+    // experiencia (con tope diario por jugador)
+    if (p.practiceDay !== today) { p.practiceDay = today; p.practiceN = 0; }
+    if ((p.practiceN ?? 0) < PRACTICE_XP_PER_DAY && pr.minutes > 0) {
+      p.practiceN = (p.practiceN ?? 0) + 1;
+      if (matchGrowth(p, pr.minutes, pr.rating, rng, PRACTICE_XP)) grew++;
+    }
+  }
+  if (grew) addNews(s, 'practiceGrowth', { n: grew });
+}
+
+/**
+ * Once alternativo para amistosos y Academia: suplentes y juveniles descansados primero,
+ * así los titulares descansan y los demás suman minutos. Si no alcanzan, completa con titulares.
+ */
+export function rotationLineup(s: GameState, tactics: Tactics): Lineup {
+  const club = humanClub(s);
+  const squad = squadOf(s, club.id).filter((p) => p.injuryDays <= 0 && p.suspensionMatches <= 0);
+  const starters = new Set(club.lineup.starters);
+  const others = squad.filter((p) => !starters.has(p.id));
+  const pool = [...others];
+  if (!pool.some((p) => p.position === 'GK')) {
+    const gk = squad.filter((p) => p.position === 'GK').sort((a, b) => b.condition - a.condition)[0];
+    if (gk) pool.push(gk);
+  }
+  // si no llegan a 11, los titulares más frescos
+  const fill = squad.filter((p) => starters.has(p.id) && !pool.includes(p)).sort((a, b) => b.condition - a.condition);
+  while (pool.length < 11 && fill.length) pool.push(fill.shift()!);
+  const xi = autoLineup(pool, tactics);
+  // suplentes: los demás (también los titulares, por si hace falta)
+  const used = new Set(xi.starters);
+  const subs = squad.filter((p) => !used.has(p.id)).sort((a, b) => overall(b) - overall(a)).slice(0, 7).map((p) => p.id);
+  return { ...xi, subs };
+}
+
+/** Promesas (hasta 21, con margen) que casi no juegan: conviene darles rodaje. */
+export function benchProspects(s: GameState): Player[] {
+  const club = humanClub(s);
+  return squadOf(s, club.id).filter((p) => p.age <= 21 && p.potential - overall(p) >= 6 && !club.lineup.starters.includes(p.id) && p.injuryDays <= 0);
 }

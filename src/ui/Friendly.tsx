@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { humanClub, matchAvailability } from '../engine/career';
-import { decodeChallenge, encodeChallenge, tiredStarters, type ChallengeTeam } from '../engine/friendly';
+import { benchProspects, decodeChallenge, encodeChallenge, tiredStarters, type ChallengeTeam } from '../engine/friendly';
 import { addFriend, codeFromText, dropPlan, friendsOf, plansOf, removeFriend } from '../engine/friends';
 import { now } from '../engine/career';
 import { challengeLive } from '../net/challenges';
@@ -29,6 +29,29 @@ export function readChallengeFromUrl(): ChallengeTeam | null {
   return ct;
 }
 
+/** Elegir con qué once se juegan amistosos y Academia: titulares o suplentes y juveniles. */
+export function RotateToggle() {
+  const g = useGameState();
+  const { mutate } = useGame.getState();
+  const on = !!g.rotatePractice;
+  const tired = tiredStarters(g);
+  const prospects = benchProspects(g).length;
+  return (
+    <div className="card flat" style={{ padding: 10, margin: '8px 0' }}>
+      <div className="row wrap" style={{ gap: 6 }}>
+        <button className={`btn sm ${!on ? 'accent' : ''}`} onClick={() => mutate((s) => { s.rotatePractice = false; })}>⭐ {t('practice.starters')}</button>
+        <button className={`btn sm ${on ? 'accent' : ''}`} onClick={() => mutate((s) => { s.rotatePractice = true; })}>🔄 {t('practice.rotate')}</button>
+      </div>
+      <div className="tiny muted" style={{ marginTop: 6 }}>{t(on ? 'practice.rotateOn' : 'practice.rotateOff')}</div>
+      {!on && (tired > 0 || prospects > 0) && (
+        <div className="tiny warn" style={{ marginTop: 4 }}>
+          💡 {[tired > 0 && t('practice.tiredN', { n: tired }), prospects > 0 && t('practice.prospectsN', { n: prospects })].filter(Boolean).join(' · ')} — {t('practice.advice')}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function FriendlyCard() {
   const g = useGameState();
   const { startFriendly, toast } = useGame.getState();
@@ -37,7 +60,6 @@ export function FriendlyCard() {
   const [opp, setOpp] = useState<string>(() => rivals[0]?.id ?? '');
   const avail = matchAvailability(g);
   const noOfficial = avail !== 'ready';
-  const tired = tiredStarters(g);
 
   const share = async () => {
     const link = challengeLink(encodeChallenge(g, myNetId(useGame.getState().user?.id)));
@@ -72,7 +94,7 @@ export function FriendlyCard() {
         </select>
         <button className="btn primary sm" onClick={() => startFriendly({ kind: 'club', id: opp }, true)}>🤝 {t('friendly.playFriendly')}</button>
       </div>
-      {tired > 0 && <div className="tiny warn" style={{ marginTop: 6 }}>⚠️ {t('friendly.tired', { n: tired })}</div>}
+      <RotateToggle />
       <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '14px 0' }} />
       <b className="small">⚔️ {t('friendly.challengeTitle')}</b>
       <div className="tiny muted" style={{ margin: '4px 0 8px' }}>{t('friendly.challengeDesc')}</div>

@@ -1,3 +1,4 @@
+import { RotateToggle } from './Friendly';
 import { useState } from 'react';
 import { ACADEMY, academy, academyUnlocked, rivalTactics, suggestedPlan, totalStars, type AcademyRival } from '../engine/academy';
 import { humanClub } from '../engine/career';
@@ -124,6 +125,7 @@ function RivalPrep({ r }: { r: AcademyRival }) {
         {t('academy.planNow')}: {styleTags(plan).slice(0, 4).join(' · ')} — {t('academy.noEffects')}
       </div>
       <div className="tiny muted" style={{ marginBottom: 10 }}>{t('academy.starsRule')}</div>
+      <RotateToggle />
       <div className="row wrap" style={{ gap: 8 }}>
         <button className="btn primary lg" onClick={() => startAcademy(r.id, plan, rivalName(r), true)}>🎓 {t('academy.playIt')}</button>
       </div>

@@ -12,7 +12,7 @@ import { setLang, t } from '../i18n';
 import { MatchSim, rebuildMatch, type MatchCommand } from '../engine/match';
 import { applyIntlResult, createIntlMatch } from '../engine/national';
 import { checkAchievements } from '../engine/achievements';
-import { applyFriendly, createFriendly, type ChallengeTeam, type FriendlyOpponent } from '../engine/friendly';
+import { applyFriendly, createFriendly, practiceEffects, type ChallengeTeam, type FriendlyOpponent } from '../engine/friendly';
 import { countryName } from '../ui/common';
 import { Rng } from '../engine/rng';
 import { generateSquad } from '../engine/squad';
@@ -346,10 +346,13 @@ function celebrate(g: GameState) {
   for (const a of checkAchievements(g)) useGame.getState().toast(`🏅 ${t('achievements.unlocked')}: ${t(`achievements.list.${a.id}.name`)}`, 'good');
 }
 
-/** Fin de un partido de la Academia: sin cansancio ni lesiones; estrellas y premios. */
+/** Fin de un partido de la Academia: como uno normal (cansancio, lesiones, experiencia); estrellas y premios. */
 function finishAcademy(g: GameState, sim: MatchSim, rivalId: string) {
   const r = ACADEMY.find((x) => x.id === rivalId)!;
   const res = sim.result();
+  const rng = new Rng(g.rngState ^ 0xacad);
+  practiceEffects(g, res, res.score[0] > res.score[1] ? 'W' : res.score[0] < res.score[1] ? 'L' : 'D', rng);
+  g.rngState = rng.getState() ^ 0xacad;
   const names: Record<string, string> = {};
   for (const tm of sim.teams) for (const sp of tm.all) names[sp.p.id] = `${sp.p.firstName[0]}. ${sp.p.lastName}`;
   g.lastMatch = { fixtureId: 'academy', result: res, homeId: g.humanClubId, awayId: sim.teams[1].input.clubId, names };

@@ -10,6 +10,7 @@
  *  - "Copa del Estratega" al vencer a los 8;
  *  - título de "Gran Maestro Táctico" con las 24 estrellas (se muestra junto a tu nombre).
  */
+import { rotationLineup } from './friendly';
 import { addNews, matchInput, squadOverall, type GameState } from './career';
 import { bump } from './achievements';
 import type { ExtClub } from './clubs';
@@ -123,6 +124,7 @@ export function createAcademyMatch(s: GameState, r: AcademyRival, plan: Tactics,
   const home = matchInput(s, s.humanClubId, !humanWatching);
   const sameShape = home.lineup.tactics.formation === plan.formation;
   home.lineup = sameShape ? { ...home.lineup, tactics: plan } : { ...autoLineup(home.squad, plan), tactics: plan };
+  if (s.rotatePractice) home.lineup = rotationLineup(s, plan);
   const id = `academy_${r.id}`;
   const seed = Array.from(r.id).reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
   const rng = new Rng(seed);
@@ -145,7 +147,7 @@ export interface AcademyOutcome {
   master: boolean;
 }
 
-/** Guarda el resultado (sin cansancio ni lesiones) y entrega los premios. */
+/** Guarda el resultado y entrega los premios (los efectos en el plantel: practiceEffects). */
 export function recordAcademy(s: GameState, r: AcademyRival, mine: number, theirs: number): AcademyOutcome {
   const st = academy(s);
   const stars = starsFor(mine, theirs);
