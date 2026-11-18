@@ -176,6 +176,8 @@ interface Store {
   tour: number | null;
   /** pestaña de Liga a abrir (por ejemplo 'calendar') */
   leagueComp: string | null;
+  /** jugador a abrir en el Plantel (por ejemplo, desde una oferta) */
+  openPlayer: string | null;
   /** Partido de selecciones que se mira en vivo (sólo se puede alentar). */
   intlLiveId: string | null;
   /** Amistoso o desafío en curso. */
@@ -364,6 +366,7 @@ export const useGame = create<Store>((set, get) => ({
   practice: false,
   tour: null,
   leagueComp: null,
+  openPlayer: null,
   intlLiveId: null,
   friendly: null,
   academyRun: null,

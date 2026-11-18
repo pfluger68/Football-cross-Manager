@@ -7,6 +7,7 @@ import { nextHumanFixture, now } from '../engine/career';
 import { pendingTasks } from '../engine/pending';
 import { duration, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
+import { openInSquad } from './Contracts';
 
 export function PendingCard() {
   const g = useGameState();
@@ -40,7 +41,7 @@ export function PendingCard() {
       </div>
       <div className="col" style={{ gap: 6 }}>
         {list.map((p) => (
-          <button key={p.id} className={`pending-row ${p.important ? 'imp' : ''}`} onClick={() => goTo(p.screen, p.anchor)}>
+          <button key={p.id} className={`pending-row ${p.important ? 'imp' : ''}`} onClick={() => (p.player ? openInSquad(p.player) : goTo(p.screen, p.anchor))}>
             <span className="pending-ico">{p.icon}</span>
             <span className="grow small" style={{ textAlign: 'left' }}>{t(p.text, p.params)}</span>
             <span className="tiny muted">{t('pending.go')} →</span>

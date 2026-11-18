@@ -1,4 +1,4 @@
-import { ContractBox } from './Contracts';
+import { ContractBox, PlayerOffers } from './Contracts';
 import { useState } from 'react';
 import { applyItem, fullRecoveryIn, MAX_RESTS_PER_DAY, restsLeft, restsUsedToday, humanClub, listForSale, quickSell, releasePlayer } from '../engine/career';
 import { quickSalePrice } from '../engine/market';
@@ -95,6 +95,7 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
           )}
         </div>
       )}
+      {mine && <PlayerOffers playerId={p.id} />}
       {mine && <ContractBox p={p} />}
       {p.injuryDays > 0 && <div className="bad small" style={{ marginTop: 8 }}>🩹 {t('common.injured')}: {t('common.days', { n: p.injuryDays })}</div>}
       {p.suspensionMatches > 0 && <div className="bad small">🟥 {t('common.suspended')}</div>}

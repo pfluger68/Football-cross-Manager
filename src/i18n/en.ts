@@ -288,6 +288,8 @@ export const en: Dict = {
       tooLong: 'Because of his age, he does not sign that long.',
     },
     offersTitle: 'Offers for your players',
+    offersFor: 'Offers for this player',
+    seePlayer: 'See player',
     offersHint: 'Other clubs ask permission to negotiate. If you authorize it, the player leaves and your club gets the fee.',
     offerText: '{club} offers {money} and asks permission to negotiate.',
     valueRef: 'estimated value {money}',

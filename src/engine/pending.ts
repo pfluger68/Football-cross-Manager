@@ -15,6 +15,8 @@ export interface Pending {
   text: string;
   params?: Record<string, string | number>;
   screen: Screen;
+  /** jugador cuya ficha se abre (en el Plantel) */
+  player?: string;
   /** parte de la pantalla a la que lleva (data-tour) */
   anchor?: string;
   /** importante: se recuerda antes del partido */
@@ -48,8 +50,8 @@ export function pendingTasks(s: GameState): Pending[] {
   if (club.playerIds.length < 18) out.push({ id: 'squadShort', icon: '👥', text: 'pending.squadShort', params: { n: club.playerIds.length }, screen: 'market', important: club.playerIds.length < 16 });
 
   // ofertas de otros clubes por tus jugadores
-  const offers = offersOf(s).length;
-  if (offers) out.push({ id: 'offers', icon: '💼', text: 'contracts.offersPending', params: { n: offers }, screen: 'home', anchor: 'offers', important: true });
+  const offers = offersOf(s);
+  if (offers.length) out.push({ id: 'offers', icon: '💼', text: 'contracts.offersPending', params: { n: offers.length }, screen: 'squad', player: offers[0].playerId, important: true });
 
   // contratos que vencen esta temporada (a partir de la mitad, es importante)
   const exp = expiringPlayers(s).length;

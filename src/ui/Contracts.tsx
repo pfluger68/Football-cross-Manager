@@ -55,6 +55,35 @@ export function ContractBox({ p }: { p: Player }) {
   );
 }
 
+/** Abre la ficha del jugador en el Plantel (estadísticas, contrato y la oferta). */
+export function openInSquad(playerId: string) {
+  useGame.setState({ openPlayer: playerId });
+  useGame.getState().go('squad');
+}
+
+/** Las ofertas por un jugador, dentro de su ficha: decidir ahí mismo. */
+export function PlayerOffers({ playerId }: { playerId: string }) {
+  const g = useGameState();
+  const { mutate, toast } = useGame.getState();
+  const list = offersOf(g).filter((o) => o.playerId === playerId);
+  const p = g.players[playerId];
+  if (!list.length || !p) return null;
+  return (
+    <div className="card flat offers-card" style={{ marginTop: 10, padding: 12, borderColor: 'var(--accent3)' }}>
+      <b className="small">💼 {t('contracts.offersFor')}</b>
+      {list.map((o) => (
+        <div key={o.id} style={{ marginTop: 8 }}>
+          <div className="small">{t('contracts.offerText', { club: o.clubName, money: money(o.fee) })} <span className="tiny muted">({t('contracts.valueRef', { money: money(playerValue(p)) })} · ⏱️ {duration(offerLeft(g, o))})</span></div>
+          <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
+            <button className="btn sm primary" onClick={() => { mutate((s) => acceptOffer(s, o.id)); toast(t('contracts.sold', { player: p.lastName, money: money(o.fee) }), 'good'); }}>✅ {t('contracts.authorize')}</button>
+            <button className="btn sm ghost" onClick={() => mutate((s) => rejectOffer(s, o.id))}>{t('contracts.reject')}</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Ofertas de otros clubes por tus jugadores (permiso para negociar). */
 export function OffersCard() {
   const g = useGameState();
@@ -76,9 +105,9 @@ export function OffersCard() {
           return (
             <div key={o.id} className="card flat" style={{ padding: 10 }}>
               <div className="row between wrap" style={{ gap: 6 }}>
-                <span className="row" style={{ gap: 6 }}>
+                <span className="row link-player" style={{ gap: 6 }} onClick={() => openInSquad(p.id)} role="button">
                   <Pos p={p.position} />
-                  <b className="small">{p.firstName[0]}. {p.lastName}</b>
+                  <b className="small">{p.firstName[0]}. {p.lastName} ›</b>
                   <Ovr v={overall(p)} />
                   {p.contractYears <= 1 && <span className="tiny warn">{t('contracts.lastYearShort')}</span>}
                 </span>
@@ -90,6 +119,7 @@ export function OffersCard() {
               <div className="row wrap" style={{ gap: 6 }}>
                 <button className="btn sm primary" onClick={() => { mutate((s) => acceptOffer(s, o.id)); toast(t('contracts.sold', { player: p.lastName, money: money(o.fee) }), 'good'); }}>✅ {t('contracts.authorize')}</button>
                 <button className="btn sm ghost" onClick={() => mutate((s) => rejectOffer(s, o.id))}>{t('contracts.reject')}</button>
+                <button className="btn sm" onClick={() => openInSquad(p.id)}>👤 {t('contracts.seePlayer')}</button>
               </div>
             </div>
           );

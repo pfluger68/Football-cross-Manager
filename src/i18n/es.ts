@@ -286,6 +286,8 @@ export const es = {
       tooLong: 'Por la edad, no firma tantas temporadas.',
     },
     offersTitle: 'Ofertas por tus jugadores',
+    offersFor: 'Ofertas por este jugador',
+    seePlayer: 'Ver jugador',
     offersHint: 'Otros clubes piden permiso para negociar. Si autorizás, el jugador se va y tu club cobra el pase.',
     offerText: '{club} ofrece {money} y pide permiso para negociar.',
     valueRef: 'valor estimado {money}',

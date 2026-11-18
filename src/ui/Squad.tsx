@@ -3,7 +3,7 @@ import { humanClub, squadOf } from '../engine/career';
 import { overall, positionLine, POSITION_ORDER } from '../engine/player';
 import type { Player } from '../engine/types';
 import { money, t } from '../i18n';
-import { useGameState } from '../store/game';
+import { useGame, useGameState } from '../store/game';
 import { Bar, Nat, Ovr, Pos, Rarity, Stars, StatusIcons, Tabs } from './common';
 import { cm } from './OpponentReport';
 import { PlayerModal } from './PlayerModal';
@@ -33,7 +33,12 @@ function SquadList() {
   const g = useGameState();
   const club = humanClub(g);
   const [filter, setFilter] = useState<Filter>('all');
-  const [sel, setSel] = useState<string | null>(null);
+  // se puede llegar con un jugador para abrir su ficha (por ejemplo, desde una oferta)
+  const [sel, setSel] = useState<string | null>(() => {
+    const id = useGame.getState().openPlayer;
+    if (id) useGame.setState({ openPlayer: null });
+    return id;
+  });
   const squad = squadOf(g, club.id)
     .filter((p) => filter === 'all' || positionLine(p.position) === filter)
     .sort((a, b) => POSITION_ORDER.indexOf(a.position) - POSITION_ORDER.indexOf(b.position) || overall(b) - overall(a));
