@@ -45,6 +45,16 @@ export function CupView({ id }: { id: CupId }) {
       </div>
     );
   }
+  if (!cup && id === 'super') {
+    return (
+      <div className="card locked">
+        <div style={{ fontSize: '2rem' }}>👑</div>
+        <h3>{t('cups.super')}</h3>
+        <div className="small">{t('cups.format.super')}</div>
+        <div className="small muted">{t('cups.superWaiting')}</div>
+      </div>
+    );
+  }
   if (!cup) return <div className="card muted small">{t('cups.pending')}</div>;
   const prizes = CUP_PRIZES[id];
   const lvl = cup.level;
@@ -129,7 +139,7 @@ export function CupView({ id }: { id: CupId }) {
         </div>
       </Modal>
       )}
-      <ScorersCard comp={id} entries={clubCompEntries(g, id)} team={(cid) => clubInfo(g, cid)?.name ?? cid} />
+      {id !== 'super' && <ScorersCard comp={id} entries={clubCompEntries(g, id)} team={(cid) => clubInfo(g, cid)?.name ?? cid} />}
     </div>
   );
 }

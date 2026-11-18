@@ -19,6 +19,7 @@ export const COMPETITION_SCHEDULE: Record<Competition, { hours: number[] }> = {
   promo: { hours: [20] },
   elite: { hours: [21] },
   continental: { hours: [21] },
+  super: { hours: [21] },
   worldcup: { hours: [16, 20] },
 };
 
@@ -48,6 +49,8 @@ export const CUP_DAYS: Record<Exclude<CompId, 'league'>, Partial<Record<CupStage
   national: { r32: [3, 5], r16: [7, 9], qf: [11, 13], sf: [15, 17], final: [23] },
   // Copa de Ascenso (sólo División 1): octavos, cuartos y semis de ida y vuelta, final única
   promo: { r16: [2, 4], qf: [8, 10], sf: [14, 16], final: [21] },
+  // Supercopa de Campeones: el campeón de la Élite contra el de la Continental, el último día
+  super: { final: [27] },
 };
 
 /**

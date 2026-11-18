@@ -30,9 +30,9 @@ export function League() {
         <span className="chip">{t('league.division', { n: g.leagueLevel })}</span>
       </div>
       <div className="comp-switch section" data-tour="comps">
-        {((g.leagueLevel === 1 ? ['league', 'calendar', 'promo', 'elite', 'continental', 'national', 'intl'] : ['league', 'calendar', 'elite', 'continental', 'national', 'intl']) as Comp[]).map((c) => (
+        {((g.leagueLevel === 1 ? ['league', 'calendar', 'promo', 'elite', 'continental', 'national', 'intl'] : ['league', 'calendar', 'elite', 'continental', 'super', 'national', 'intl']) as Comp[]).map((c) => (
           <button key={c} className={`comp-btn ${c} ${comp === c ? 'on' : ''}`} onClick={() => setComp(c)}>
-            <span className="comp-ico">{c === 'league' ? '🏟️' : c === 'calendar' ? '📅' : c === 'elite' ? '🏆' : c === 'continental' ? '🥈' : c === 'national' ? '🛡️' : c === 'promo' ? '🚀' : '🌍'}</span>
+            <span className="comp-ico">{c === 'league' ? '🏟️' : c === 'calendar' ? '📅' : c === 'elite' ? '🏆' : c === 'continental' ? '🥈' : c === 'national' ? '🛡️' : c === 'promo' ? '🚀' : c === 'super' ? '👑' : '🌍'}</span>
             {c === 'intl' ? t('intl.title') : c === 'calendar' ? t('calendar.title') : t(`cups.${c}`)}
             {c !== 'league' && c !== 'calendar' && c !== 'intl' && c !== 'promo' && !cupsUnlocked(g.leagueLevel) && <span aria-label="🔒">🔒</span>}
             {c === 'intl' && !g.intl && <span aria-label="🔒">🔒</span>}

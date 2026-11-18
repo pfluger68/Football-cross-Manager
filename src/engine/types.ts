@@ -181,7 +181,7 @@ export interface Club {
 
 // ------------------------------------------------------------------ Competición
 
-export type CompId = 'league' | 'elite' | 'continental' | 'national' | 'promo';
+export type CompId = 'league' | 'elite' | 'continental' | 'national' | 'promo' | 'super';
 export type CupStage = 'groups' | 'playoff' | 'r32' | 'r16' | 'qf' | 'sf' | 'third' | 'final';
 
 export interface Fixture {

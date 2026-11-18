@@ -163,7 +163,7 @@ export function calledUpThisSeason(s: GameState): number {
 export function closeCabinetSeason(s: GameState, level: number, position: number, outcome: CabinetSeason['outcome']) {
   if (!s.cabinet) s.cabinet = [];
   const cups: CabinetSeason['cups'] = [];
-  for (const id of ['elite', 'continental', 'national', 'promo'] as CupId[]) {
+  for (const id of ['super', 'elite', 'continental', 'national', 'promo'] as CupId[]) {
     const f = cupFinish(s, id);
     if (f) cups.push({ id, finish: f });
   }
@@ -228,18 +228,18 @@ export function seasonShowcase(s: GameState): ShowcaseGoal[] {
     detail: leagueOver ? 'vitrina.d.finished' : pos <= spots ? 'vitrina.d.inZone' : 'vitrina.d.outZone', params: { pos, n: spots },
   });
   goals.push(scorerGoal(s, 'league', clubCompEntries(s, 'league'), 'vitrina.scorer', { comp: 'cups.league' }));
-  for (const id of ['elite', 'continental', 'national', 'promo'] as CupId[]) {
+  for (const id of ['super', 'elite', 'continental', 'national', 'promo'] as CupId[]) {
     const cup = s.cups?.[id];
     if (!cup?.humanIn) continue;
     const champ = cup.champion === s.humanClubId;
     const out = !champ && (cup.humanOut || cup.stage === 'done');
     goals.push({
-      id: `cup-${id}`, icon: id === 'elite' ? '🌟' : '🏆', label: 'vitrina.cup', labelParams: { cup: `cups.${id}` },
+      id: `cup-${id}`, icon: id === 'super' ? '👑' : id === 'elite' ? '🌟' : '🏆', label: 'vitrina.cup', labelParams: { cup: `cups.${id}` },
       status: champ ? 'done' : out ? 'missed' : 'live',
       detail: champ ? 'vitrina.d.cupChampion' : out ? 'vitrina.d.cupOut' : 'vitrina.d.cupLive',
       params: { stage: `cups.stages.${out ? cup.humanOut ?? 'final' : cup.stage}` },
     });
-    goals.push(scorerGoal(s, id, clubCompEntries(s, id), 'vitrina.scorer', { comp: `cups.${id}` }));
+    if (id !== 'super') goals.push(scorerGoal(s, id, clubCompEntries(s, id), 'vitrina.scorer', { comp: `cups.${id}` }));
   }
   // selecciones: no se ganan como club, pero sí se puede ser el mayor formador
   const intl = s.intl && s.intl.season === s.season ? s.intl : undefined;

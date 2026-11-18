@@ -38,7 +38,7 @@ export function agendaRows(g: GameState): AgendaRow[] {
   for (const f of humanFixtures(g)) {
     const home = f.homeId === club.id;
     const comp = f.comp ?? 'league';
-    const icon = comp === 'league' ? '🏟️' : comp === 'elite' ? '🏆' : comp === 'continental' ? '🥈' : comp === 'national' ? '🛡️' : '🚀';
+    const icon = comp === 'league' ? '🏟️' : comp === 'elite' ? '🏆' : comp === 'continental' ? '🥈' : comp === 'national' ? '🛡️' : comp === 'super' ? '👑' : '🚀';
     const r = f.result;
     const mine = r ? (home ? r.homeGoals - r.awayGoals : r.awayGoals - r.homeGoals) : 0;
     rows.push({

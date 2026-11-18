@@ -32,7 +32,7 @@ export const CUP_UNLOCK_LEVEL = 2;
 export function cupsUnlocked(level: number): boolean {
   return level >= CUP_UNLOCK_LEVEL;
 }
-export const CUP_IDS: CupId[] = ['elite', 'continental', 'national', 'promo'];
+export const CUP_IDS: CupId[] = ['elite', 'continental', 'national', 'promo', 'super'];
 
 export interface CupGroup {
   name: string;
@@ -85,6 +85,7 @@ export const CUP_PRIZES: Record<CupId, { participation: number; win: number; dra
   continental: { participation: 120_000, win: 30_000, draw: 10_000, reach: { playoff: 40_000, r16: 80_000, qf: 110_000, sf: 140_000, final: 180_000 }, champion: 280_000 },
   national: { participation: 50_000, win: 0, draw: 0, reach: { r16: 35_000, qf: 60_000, sf: 100_000, final: 150_000 }, champion: 230_000 },
   promo: { participation: 30_000, win: 0, draw: 0, reach: { qf: 45_000, sf: 70_000, final: 110_000 }, champion: 180_000 },
+  super: { participation: 150_000, win: 0, draw: 0, reach: {}, champion: 400_000 },
 };
 
 /** Multiplicador de taquilla por fase (más interés, más gente y entradas más caras). */
@@ -475,7 +476,7 @@ export function advance(s: GameState) {
       cup.champion = final.winner;
       cup.runnerUp = final.winner === final.a ? final.b : final.a;
       cup.stage = 'done';
-      awardTopScorer(s, cup.id, clubCompEntries(s, cup.id));
+      if (cup.id !== 'super') awardTopScorer(s, cup.id, clubCompEntries(s, cup.id));
       if (cup.champion === s.humanClubId) {
         bump(s, 'cupsWon');
         if (cup.id === 'elite') bump(s, 'eliteWon');
@@ -505,6 +506,28 @@ export function advance(s: GameState) {
     if (winners.includes(s.humanClubId)) pay(s, cup, CUP_PRIZES[cup.id].reach[next] ?? 0, next);
   }
   saveRng(s, rng);
+  createSuperCup(s);
+}
+
+/**
+ * SUPERCOPA DE CAMPEONES: cuando ya se conocen el campeón de la Élite y el de la Continental,
+ * se enfrentan en un solo partido el último día de la temporada (con alargue y penales).
+ */
+function createSuperCup(s: GameState) {
+  const elite = s.cups?.elite;
+  const cont = s.cups?.continental;
+  if (!s.cups || s.cups.super || !elite?.champion || !cont?.champion) return;
+  const human = s.humanClubId;
+  const cup: Cup = {
+    id: 'super', season: s.season, level: elite.level, groups: [], ties: [], stage: 'final',
+    humanIn: elite.champion === human || cont.champion === human,
+  };
+  s.cups.super = cup;
+  addTie(s, cup, 'final', elite.champion, cont.champion);
+  if (cup.humanIn) {
+    pay(s, cup, CUP_PRIZES.super.participation, 'participation');
+    addNews(s, 'superCupYou', {});
+  } else addNews(s, 'superCupSet', { a: clubInfo(s, elite.champion).name, b: clubInfo(s, cont.champion).name });
 }
 
 /** Sorteo cruzado: cada club de `a` contra uno de `b` (evitando el mismo grupo si se puede). */

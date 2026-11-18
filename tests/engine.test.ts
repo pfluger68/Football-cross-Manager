@@ -1115,3 +1115,28 @@ describe('selecciones lejos de tu liga y tu copa', () => {
     }
   });
 });
+
+describe('Supercopa de Campeones', () => {
+  it('el campeón de la Élite contra el de la Continental, el último día de la temporada', async () => {
+    const { advanceDay, simulateDay, populateLeague, buildFixtures } = await import('../src/engine/career');
+    const { createCups, fixtureDay } = await import('../src/engine/cups');
+    const { Rng: R } = await import('../src/engine/rng');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 111 });
+    s.leagueLevel = 2;
+    const rng = new R(5);
+    populateLeague(s, rng, true);
+    buildFixtures(s, rng);
+    s.qualified = { elite: true, continental: false, national: true };
+    s.cups = {};
+    createCups(s);
+    while (s.day < 27) advanceDay(s);
+    const sup = s.cups!.super!;
+    expect(sup).toBeDefined();
+    expect(sup.ties[0].a).toBe(s.cups!.elite!.champion);
+    expect(sup.ties[0].b).toBe(s.cups!.continental!.champion);
+    const f = s.fixtures.find((x) => x.comp === 'super')!;
+    expect(fixtureDay(f)).toBe(27);
+    simulateDay(s, 27);
+    expect(s.cups!.super!.champion).toBeTruthy();
+  });
+});
