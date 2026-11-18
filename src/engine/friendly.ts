@@ -142,7 +142,7 @@ function surpriseInput(s: GameState): MatchTeamInput {
   const id = `friendly_${rng.int(0, 1e9).toString(36)}`;
   const e: ExtClub = {
     id, name, short: shortName(name), colors: { primary: colors[0], secondary: colors[1] }, ...identity, quality: q, seed: rng.int(1, 2 ** 31),
-    tactics: defaultTactics(rng.pick(['4-4-2', '4-3-3', '4-2-3-1', '3-5-2'])), origin: '',
+    tactics: defaultTactics(rng.pick(['4-4-2', '4-3-3', '4-2-3-1', '3-5-2', '4-3-1-2', '4-2-2-2'])), origin: '',
   };
   s.ext[id] = e;
   const squad = generateSquad(new Rng(e.seed), q);

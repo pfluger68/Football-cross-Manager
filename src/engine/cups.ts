@@ -118,7 +118,7 @@ function makeExt(s: GameState, rng: Rng, quality: number, origin: string, used: 
   const name = randomClubName(rng, used);
   const colors = rng.pick(CLUB_COLORS);
   const identity = randomIdentity(rng, colors, initialsOf(name));
-  const tactics = defaultTactics(rng.pick(['4-4-2', '4-3-3', '4-2-3-1', '3-5-2', '4-1-4-1', '5-3-2']));
+  const tactics = defaultTactics(rng.pick(['4-4-2', '4-3-3', '4-2-3-1', '3-5-2', '4-1-4-1', '5-3-2', '4-4-1-1', '4-3-1-2', '3-4-2-1']));
   tactics.mentality = rng.pick([-1, 0, 0, 1]) as typeof tactics.mentality;
   tactics.pressing = rng.pick([0, 1, 1, 2]) as 0 | 1 | 2;
   tactics.passing = rng.pick(['short', 'mixed', 'long']);

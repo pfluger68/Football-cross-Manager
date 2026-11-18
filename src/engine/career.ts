@@ -248,7 +248,7 @@ export function baseQualityForLevel(level: number): number {
 }
 
 function makeClub(rng: Rng, id: string, name: string, colors: [string, string], isHuman: boolean, quality: number, players: Player[]): Club {
-  const tactics = defaultTactics(rng.pick(['4-4-2', '4-3-3', '4-2-3-1', '4-4-2', '3-5-2', '4-1-4-1', '5-3-2']));
+  const tactics = defaultTactics(rng.pick(['4-4-2', '4-3-3', '4-2-3-1', '4-4-2', '3-5-2', '4-1-4-1', '5-3-2', '4-4-1-1', '4-3-1-2', '4-2-2-2', '3-4-2-1', '4-3-2-1']));
   if (!isHuman) {
     tactics.mentality = rng.pick([-1, 0, 0, 0, 1]) as Lineup['tactics']['mentality'];
     tactics.pressing = rng.pick([0, 1, 1, 2]) as 0 | 1 | 2;
