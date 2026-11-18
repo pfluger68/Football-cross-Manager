@@ -17,7 +17,8 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
   const { mutate, toast } = useGame.getState();
   const p = g.players[id];
   const club = humanClub(g);
-  const [price, setPrice] = useState(() => Math.round((playerValue(p) * 0.5) / 5000) * 5000);
+  const [priceText, setPriceText] = useState(() => String(p ? Math.round((playerValue(p) * 0.5) / 5000) * 5000 : 10000));
+  const price = Math.max(10000, Number(priceText) || 0);
   const [confirmRelease, setConfirmRelease] = useState(false);
   if (!p) return null;
   const ovr = overall(p);
@@ -160,7 +161,13 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
               <div className="row wrap">
                 <label className="field grow">
                   {t('squad.startPrice')}
-                  <input type="number" min={10000} step={5000} value={price} onChange={(e) => setPrice(Math.max(10000, Number(e.target.value) || 0))} />
+                  <div className="row" style={{ gap: 6 }}>
+                    <button type="button" className="btn sm" onClick={() => setPriceText(String(Math.max(10000, price - 5000)))}>−</button>
+                    <input type="text" inputMode="numeric" value={priceText} style={{ minWidth: 0, flex: 1, textAlign: 'center' }}
+                      onChange={(e) => setPriceText(e.target.value.replace(/\D/g, ''))} onBlur={() => setPriceText(String(price))} />
+                    <button type="button" className="btn sm" onClick={() => setPriceText(String(price + 5000))}>+</button>
+                  </div>
+                  <span className="tiny muted">{money(price)}</span>
                 </label>
                 <button
                   className="btn accent"

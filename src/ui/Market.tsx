@@ -190,7 +190,10 @@ function AuctionCard({ a, onView, inModal }: { a: Auction; onView?: () => void; 
 function FreeAgentCard({ fa, onView }: { fa: FreeAgent; onView: () => void }) {
   const g = useGameState();
   const { mutate, toast } = useGame.getState();
-  const [offer, setOffer] = useState(fa.askingWage);
+  // texto libre mientras escribe (se puede borrar todo); el número real se valida al ofertar
+  const [text, setText] = useState(String(fa.askingWage));
+  const offer = Math.max(500, Math.round(Number(text.replace(/\D/g, '')) || 0));
+  const step = (d: number) => setText(String(Math.max(500, offer + d)));
 
   return (
     <div className="card">
@@ -201,14 +204,17 @@ function FreeAgentCard({ fa, onView }: { fa: FreeAgent; onView: () => void }) {
         <span className="muted">{t('market.attempts', { n: fa.attemptsLeft })}</span>
       </div>
       <div className="row" style={{ marginTop: 8 }}>
+        <button className="btn sm" onClick={() => step(-500)} aria-label="-500">−</button>
         <input
-          type="number"
-          step={500}
-          min={500}
-          value={offer}
-          onChange={(e) => setOffer(Math.max(500, Number(e.target.value) || 0))}
+          type="text"
+          inputMode="numeric"
+          value={text}
+          onChange={(e) => setText(e.target.value.replace(/\D/g, ''))}
+          onBlur={() => setText(String(offer))}
           aria-label={t('market.yourOffer')}
+          style={{ minWidth: 0, flex: 1, textAlign: 'center' }}
         />
+        <button className="btn sm" onClick={() => step(500)} aria-label="+500">+</button>
         <button
           className="btn accent"
           disabled={fa.attemptsLeft <= 0}
@@ -235,6 +241,7 @@ function FreeAgentCard({ fa, onView }: { fa: FreeAgent; onView: () => void }) {
           {t('market.offer')}
         </button>
       </div>
+      <div className="tiny muted" style={{ marginTop: 4 }}>{t('market.yourOffer')}: <b>{money(offer)}</b></div>
       {g.clubs[g.humanClubId].playerIds.length >= 32 && <div className="tiny bad">{t('market.errors.squadFull')}</div>}
     </div>
   );
