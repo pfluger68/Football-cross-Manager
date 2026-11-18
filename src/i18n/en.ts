@@ -1182,6 +1182,8 @@ export const en: Dict = {
     injury: '{player} is injured: out for {days} days.',
     recovered: '{player} has recovered from injury.',
     suspendedYellows: '{player} reached 5 yellow cards: 1-match ban.',
+    matchGrowth: '🌱 {player} is growing by playing: {skill} up to {value}.',
+    matchGrowthOvr: '🌱 {player} is growing by playing: {skill} up to {value}, overall now {ovr}.',
     suspendedRed: '{player} was sent off: {n}-match ban.',
     gate: 'Gate: {attendance} spectators, {money} income.',
     upgradeDone: 'Upgrade complete! {facility} is now level {level}.',

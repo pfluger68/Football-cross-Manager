@@ -38,6 +38,7 @@ export function newsText(n: NewsItem): string {
     p.name = t(`achievements.list.${p.id}.name`);
     p.item = t(`items.${p.item}`);
   }
+  if (n.type.startsWith('matchGrowth') && p.skill) p.skill = t(`skills.${p.skill}`);
   if (p.stage) p.stage = t(`cups.stages.${p.stage}`).toLowerCase();
   if (typeof p.pens === 'string' && p.pens) p.pens = t('cups.pens', { a: p.pens.split('-')[0], b: p.pens.split('-')[1] });
   if (p.reason) {

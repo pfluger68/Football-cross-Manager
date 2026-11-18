@@ -26,7 +26,7 @@ import type { AcademyState } from './academy';
 import type { ChallengePlan, Friend } from './friends';
 import { awardTopScorer, clubCompEntries, closeCabinetSeason, type CabinetSeason, type SeasonAward } from './scorers';
 import { CALLUP_DAY, createIntl, intlKindFor, playIntlDay, type IntlState } from './national';
-import { DRILLS, train, type TrainingGain, type TrainingReport } from './training';
+import { DRILLS, matchGrowth, train, type TrainingGain, type TrainingReport } from './training';
 import { activeRole, announceRetirements, farewellMatchDay, maybeTransferOffer, retirePlayer, type Legend, type TransferOffer } from './contracts';
 import type { Club, ClubKits, CrestDesign, FacilityKind, Fixture, Lineup, MatchResultSummary, Player, TableRow, Tactics } from './types';
 
@@ -731,6 +731,13 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Re
     const won = pr.side === 0 ? hg > ag : ag > hg;
     const lost = pr.side === 0 ? hg < ag : ag < hg;
     p.morale = Math.max(5, Math.min(100, p.morale + (won ? 7 : lost ? -6 : 1) + (pr.rating >= 7.5 ? 3 : pr.rating < 5.5 ? -3 : 0)));
+    // los jóvenes también crecen jugando (vale para todos los clubes)
+    const before = overall(p);
+    const grew = matchGrowth(p, pr.minutes, pr.rating, rng);
+    if (grew && clubId === human) {
+      const after = overall(p);
+      addNews(s, after > before ? 'matchGrowthOvr' : 'matchGrowth', { player: `${p.firstName} ${p.lastName}`, skill: grew, value: p.skills[grew], ovr: after });
+    }
   }
 
   // los que no jugaron pierden un poco de moral; y el resto del plantel se mantiene

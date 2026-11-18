@@ -1,4 +1,4 @@
-import { overall } from './player';
+import { overall, POSITION_WEIGHTS } from './player';
 import type { Rng } from './rng';
 import type { Player, Skill } from './types';
 
@@ -122,4 +122,33 @@ export function train(rng: Rng, players: Player[], drill: Drill, facilityBonus: 
     rep.condAfter = p.condition;
   }
   return gains;
+}
+
+/**
+ * Crecer jugando: los jóvenes (hasta 23) suman progreso en una habilidad clave de su
+ * puesto por cada partido oficial, según los minutos y cómo jugaron. Es más lento que
+ * entrenar (un partido completo ≈ medio entrenamiento) y respeta el potencial.
+ * Devuelve la habilidad que subió de número, si alguna.
+ */
+export function matchGrowth(p: Player, minutes: number, rating: number, rng: Rng): Skill | null {
+  if (p.age > 23 || minutes <= 0) return null;
+  const ovr = overall(p);
+  const gap = p.potential - ovr;
+  if (gap <= 0) return null;
+  const ageF = p.age <= 20 ? 1.5 : 1;
+  const gapF = Math.min(1.4, 0.35 + gap / 12);
+  const formF = rating >= 7.5 ? 1.3 : rating < 6 ? 0.7 : 1;
+  const pts = 36 * ageF * gapF * formF * Math.min(1, minutes / 90);
+  // una habilidad de su puesto, más probable cuanto más pesa en la media
+  const w = POSITION_WEIGHTS[p.position];
+  let r = rng.next() * Object.values(w).reduce((a, b) => a + b!, 0);
+  let skill = Object.keys(w)[0] as Skill;
+  for (const [k, v] of Object.entries(w)) { r -= v!; if (r <= 0) { skill = k as Skill; break; } }
+  let val = p.skills[skill];
+  let progress = (p.trainingProgress[skill] ?? 0) + pts;
+  while (progress >= progressNeeded(val) && val < 99) { progress -= progressNeeded(val); val++; }
+  p.trainingProgress[skill] = progress;
+  if (val === p.skills[skill]) return null;
+  p.skills[skill] = val;
+  return skill;
 }

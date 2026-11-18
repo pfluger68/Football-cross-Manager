@@ -1180,6 +1180,8 @@ export const es = {
     injury: '{player} se lesionó: {days} días de baja.',
     recovered: '{player} ya se recuperó de su lesión.',
     suspendedYellows: '{player} acumuló 5 amarillas: 1 fecha de suspensión.',
+    matchGrowth: '🌱 {player} crece jugando: su {skill} subió a {value}.',
+    matchGrowthOvr: '🌱 {player} crece jugando: su {skill} subió a {value} y su media ahora es {ovr}.',
     suspendedRed: '{player} fue expulsado: {n} fecha(s) de suspensión.',
     gate: 'Taquilla: {attendance} espectadores, {money} de ingresos.',
     upgradeDone: '¡Mejora terminada! {facility} ahora es nivel {level}.',
