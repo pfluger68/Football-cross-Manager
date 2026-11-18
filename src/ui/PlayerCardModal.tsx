@@ -3,11 +3,18 @@ import { SKILL_GROUPS, type Player } from '../engine/types';
 import { money, t } from '../i18n';
 import { Bar, Nat, Modal, Ovr, Pos, Rarity, Stars } from './common';
 import { cm } from './OpponentReport';
+import { potentialRange } from '../engine/youth';
+import { humanClub } from '../engine/career';
+import { useGameState } from '../store/game';
 import { PositionMap, SkillRadar } from './PlayerVisuals';
 
 /** Ficha de solo lectura (jugadores de mercado o rivales). */
 export function PlayerCardModal({ p, onClose, children }: { p: Player; onClose: () => void; children?: React.ReactNode }) {
+  const g = useGameState();
   const ovr = overall(p);
+  // potencial estimado por los ojeadores (mejores ojeadores = rango más fino)
+  const [potLo, potHi] = potentialRange(p, humanClub(g).facilities.scouting.level);
+  const grows = potHi > ovr && p.age <= 27;
   return (
     <Modal onClose={onClose}>
       <div className="row between" style={{ alignItems: 'flex-start' }}>
@@ -23,7 +30,10 @@ export function PlayerCardModal({ p, onClose, children }: { p: Player; onClose: 
         </div>
         <button className="btn sm" onClick={onClose}>✕</button>
       </div>
-      <div className="small muted" style={{ margin: '8px 0' }}>{t('common.value')}: {money(playerValue(p))}</div>
+      <div className="row small muted wrap" style={{ margin: '8px 0', gap: 10 }}>
+        <span>{t('common.value')}: {money(playerValue(p))}</span>
+        <span className={grows ? 'good' : undefined}>📈 {t('common.potential')}: <b>{potLo === potHi ? potHi : `${potLo}-${potHi}`}</b></span>
+      </div>
       {/* la subasta, en vivo, dentro de la ficha */}
       {children && <div style={{ marginBottom: 12 }}>{children}</div>}
       <div className="grid2" style={{ marginBottom: 14, alignItems: 'center' }}>

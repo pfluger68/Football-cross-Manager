@@ -981,6 +981,7 @@ export const es = {
     history: 'Historial',
   },
   market: {
+    prospect: 'Promesa',
     title: 'Mercado',
     auctions: 'Subastas',
     freeAgents: 'Libres',

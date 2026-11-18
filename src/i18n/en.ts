@@ -983,6 +983,7 @@ export const en: Dict = {
     history: 'History',
   },
   market: {
+    prospect: 'Prospect',
     title: 'Market',
     auctions: 'Auctions',
     freeAgents: 'Free agents',

@@ -136,6 +136,7 @@ function PlayerHead({ p, onView }: { p: Auction['player']; onView?: () => void }
           <Pos p={p.position} />
           <span>{t('common.age')} {p.age}</span>
           <Stars ovr={ovr} />
+          {p.age <= 21 && p.potential - ovr >= 8 && <span className="chip good" style={{ padding: '0 6px' }}>📈 {t('market.prospect')}</span>}
         </div>
       </div>
     </div>
