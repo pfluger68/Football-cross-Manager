@@ -49,3 +49,22 @@ export const CUP_DAYS: Record<Exclude<CompId, 'league'>, Partial<Record<CupStage
   // Copa de Ascenso (sólo División 1): octavos, cuartos y semis de ida y vuelta, final única
   promo: { r16: [2, 4], qf: [8, 10], sf: [14, 16], final: [21] },
 };
+
+/**
+ * Hora de los partidos de selecciones (Copa del Mundo y copas continentales) para tu partida:
+ * la más lejana posible de tu liga y de tu copa de ese día (entre las 10 y las 23), así tus
+ * convocados no juegan dos partidos seguidos. Queda a 4 horas o más de los dos.
+ */
+export function intlHour(leagueHour: number): number {
+  const cup = cupHour('national', leagueHour);
+  let best = 23;
+  let gap = -1;
+  for (let h = 23; h >= 10; h--) {
+    const g = Math.min(Math.abs(h - leagueHour), Math.abs(h - cup));
+    if (g > gap) {
+      gap = g;
+      best = h;
+    }
+  }
+  return best;
+}

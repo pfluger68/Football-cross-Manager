@@ -1,3 +1,4 @@
+import { intlHour } from './schedule';
 /**
  * TORNEOS DE SELECCIONES
  *  - Copa del Mundo de Naciones (temporadas pares, desde la División 4): 32 selecciones,
@@ -24,6 +25,7 @@ import type { ClubKits, CrestDesign, CupStage, KitPattern, Player, Position, Ski
 export type IntlId = 'world' | Confed;
 export const WORLD_UNLOCK_LEVEL = 4;
 export const CONTINENTAL_UNLOCK_LEVEL = 6;
+/** (antes: todas las selecciones a las 23; ahora ver intlHour) */
 export const INTL_HOUR = 23;
 export const CALLUP_DAY = 20;
 /**
@@ -175,7 +177,7 @@ function addFixture(s: GameState, intl: IntlState, t: IntlTournament, stage: Cup
     tid: t.id,
     stage,
     day,
-    scheduledAt: s.seasonStart + day * DAY + INTL_HOUR * HOUR,
+    scheduledAt: s.seasonStart + day * DAY + intlHour(s.matchHour) * HOUR,
     home,
     away,
     ...extra,

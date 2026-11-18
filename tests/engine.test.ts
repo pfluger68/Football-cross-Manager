@@ -1101,3 +1101,17 @@ describe('horarios de copa repartidos', () => {
     }
   });
 });
+
+describe('selecciones lejos de tu liga y tu copa', () => {
+  it('con todo desbloqueado, ningún día hay dos partidos a menos de 4 horas', async () => {
+    const { cupHour, intlHour } = await import('../src/engine/schedule');
+    for (let L = 12; L <= 19; L++) {
+      const C = cupHour('elite', L);
+      const I = intlHour(L);
+      expect(Math.abs(L - C)).toBe(6);
+      expect(Math.min(Math.abs(I - L), Math.abs(I - C))).toBeGreaterThanOrEqual(4);
+      expect(I).toBeGreaterThanOrEqual(10);
+      expect(I).toBeLessThanOrEqual(23);
+    }
+  });
+});

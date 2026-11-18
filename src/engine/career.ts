@@ -19,13 +19,13 @@ import { adaptChance, autoLineup, counterTactics, defaultTactics } from './tacti
 import { scoutReport } from './scouting';
 import { clubInfo, clubQuality, clubSquad, clubTactics, type ExtClub } from './clubs';
 import { afterCupResult, annulEarlyCupFixtures, knockoutInfo, createCups, createPromoCup, swapClubInCups, CUP_UNLOCK_LEVEL, cupsUnlocked, enforceCupLocks, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
-import { cupHour } from './schedule';
+import { cupHour, intlHour } from './schedule';
 import { processYouth, type YouthAcademy } from './youth';
 import { bump, progress, type Progress } from './achievements';
 import type { AcademyState } from './academy';
 import type { ChallengePlan, Friend } from './friends';
 import { awardTopScorer, clubCompEntries, closeCabinetSeason, type CabinetSeason, type SeasonAward } from './scorers';
-import { CALLUP_DAY, createIntl, INTL_HOUR, intlKindFor, playIntlDay, type IntlState } from './national';
+import { CALLUP_DAY, createIntl, intlKindFor, playIntlDay, type IntlState } from './national';
 import { DRILLS, train, type TrainingGain, type TrainingReport } from './training';
 import { activeRole, announceRetirements, farewellMatchDay, maybeTransferOffer, retirePlayer, type Legend, type TransferOffer } from './contracts';
 import type { Club, ClubKits, CrestDesign, FacilityKind, Fixture, Lineup, MatchResultSummary, Player, TableRow, Tactics } from './types';
@@ -1494,6 +1494,13 @@ export function spreadCupHours(s: GameState) {
     if (at === f.scheduledAt) continue;
     if (fixtureDay(f) > s.day || (at > t + 30 * 60_000 && f.scheduledAt > t + 30 * 60_000)) f.scheduledAt = at;
   }
+  // selecciones: lejos de tu liga y de tu copa
+  for (const f of s.intl?.fixtures ?? []) {
+    if (f.result || f.id === s.intl?.liveId) continue;
+    const at = s.seasonStart + f.day * DAY + intlHour(s.matchHour) * HOUR;
+    if (at === f.scheduledAt) continue;
+    if (f.day > s.day || (at > t + 30 * 60_000 && f.scheduledAt > t + 30 * 60_000)) f.scheduledAt = at;
+  }
 }
 
 export function rescheduleFixtures(s: GameState) {
@@ -1501,7 +1508,7 @@ export function rescheduleFixtures(s: GameState) {
     const hour = isLeague(f) ? s.matchHour : cupHour(f.comp as CupId, s.matchHour);
     f.scheduledAt = s.seasonStart + fixtureDay(f) * DAY + hour * HOUR;
   }
-  for (const f of s.intl?.fixtures ?? []) f.scheduledAt = s.seasonStart + f.day * DAY + INTL_HOUR * HOUR;
+  for (const f of s.intl?.fixtures ?? []) f.scheduledAt = s.seasonStart + f.day * DAY + intlHour(s.matchHour) * HOUR;
 }
 
 /** Partidas guardadas antes de las copas: se agregan para la temporada actual. */
