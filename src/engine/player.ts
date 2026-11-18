@@ -155,7 +155,15 @@ export function generatePlayer(rng: Rng, opt: GenerateOptions): Player {
   // Potencial: cuanto más joven, más margen
   const ovr = Math.round(ratingFor(skills, pos));
   let potential = ovr;
-  if (age < 29) potential = ovr + Math.max(0, Math.round((29 - age) * rng.range(0.8, 2.4)));
+  // no todos son cracks: la mayoría crece algo, pocos mucho y algunos se estancan
+  if (age < 29) {
+    const r = rng.next();
+    const f = r < 0.35 ? rng.range(0.2, 0.7) // se estanca
+      : r < 0.8 ? rng.range(0.7, 1.5) // normal
+      : r < 0.97 ? rng.range(1.5, 2.2) // buen proyecto
+      : rng.range(2.2, 2.8); // crack
+    potential = ovr + Math.max(0, Math.round((29 - age) * f));
+  }
   if (rarity === 'talent') potential = Math.max(potential, rng.int(84, 91));
   if (rarity === 'legend') potential = rng.int(95, 99);
   potential = Math.min(99, potential);

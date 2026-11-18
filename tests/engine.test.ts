@@ -271,7 +271,8 @@ describe('selecciones', () => {
     s.cups = {};
     createIntl(s);
     expect(s.intl!.tournaments[0].teams.length).toBe(32);
-    for (let d = 0; d < 27; d++) advanceDay(s);
+    // que una lesión al azar no lo deje afuera de la convocatoria
+    for (let d = 0; d < 27; d++) { star.injuryDays = 0; advanceDay(s); }
     // el día 27 (final) se juega al pasar al día siguiente: lo simulamos directo para no cerrar la temporada
     const { simulateDay } = await import('../src/engine/career');
     simulateDay(s, 27);
