@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { humanClub, now, signPlayer, tickAuctions } from '../engine/career';
-import { minIncrement, offerContract, placeHumanBid, type Auction, type FreeAgent } from '../engine/market';
+import { freeReason, minIncrement, offerContract, placeHumanBid, type Auction, type FreeAgent } from '../engine/market';
 import { overall, positionLine, type PosLine } from '../engine/player';
 import type { Player } from '../engine/types';
 import { Rng } from '../engine/rng';
@@ -195,6 +195,7 @@ function FreeAgentCard({ fa, onView }: { fa: FreeAgent; onView: () => void }) {
   return (
     <div className="card">
       <PlayerHead p={fa.player} onView={onView} />
+      <div className="tiny muted" style={{ marginTop: 6, fontStyle: 'italic' }}>💬 {t(`freeWhy.${freeReason(fa.player)}`, { name: fa.player.lastName })}</div>
       <div className="row between small" style={{ marginTop: 10 }}>
         <span>{t('market.askingWage', { money: money(fa.askingWage) })}</span>
         <span className="muted">{t('market.attempts', { n: fa.attemptsLeft })}</span>

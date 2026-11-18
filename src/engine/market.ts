@@ -195,3 +195,19 @@ export function offerContract(rng: Rng, fa: FreeAgent, wage: number, leagueLevel
 export function quickSalePrice(p: Player): number {
   return Math.round((playerValue(p) * 0.6) / 5_000) * 5_000;
 }
+
+/**
+ * Por qué está libre: una historia corta y estable para cada jugador (sale de su id),
+ * acorde a su edad.
+ */
+const FREE_REASONS = {
+  young: ['academyCut', 'lateBloomer', 'amateur', 'trialAbroad', 'youthInjury', 'agentFight'],
+  prime: ['contractEnd', 'bankrupt', 'injuryBack', 'coachClash', 'contractEnd', 'relegatedClub'],
+  veteran: ['contractEnd', 'backHome', 'wageCut', 'lastDance', 'bankrupt'],
+} as const;
+export function freeReason(p: Player): string {
+  let h = 0;
+  for (const c of p.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const list = p.age <= 21 ? FREE_REASONS.young : p.age <= 29 ? FREE_REASONS.prime : FREE_REASONS.veteran;
+  return list[h % list.length];
+}
