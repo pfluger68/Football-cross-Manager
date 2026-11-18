@@ -32,6 +32,11 @@ export const HALF_TICK = 45 * TICKS_PER_MINUTE;
 export const EXTRA_TICKS = 30 * TICKS_PER_MINUTE;
 export const EXTRA_HALF_TICK = MATCH_TICKS + 15 * TICKS_PER_MINUTE;
 export const MAX_SUBS = 5;
+/** En los partidos oficiales (liga, copas, selecciones) sólo 3 cambios. */
+export const OFFICIAL_SUBS = 3;
+
+/** Cambios permitidos para un equipo en este partido. */
+export const subsAllowed = (input: MatchTeamInput) => input.maxSubs ?? MAX_SUBS;
 /** Por debajo de esta condición el jugador está agotado: rinde mucho menos y se lesiona más. */
 export const EXHAUSTED_COND = 30;
 
@@ -86,6 +91,8 @@ export interface MatchTeamInput {
   /** Probabilidad (0-1) de que el técnico de la IA ajuste su plan contra el rival. */
   adaptChance?: number;  /** Empuje de la hinchada para el local (1 = nada; por defecto 1.03). */
   homeBoost?: number;
+  /** Cambios permitidos (por defecto MAX_SUBS; oficiales: OFFICIAL_SUBS). */
+  maxSubs?: number;
   /** Estética (camisetas y escudo); no afecta la simulación. */
   kits?: ClubKits;
   crest?: CrestDesign;
@@ -1110,7 +1117,7 @@ export class MatchSim {
     if (this.slotOf(team, sp).pos === 'GK') {
       const benchGk = team.bench.find((b) => b.p.position === 'GK' && !b.onPitch && b.minutesOut < 0);
       const victim = this.onPitch(sp.side).filter((s) => positionLine(this.slotOf(team, s).pos) === 'ATT')[0] ?? this.onPitch(sp.side)[0];
-      if (benchGk && victim && team.subsUsed < MAX_SUBS) {
+      if (benchGk && victim && team.subsUsed < subsAllowed(team.input)) {
         this.substitute(sp.side, victim.p.id, benchGk.p.id);
         // el arquero suplente va al arco
         const gkNow = team.slots.find((s) => s?.p.id === benchGk.p.id);
@@ -1302,7 +1309,7 @@ export class MatchSim {
   /** Cambio de jugador. Devuelve false si no se puede. */
   substitute(side: 0 | 1, outId: string, inId: string): boolean {
     const team = this.teams[side];
-    if (team.subsUsed >= MAX_SUBS) return false;
+    if (team.subsUsed >= subsAllowed(team.input)) return false;
     const out = team.slots.find((s) => s?.p.id === outId);
     const inn = team.bench.find((b) => b.p.id === inId);
     if (!out || !inn || inn.onPitch || inn.minutesOut >= 0) return false;
@@ -1349,7 +1356,7 @@ export class MatchSim {
   }
 
   private autoReplace(team: SimTeam, sp: SimPlayer) {
-    if (team.subsUsed >= MAX_SUBS) return;
+    if (team.subsUsed >= subsAllowed(team.input)) return;
     const pos = this.slotOf(team, sp).pos;
     const cand = team.bench
       .filter((b) => !b.onPitch && b.minutesOut < 0)
@@ -1367,11 +1374,11 @@ export class MatchSim {
       if (ct) this.setTactics(team.side, ct);
     }
     // un agotado sale cuanto antes (rinde poco y se puede lesionar)
-    if (m % 5 === 0 && team.subsUsed < MAX_SUBS) {
+    if (m % 5 === 0 && team.subsUsed < subsAllowed(team.input)) {
       const dead = this.onPitch(team.side).find((s) => s.cond < EXHAUSTED_COND && this.slotOf(team, s).pos !== 'GK');
       if (dead) this.autoReplace(team, dead);
     }
-    if (m >= 58 && m % 5 === 0 && team.subsUsed < MAX_SUBS) {
+    if (m >= 58 && m % 5 === 0 && team.subsUsed < subsAllowed(team.input)) {
       const tired = this.onPitch(team.side)
         .filter((s) => this.slotOf(team, s).pos !== 'GK')
         .sort((a, b) => a.cond - b.cond)[0];

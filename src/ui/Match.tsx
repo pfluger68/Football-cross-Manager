@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { EXHAUSTED_COND, HALF_TICK, MAX_SUBS, TICKS_PER_MINUTE, type MatchEvent, type MatchSim, type SimPlayer } from '../engine/match';
+import { EXHAUSTED_COND, HALF_TICK, subsAllowed, TICKS_PER_MINUTE, type MatchEvent, type MatchSim, type SimPlayer } from '../engine/match';
 import { defaultKits, matchKits, readableOn } from '../engine/design';
 import { FORMATIONS } from '../engine/formations';
 import { drawKitDisc } from './design';
@@ -506,11 +506,11 @@ function Changes({ sim, side, onChange }: { sim: MatchSim; side: 0 | 1; onChange
   const formation = FORMATIONS[team.tactics.formation];
   const onPitch = team.slots.filter((s): s is SimPlayer => !!s);
   const bench = team.bench.filter((b) => !b.onPitch && b.minutesOut < 0);
-  const disabled = sim.finished || team.subsUsed >= MAX_SUBS;
+  const disabled = sim.finished || team.subsUsed >= subsAllowed(team.input);
 
   return (
     <div className="col" style={{ gap: 12 }}>
-      <div className="tiny muted">{t('match.subsLeft', { n: MAX_SUBS - team.subsUsed })}</div>
+      <div className="tiny muted">{t('match.subsLeft', { n: subsAllowed(team.input) - team.subsUsed })}</div>
       <div>
         <h3 style={{ marginBottom: 6 }}>{out ? t('match.selectIn') : t('match.selectOut')}</h3>
         <div className="col" style={{ gap: 2, maxHeight: 260, overflowY: 'auto' }}>

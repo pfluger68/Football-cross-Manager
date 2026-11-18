@@ -14,7 +14,7 @@ import { addNews, baseQualityForLevel, DAY, HOUR, humanClub, squadOf, type GameS
 import { changeMood, finance, record } from './finance';
 import { bump } from './achievements';
 import { awardTopScorer, intlEntries, quickScorers } from './scorers';
-import { MatchSim, type MatchResult, type MatchTeamInput } from './match';
+import { MatchSim, type MatchResult, type MatchTeamInput, OFFICIAL_SUBS } from './match';
 import { randomName } from './names';
 import { NATION_BY_CODE, NATION_LIST, WORLD_QUOTAS, type Confed } from './nations';
 import { generatePlayer, overall, positionLine, type PosLine } from './player';
@@ -362,7 +362,10 @@ export function createIntlMatch(s: GameState, f: IntlFixture, nameOf: (code: str
   let h = 2166136261;
   for (const ch of `${f.id}:${s.season}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   // eliminación directa a partido único: si termina empatado, alargue y penales
-  return new MatchSim(intlMatchInput(s, f.home, nameOf(f.home)), intlMatchInput(s, f.away, nameOf(f.away)), h >>> 0, f.tieId ? { carry: [0, 0] } : undefined);
+  // oficial: 3 cambios
+  const home = { ...intlMatchInput(s, f.home, nameOf(f.home)), maxSubs: OFFICIAL_SUBS };
+  const away = { ...intlMatchInput(s, f.away, nameOf(f.away)), maxSubs: OFFICIAL_SUBS };
+  return new MatchSim(home, away, h >>> 0, f.tieId ? { carry: [0, 0] } : undefined);
 }
 
 /** Aplica el resultado de un partido de selecciones (y sus efectos sobre tus convocados). */

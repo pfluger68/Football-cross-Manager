@@ -8,7 +8,7 @@ import { changeMood, dailySponsorIncome, homeSupport, fansAfterMatch, finance, g
 import { startUpgrade, type UpgradeError } from './facilities';
 import { defaultFacilities, processUpgrades, recoveryIntervalMs, recoveryPerHour, STADIUM_CAPACITY, trainingBonus } from './facilities';
 import { aiReact, AUCTION_NEW_MIN, AUCTION_TIERS_MIN, generateAuctions, generateFreeAgents, settle, type Auction, type FreeAgent } from './market';
-import { MATCH_TICKS, MatchSim, rebuildMatch, type MatchResult, type MatchTeamInput } from './match';
+import { MATCH_TICKS, MatchSim, OFFICIAL_SUBS, rebuildMatch, type MatchResult, type MatchTeamInput } from './match';
 import { CLUB_COLORS, randomClubName, shortName } from './names';
 import { crestOf, initialsOf, kitsOf, randomIdentity } from './design';
 import { pickMatchHour } from './schedule';
@@ -648,6 +648,9 @@ export function createMatch(s: GameState, f: Fixture, humanWatching: boolean): M
   const home = matchInput(s, f.homeId, !(humanWatching && f.homeId === h), f.awayId === h);
   const away = matchInput(s, f.awayId, !(humanWatching && f.awayId === h), f.homeId === h);
   if (f.homeId === h) home.homeBoost = expectedHomeSupport(s);
+  // partido oficial: 3 cambios
+  home.maxSubs = OFFICIAL_SUBS;
+  away.maxSubs = OFFICIAL_SUBS;
   return new MatchSim(home, away, seed, knockoutInfo(s, f));
 }
 
