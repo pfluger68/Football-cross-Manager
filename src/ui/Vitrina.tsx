@@ -1,4 +1,5 @@
 import { Help } from './common';
+import { TrophyRoom } from './Trophies';
 import { useState } from 'react';
 import { seasonShowcase, type CabinetSeason, type GoalStatus } from '../engine/scorers';
 import { t } from '../i18n';
@@ -36,6 +37,7 @@ export function VitrinaCard() {
         <div className="row" style={{ gap: 8 }}><h3>🏆 {t('vitrina.title')}</h3><Help title={t('vitrina.title')}><div>{t('vitrina.hint')}</div></Help></div>
         <span className="chip">{t('common.season', { n: g.season })} · {done} / {open}</span>
       </div>
+      <TrophyRoom />
       <div className="row" style={{ gap: 6, marginBottom: 10 }}>
         <button className={`btn sm ${tab === 'now' ? 'accent' : ''}`} onClick={() => setTab('now')}>{t('vitrina.now')}</button>
         <button className={`btn sm ${tab === 'past' ? 'accent' : ''}`} onClick={() => setTab('past')}>{t('vitrina.past')} ({past.length})</button>
