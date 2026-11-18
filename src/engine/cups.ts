@@ -142,7 +142,7 @@ function addFixture(s: GameState, cup: Cup, stage: CupStage, day: number, home: 
     stage,
     homeId: home,
     awayId: away,
-    scheduledAt: s.seasonStart + day * DAY + cupHour(cup.id) * HOUR,
+    scheduledAt: s.seasonStart + day * DAY + cupHour(cup.id, s.matchHour) * HOUR,
     ...extra,
   };
   s.fixtures.push(f);

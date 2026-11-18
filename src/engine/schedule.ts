@@ -26,9 +26,15 @@ export function pickMatchHour(rng: Rng, comp: Competition = 'league'): number {
   return rng.pick(COMPETITION_SCHEDULE[comp].hours);
 }
 
-/** Hora fija de una copa. */
-export function cupHour(comp: Exclude<CompId, 'league'>): number {
-  return COMPETITION_SCHEDULE[comp].hours[0];
+/** Horas entre tu partido de liga y el de copa del mismo día (cambios, táctica y recuperación). */
+export const CUP_GAP_HOURS = 6;
+
+/**
+ * Hora de las copas para tu club: siempre separada 6 horas de tu partido de liga
+ * (si la liga es temprano, la copa a la noche; si la liga es tarde, la copa a la mañana).
+ */
+export function cupHour(_comp: Exclude<CompId, 'league'>, leagueHour: number): number {
+  return leagueHour <= 15 ? leagueHour + CUP_GAP_HOURS : leagueHour - CUP_GAP_HOURS;
 }
 
 /**

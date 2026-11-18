@@ -1045,7 +1045,9 @@ describe('partidos jugados antes de hora', () => {
     if (promo) expect(promo.ties.filter((x) => x.stage === 'r16').every((x) => !x.winner)).toBe(true);
     expect(table(s).every((r) => r.played === 4)).toBe(true);
     expect(humanClub(s).money).toBeLessThanOrEqual(money);
-    const f = nextHumanFixture(s)!;
+    // la liga de ese día, a las 19 (la copa del mismo día va 6 horas antes, a las 13)
+    void nextHumanFixture;
+    const f = s.fixtures.find((x) => (x.comp ?? 'league') === 'league' && !x.result && (x.homeId === s.humanClubId || x.awayId === s.humanClubId))!;
     expect(new Date(f.scheduledAt).getHours()).toBe(19);
     expect(new Date(f.scheduledAt).getDate()).toBe(17);
     vi.useRealTimers();
@@ -1077,5 +1079,25 @@ describe('el partido arranca a la hora en punto', () => {
     expect([f.result!.homeGoals, f.result!.awayGoals]).toEqual(expected.result().score);
     expect(s.kickoff).toBeUndefined();
     vi.useRealTimers();
+  });
+});
+
+describe('horarios de copa repartidos', () => {
+  it('la copa del mismo día se juega a 6 horas de tu partido de liga', async () => {
+    const { cupHour } = await import('../src/engine/schedule');
+    const { fixtureDay } = await import('../src/engine/cups');
+    expect(cupHour('promo', 19)).toBe(13);
+    expect(cupHour('national', 12)).toBe(18);
+    for (const seed of [108, 109, 110]) {
+      const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed });
+      const mine = s.fixtures.filter((f) => f.homeId === s.humanClubId || f.awayId === s.humanClubId);
+      const byDay = new Map<number, number[]>();
+      for (const f of mine) byDay.set(fixtureDay(f), [...(byDay.get(fixtureDay(f)) ?? []), f.scheduledAt]);
+      for (const times of byDay.values()) {
+        if (times.length < 2) continue;
+        times.sort((a, b) => a - b);
+        expect(times[1] - times[0]).toBeGreaterThanOrEqual(6 * 3600_000);
+      }
+    }
   });
 });

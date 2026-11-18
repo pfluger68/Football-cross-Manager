@@ -131,7 +131,7 @@ export const es = {
       elite: '32 equipos en 8 grupos de 4. Pasan los 2 primeros; el 3º sigue en la Copa Continental. Octavos, cuartos y semis de ida y vuelta; final y 3er puesto a partido único.',
       continental: '32 equipos en 8 grupos de 4. Los 1º van a octavos; los 2º juegan un repechaje de ida y vuelta contra los 3º de la Copa Élite. Final a partido único.',
       national: '32 equipos de las ligas de tu nivel. Eliminación directa de ida y vuelta; final a partido único. Si el global termina empatado, penales.',
-      promo: 'Sólo para la División 1: 16 equipos (los de tu liga y 2 de otra zona). Octavos, cuartos y semis de ida y vuelta; final única. Se juega a las 20:00, así hay días con 2 partidos.',
+      promo: 'Sólo para la División 1: 16 equipos (los de tu liga y 2 de otra zona). Octavos, cuartos y semis de ida y vuelta; final única. Se juega 6 horas antes o después de tu partido de liga: hay tiempo para recuperar, hacer cambios y ajustar la táctica.',
     },
     champion: 'Campeón: {club}',
     yourRun: 'Tu camino',

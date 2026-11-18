@@ -1482,9 +1482,23 @@ export function annulEarlyResults(s: GameState): number {
   return total;
 }
 
+/**
+ * Partidas en curso: las copas pasan al horario nuevo (6 horas de tu liga). Un partido de hoy cuyo
+ * horario nuevo ya pasó (o está muy cerca) se queda en su hora de antes, para no jugarse sin aviso.
+ */
+export function spreadCupHours(s: GameState) {
+  const t = now(s);
+  for (const f of s.fixtures) {
+    if (f.result || isLeague(f) || f.id === s.liveFixtureId) continue;
+    const at = s.seasonStart + fixtureDay(f) * DAY + cupHour(f.comp as CupId, s.matchHour) * HOUR;
+    if (at === f.scheduledAt) continue;
+    if (fixtureDay(f) > s.day || (at > t + 30 * 60_000 && f.scheduledAt > t + 30 * 60_000)) f.scheduledAt = at;
+  }
+}
+
 export function rescheduleFixtures(s: GameState) {
   for (const f of s.fixtures) {
-    const hour = isLeague(f) ? s.matchHour : cupHour(f.comp as CupId);
+    const hour = isLeague(f) ? s.matchHour : cupHour(f.comp as CupId, s.matchHour);
     f.scheduledAt = s.seasonStart + fixtureDay(f) * DAY + hour * HOUR;
   }
   for (const f of s.intl?.fixtures ?? []) f.scheduledAt = s.seasonStart + f.day * DAY + INTL_HOUR * HOUR;

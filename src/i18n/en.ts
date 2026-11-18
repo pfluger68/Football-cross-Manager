@@ -133,7 +133,7 @@ export const en: Dict = {
       elite: '32 teams in 8 groups of 4. Top 2 go through; 3rd drops into the Continental Cup. Two-legged round of 16, quarters and semis; single-match final and third-place match.',
       continental: '32 teams in 8 groups of 4. Group winners reach the round of 16; runners-up play a two-legged play-off against the Elite Cup 3rd-placed teams. Single-match final.',
       national: '32 teams from leagues at your level. Two-legged knockout; single-match final. Penalties if the aggregate is level.',
-      promo: 'Division 1 only: 16 teams (your league plus 2 from another zone). Two-legged round of 16, quarters and semis; single-match final. Played at 8 PM, so some days have 2 matches.',
+      promo: 'Division 1 only: 16 teams (your league plus 2 from another zone). Two-legged round of 16, quarters and semis; single-match final. Played 6 hours before or after your league match: time to recover, make changes and adjust tactics.',
     },
     champion: 'Champion: {club}',
     yourRun: 'Your run',

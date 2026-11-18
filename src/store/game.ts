@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import {
-  applyResult, createMatch, ensureCups, now, matchInProgress, matchInput, squadOverall, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, matchAvailability, annulEarlyResults, SAVE_VERSION, simNames, simulateSiblings, kickoffSiblings, sync,
+  applyResult, createMatch, ensureCups, now, matchInProgress, matchInput, squadOverall, ensureValidLineup, setScheduleMode, newGame, nextHumanFixture, matchAvailability, annulEarlyResults, spreadCupHours, SAVE_VERSION, simNames, simulateSiblings, kickoffSiblings, sync,
   type GameState, type NewGameOptions,
 } from '../engine/career';
 import { legacyHeight } from '../engine/player';
@@ -263,6 +263,8 @@ function prepare(g: GameState) {
   if (g.scheduleMode === 'fixed') g.timeOffset = 0;
   // partidos que se jugaron antes de hora por el error del modo pruebas: se anulan
   annulEarlyResults(g);
+  // copas a 6 horas de tu liga (para hacer cambios y recuperar)
+  if (g.scheduleMode === 'fixed') spreadCupHours(g);
   setLang(g.lang);
   sync(g);
   ensureValidLineup(g);
