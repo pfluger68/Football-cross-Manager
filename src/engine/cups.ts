@@ -479,7 +479,7 @@ export function advance(s: GameState) {
       if (cup.id !== 'super') awardTopScorer(s, cup.id, clubCompEntries(s, cup.id));
       if (cup.champion === s.humanClubId) {
         bump(s, 'cupsWon');
-        if (cup.id === 'elite') bump(s, 'eliteWon');
+        bump(s, cup.id === 'elite' ? 'eliteWon' : cup.id === 'continental' ? 'continentalWon' : cup.id === 'national' ? 'nationalWon' : cup.id === 'promo' ? 'promoWon' : 'superWon');
         pay(s, cup, CUP_PRIZES[cup.id].champion, 'champion');
         addNews(s, 'cupChampion', { cup: cup.id });
       }

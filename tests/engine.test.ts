@@ -1141,3 +1141,21 @@ describe('Supercopa de Campeones', () => {
     expect(s.cups!.super!.champion).toBeTruthy();
   });
 });
+
+describe('palmarés y logros de copas', () => {
+  it('doblete, triplete y temporada perfecta al cerrar la temporada', async () => {
+    const { closeCabinetSeason } = await import('../src/engine/scorers');
+    const { checkAchievements } = await import('../src/engine/achievements');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 112 });
+    s.cups = {
+      elite: { id: 'elite', season: 1, level: 2, groups: [], ties: [], stage: 'done', champion: s.humanClubId, humanIn: true },
+      national: { id: 'national', season: 1, level: 2, groups: [], ties: [], stage: 'done', champion: s.humanClubId, humanIn: true },
+    };
+    closeCabinetSeason(s, 2, 1, 'champion');
+    expect(s.progress!.doubles).toBe(1);
+    expect(s.progress!.trebles).toBe(1);
+    expect(s.progress!.perfectSeasons).toBe(1);
+    const got = checkAchievements(s).map((a) => a.id);
+    expect(got).toEqual(expect.arrayContaining(['double', 'treble', 'perfectSeason']));
+  });
+});

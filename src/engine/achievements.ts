@@ -29,6 +29,15 @@ export interface Progress {
   topScorers?: number;
   /** victorias en la Academia de estrategas */
   academyWins?: number;
+  /** copas ganadas, una por una */
+  continentalWon?: number;
+  nationalWon?: number;
+  promoWon?: number;
+  superWon?: number;
+  /** temporadas con 2 o más títulos, con 3 o más, y "perfectas" (la liga y todas las copas que jugaste) */
+  doubles?: number;
+  trebles?: number;
+  perfectSeasons?: number;
 }
 
 export function progress(s: GameState): Progress {
@@ -70,6 +79,13 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'leagueTitle', icon: '👑', tier: 'silver', check: (_s, p) => [p.leagueTitles, 1] },
   { id: 'cupWinner', icon: '🏆', tier: 'silver', check: (_s, p) => [p.cupsWon, 1] },
   { id: 'eliteWinner', icon: '🌟', tier: 'gold', check: (_s, p) => [p.eliteWon, 1] },
+  { id: 'continentalWinner', icon: '🥈', tier: 'silver', check: (_s, p) => [p.continentalWon ?? 0, 1] },
+  { id: 'nationalWinner', icon: '🛡️', tier: 'silver', check: (_s, p) => [p.nationalWon ?? 0, 1] },
+  { id: 'promoWinner', icon: '🚀', tier: 'bronze', check: (_s, p) => [p.promoWon ?? 0, 1] },
+  { id: 'superWinner', icon: '👑', tier: 'gold', check: (_s, p) => [p.superWon ?? 0, 1] },
+  { id: 'double', icon: '✌️', tier: 'silver', check: (_s, p) => [p.doubles ?? 0, 1] },
+  { id: 'treble', icon: '🔱', tier: 'gold', check: (_s, p) => [p.trebles ?? 0, 1] },
+  { id: 'perfectSeason', icon: '💎', tier: 'gold', check: (_s, p) => [p.perfectSeasons ?? 0, 1] },
   { id: 'division4', icon: '🌍', tier: 'silver', check: (_s, p) => [p.maxLevel, 4] },
   { id: 'division6', icon: '🌎', tier: 'gold', check: (_s, p) => [p.maxLevel, 6] },
   { id: 'trainer', icon: '🏋️', tier: 'bronze', check: (_s, p) => [p.trainings, 50] },

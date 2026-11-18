@@ -171,7 +171,13 @@ export function closeCabinetSeason(s: GameState, level: number, position: number
     season: s.season, level, position, outcome, cups,
     awards: (s.seasonAwards ?? []).filter((a) => a.mine), calledUp: calledUpThisSeason(s),
   });
-  if (s.cabinet.length > 30) s.cabinet.shift();
+  // la vitrina guarda todas las temporadas (son pocos datos): el palmarés cuenta todo
+  if (s.cabinet.length > 400) s.cabinet.shift();
+  // dobletes, tripletes y la temporada perfecta (la liga y todas las copas que jugaste)
+  const titles = (position === 1 ? 1 : 0) + cups.filter((c) => c.finish === 'champion').length;
+  if (titles >= 2) bump(s, 'doubles');
+  if (titles >= 3) bump(s, 'trebles');
+  if (position === 1 && cups.length >= 1 && cups.every((c) => c.finish === 'champion')) bump(s, 'perfectSeasons');
   s.seasonAwards = [];
 }
 
