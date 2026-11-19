@@ -138,6 +138,12 @@ export interface GameState {
   savedAt?: number;
   /** Usuario dueño de la partida (si inició sesión). */
   ownerId?: string;
+  /** Sincronización entre dispositivos: versión de la nube de la que parte esta copia. */
+  cloudBase?: string;
+  /** Hay jugadas tuyas en este dispositivo que todavía no se subieron. */
+  dirty?: boolean;
+  /** Última jugada tuya (no cuenta el reloj del juego que avanza solo). */
+  lastAction?: number;
   /** Partido que se está jugando en vivo (para no simularlo dos veces). */
   liveFixtureId?: string;
   /** Clubes de otras ligas que participan en las copas. */

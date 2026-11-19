@@ -19,7 +19,7 @@ import { generateSquad } from '../engine/squad';
 import { autoLineup, defaultTactics } from '../engine/tactics';
 import { defaultCrest, defaultKits } from '../engine/design';
 import { cloudEnabled, supabase } from '../cloud/client';
-import { deleteCloudSave, fetchCloudSave, uploadSave } from '../cloud/saves';
+import { deleteCloudSave, fetchCloudSave, fetchCloudStamp, uploadSave, type CloudSave } from '../cloud/saves';
 
 /** Perfil de pruebas (?perfil=b): permite tener dos partidas en el mismo navegador para probar desafíos en vivo. */
 export function devProfile(): string {
@@ -166,7 +166,8 @@ interface Store {
   resumeLive: () => void;
   start: (o: NewGameOptions) => void;
   /** Modifica el estado del juego y guarda. */
-  mutate: (fn: (g: GameState) => void) => void;
+  /** passive: lo hace el reloj del juego (no se sube a la nube). */
+  mutate: (fn: (g: GameState) => void, passive?: boolean) => void;
   go: (s: Screen) => void;
   startLive: () => void;
   /** Amistoso de práctica con tutorial: no cuenta para nada. */
@@ -208,6 +209,9 @@ interface Store {
   offline: boolean;
   cloudStatus: CloudStatus;
   lastCloudSync: number | null;
+  /** Hay dos partidas distintas (este dispositivo y la nube): hay que elegir una. */
+  cloudConflict: CloudSave | null;
+  resolveConflict: (keep: 'local' | 'cloud') => void;
   initAuth: () => void;
   signInGoogle: () => Promise<string | null>;
   signInEmail: (email: string, password: string) => Promise<string | null>;
@@ -219,29 +223,111 @@ interface Store {
 
 let saveTimer: number | undefined;
 let cloudTimer: number | undefined;
-function persist(g: GameState) {
-  g.savedAt = Date.now();
+/**
+ * Guarda la partida. `passive`: lo hizo el reloj del juego (no una jugada tuya), así que
+ * no se sube a la nube: si no, un dispositivo con una copia vieja abierta pisaría la buena.
+ */
+function persist(g: GameState, passive = false) {
+  if (!passive) {
+    g.savedAt = Date.now();
+    g.dirty = true;
+    g.lastAction = Date.now();
+  }
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => lsSet(SAVE_KEY, JSON.stringify(g)), 150);
-  // con sesión iniciada, se sube a la nube unos segundos después del último cambio
+  // con sesión iniciada, tus jugadas se suben a la nube unos segundos después
   const user = useGame.getState().user;
-  if (user && !isDevMode()) {
+  if (user && !isDevMode() && g.dirty) {
     g.ownerId = user.id;
     window.clearTimeout(cloudTimer);
-    cloudTimer = window.setTimeout(() => void pushCloud(), 4000);
+    cloudTimer = window.setTimeout(() => void pushCloud(), 3000);
   }
 }
 
+let cloudBusy = false;
+
+/** Sube tus jugadas, pero sólo si nadie subió otra versión mientras tanto (si no, pregunta). */
 async function pushCloud() {
   const { user, game } = useGame.getState();
-  if (!user || !game) return;
+  if (!user || !game || !game.dirty || isDevMode() || cloudBusy || useGame.getState().cloudConflict) return;
+  cloudBusy = true;
   useGame.setState({ cloudStatus: 'syncing' });
   try {
-    await uploadSave(user.id, game);
+    const stamp = await fetchCloudStamp(user.id);
+    if (stamp && stamp !== game.cloudBase) {
+      // otro dispositivo subió algo desde que cargaste esta copia: no se pisa
+      const cloud = await fetchCloudSave(user.id);
+      if (cloud) {
+        useGame.setState({ cloudConflict: cloud, cloudStatus: 'error' });
+        return;
+      }
+    }
+    game.ownerId = user.id;
+    game.dirty = false;
+    const base = await uploadSave(user.id, game);
+    game.cloudBase = base;
+    lsSet(SAVE_KEY, JSON.stringify(game));
     useGame.setState({ cloudStatus: 'synced', lastCloudSync: Date.now() });
   } catch (e) {
+    if (useGame.getState().game === game) game.dirty = true;
     console.error('Error al sincronizar', e);
     useGame.setState({ cloudStatus: 'error' });
+  } finally {
+    cloudBusy = false;
+  }
+}
+
+/** Usa la copia de la nube en este dispositivo. */
+function adoptCloud(cloud: CloudSave, userId: string) {
+  const g = cloud.game;
+  prepare(g);
+  g.ownerId = userId;
+  g.cloudBase = cloud.stamp;
+  g.dirty = false;
+  lsSet(SAVE_KEY, JSON.stringify(g));
+  useGame.setState({ game: g, rev: useGame.getState().rev + 1, cloudStatus: 'synced', lastCloudSync: Date.now(), cloudConflict: null });
+}
+
+/**
+ * Mira si otro dispositivo subió una versión más nueva. Si en este no hiciste nada desde
+ * la última vez, la carga sola; si los dos tienen jugadas, te pregunta con cuál seguir.
+ */
+export async function pullCloud() {
+  const { user, live, cloudConflict } = useGame.getState();
+  if (!user || isDevMode() || cloudBusy || cloudConflict || live) return;
+  cloudBusy = true;
+  try {
+    const stamp = await fetchCloudStamp(user.id);
+    const g = useGame.getState().game;
+    if (!stamp) {
+      // nada en la nube todavía: se sube la de este dispositivo
+      if (g) g.dirty = true;
+      cloudBusy = false;
+      if (g) await pushCloud();
+      return;
+    }
+    if (g && stamp === g.cloudBase) {
+      useGame.setState({ cloudStatus: 'synced', lastCloudSync: Date.now() });
+      cloudBusy = false;
+      if (g.dirty) await pushCloud();
+      return;
+    }
+    const cloud = await fetchCloudSave(user.id);
+    if (!cloud || cloud.game.version !== SAVE_VERSION) return;
+    const local = g && (!g.ownerId || g.ownerId === user.id) ? g : null;
+    if (!local) adoptCloud(cloud, user.id);
+    // es la misma partida (la última que subió este dispositivo): nada que elegir
+    else if (local.savedAt && local.savedAt === cloud.game.savedAt) adoptCloud(cloud, user.id);
+    // ya sincronizada antes y sin jugadas nuevas acá: se carga la de la nube
+    else if (local.cloudBase && !local.dirty) {
+      adoptCloud(cloud, user.id);
+      useGame.getState().toast(t('auth.pulled'), 'info');
+    } else useGame.setState({ cloudConflict: cloud, cloudStatus: 'error' });
+  } catch (e) {
+    console.error('No se pudo leer la partida de la nube', e);
+    useGame.setState({ cloudStatus: 'error' });
+  } finally {
+    cloudBusy = false;
   }
 }
 
@@ -280,33 +366,19 @@ function accountFrom(u: { id: string; email?: string; user_metadata?: Record<str
   };
 }
 
-/** Al iniciar sesión: se queda con la copia más nueva entre la nube y el dispositivo. */
+/** Al iniciar sesión: compara con la nube (y pregunta si hay dos partidas distintas). */
 async function onSignedIn(user: Account) {
   // en modo pruebas no se baja ni se pisa la partida de la nube
   if (isDevMode()) return;
-  const st = useGame.getState();
   useGame.setState({ cloudStatus: 'syncing' });
-  try {
-    const cloud = await fetchCloudSave(user.id);
-    let local = st.game;
-    // una partida local de OTRO usuario no se mezcla
-    if (local?.ownerId && local.ownerId !== user.id) local = null;
-    if (cloud && cloud.version === SAVE_VERSION && (!local || (cloud.savedAt ?? 0) >= (local.savedAt ?? 0))) {
-      prepare(cloud);
-      cloud.ownerId = user.id;
-      lsSet(SAVE_KEY, JSON.stringify(cloud));
-      useGame.setState({ game: cloud, rev: useGame.getState().rev + 1, cloudStatus: 'synced', lastCloudSync: Date.now() });
-    } else if (local) {
-      local.ownerId = user.id;
-      useGame.setState({ game: local, rev: useGame.getState().rev + 1 });
-      await pushCloud();
-    } else {
-      useGame.setState({ game: null, cloudStatus: 'synced', lastCloudSync: Date.now() });
-    }
-  } catch (e) {
-    console.error('No se pudo leer la partida de la nube', e);
-    useGame.setState({ cloudStatus: 'error' });
+  const g = useGame.getState().game;
+  if (g?.ownerId && g.ownerId !== user.id) {
+    // la partida de este dispositivo es de otra cuenta: no se mezcla
+    useGame.setState({ game: null });
   }
+  await pullCloud();
+  const st = useGame.getState();
+  if (!st.game && !st.cloudConflict) useGame.setState({ cloudStatus: 'synced', lastCloudSync: Date.now() });
 }
 
 /** Completa datos que no existían en partidas guardadas con versiones anteriores. */
@@ -387,6 +459,21 @@ export const useGame = create<Store>((set, get) => ({
   offline: lsGet(OFFLINE_KEY) === '1',
   cloudStatus: 'off',
   lastCloudSync: null,
+  cloudConflict: null,
+
+  resolveConflict(keep) {
+    const { cloudConflict, user, game } = get();
+    if (!cloudConflict || !user) return;
+    if (keep === 'cloud' || !game) {
+      adoptCloud(cloudConflict, user.id);
+      return;
+    }
+    // sigue con la de este dispositivo: pisa la de la nube
+    game.cloudBase = cloudConflict.stamp;
+    game.dirty = true;
+    set({ cloudConflict: null });
+    void pushCloud();
+  },
 
   load() {
     try {
@@ -419,7 +506,7 @@ export const useGame = create<Store>((set, get) => ({
       if (g.liveFixtureId) {
         g.liveFixtureId = undefined;
         sync(g);
-        persist(g);
+        persist(g, true);
         set({ rev: get().rev + 1 });
       }
     };
@@ -533,12 +620,12 @@ export const useGame = create<Store>((set, get) => ({
     set({ game: g, rev: get().rev + 1, screen: 'home', tour: 0 });
   },
 
-  mutate(fn) {
+  mutate(fn, passive = false) {
     const g = get().game;
     if (!g) return;
     fn(g);
     celebrate(g);
-    persist(g);
+    persist(g, passive);
     set({ rev: get().rev + 1 });
   },
 

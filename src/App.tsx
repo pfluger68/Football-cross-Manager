@@ -1,7 +1,8 @@
+import { CloudConflict } from './ui/CloudConflict';
 import { useEffect } from 'react';
 import { humanClub, nextRecoveryIn, sync } from './engine/career';
 import { money, t } from './i18n';
-import { useGame } from './store/game';
+import { useGame, pullCloud } from './store/game';
 import { cloudEnabled } from './cloud/client';
 import { Login } from './ui/Login';
 import { Club } from './ui/Club';
@@ -62,7 +63,7 @@ export default function App() {
     useGame.getState().initAuth();
     void syncClock().then(() => {
       const st = useGame.getState();
-      if (st.game) st.mutate((g) => sync(g));
+      if (st.game) st.mutate((g) => sync(g), true);
     });
     const clockId = window.setInterval(() => void syncClock(), 10 * 60_000);
     // ¿se abrió un link de desafío?
@@ -80,10 +81,26 @@ export default function App() {
       if (!st.game || st.live) return;
       if (Date.now() - last >= 30_000 || nextRecoveryIn(st.game) <= 0) {
         last = Date.now();
-        st.mutate((g) => sync(g));
+        st.mutate((g) => sync(g), true);
       }
     }, 2_000);
     return () => window.clearInterval(id);
+  }, []);
+
+  // otro dispositivo (celular/PC) pudo haber jugado: se revisa la nube al volver a la
+  // pestaña y cada minuto
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState === 'visible') void pullCloud();
+    };
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    const id = window.setInterval(check, 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+      window.clearInterval(id);
+    };
   }, []);
 
   if (cloudEnabled && !authReady) {
@@ -186,6 +203,7 @@ export default function App() {
       </nav>
       <ChallengeModal />
       <LiveChallengeModals />
+      <CloudConflict />
       <SigningModal />
       <FarewellModal />
       <AnnulNotice />
