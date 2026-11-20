@@ -1,3 +1,5 @@
+import { MusicButton } from './ui/MusicControls';
+import { bootMusic, music } from './audio/music';
 import { CloudConflict } from './ui/CloudConflict';
 import { useEffect } from 'react';
 import { humanClub, nextRecoveryIn, sync } from './engine/career';
@@ -59,6 +61,7 @@ export default function App() {
   useEffect(() => {
     // hora real: hasta confirmarla con el servidor no se juegan partidos de hora fija
     bootClock();
+    bootMusic();
     useGame.getState().load();
     useGame.getState().initAuth();
     void syncClock().then(() => {
@@ -86,6 +89,9 @@ export default function App() {
     }, 2_000);
     return () => window.clearInterval(id);
   }, []);
+
+  // durante los partidos, la música más bajita
+  useEffect(() => music.setQuiet(screen === 'match'), [screen]);
 
   // otro dispositivo (celular/PC) pudo haber jugado: se revisa la nube al volver a la
   // pestaña y cada minuto
@@ -183,6 +189,7 @@ export default function App() {
           </div>
           <div className="row">
             <button className="chip money" data-tour="money" style={{ cursor: 'pointer' }} onClick={() => go('finance')} title={t('nav.finance')}>💰 {money(club.money)}{!!pend.finance && <span className="nav-badge">{pend.finance}</span>}</button>
+            <MusicButton />
             <button className="btn sm ghost" data-tour="settings" onClick={() => go('settings')} aria-label={t('nav.settings')}>
               <Icon name="settings" className="nav-ico" />
             </button>

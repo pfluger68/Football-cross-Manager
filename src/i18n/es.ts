@@ -70,6 +70,16 @@ export const es = {
     keep: 'Seguir con esta',
     warn: 'La que no elijas se pierde. Fijate cuál tiene tus últimos cambios (por ejemplo, la hora de la última jugada).',
   },
+  music: {
+    title: 'Música',
+    desc: 'Música electrónica original del juego. Va cambiando de tema sola; en los partidos suena más bajito.',
+    on: 'Prender música',
+    off: 'Apagar música',
+    onShort: 'Prendida',
+    offShort: 'Apagada',
+    next: 'Otro tema',
+    volume: 'Volumen',
+  },
   auth: {
     pulled: 'Se cargó tu partida más reciente, que jugaste en otro dispositivo.',
     title: 'Tu cuenta',

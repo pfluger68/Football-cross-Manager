@@ -72,6 +72,16 @@ export const en: Dict = {
     keep: 'Keep this one',
     warn: 'The one you do not choose is lost. Check which has your latest changes (for example, the time of the last move).',
   },
+  music: {
+    title: 'Music',
+    desc: 'Original electronic music. It changes tracks by itself and plays quieter during matches.',
+    on: 'Turn music on',
+    off: 'Turn music off',
+    onShort: 'On',
+    offShort: 'Off',
+    next: 'Next track',
+    volume: 'Volume',
+  },
   auth: {
     pulled: 'Loaded your latest game, played on another device.',
     title: 'Your account',
