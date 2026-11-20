@@ -72,8 +72,14 @@ export const en: Dict = {
     keep: 'Keep this one',
     warn: 'The one you do not choose is lost. Check which has your latest changes (for example, the time of the last move).',
   },
+  sfx: {
+    title: 'Match sounds',
+    desc: 'Referee whistle (kick-off, fouls, cards, offside, half-time and full-time) and a soft crowd that reacts to chances and celebrates goals.',
+    on: 'Turn match sounds on',
+    off: 'Turn match sounds off',
+  },
   music: {
-    title: 'Music',
+    title: 'Music and sound',
     desc: 'Original electronic music. It changes tracks by itself and plays quieter during matches.',
     on: 'Turn music on',
     off: 'Turn music off',

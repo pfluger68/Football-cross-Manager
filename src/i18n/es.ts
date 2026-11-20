@@ -70,8 +70,14 @@ export const es = {
     keep: 'Seguir con esta',
     warn: 'La que no elijas se pierde. Fijate cuál tiene tus últimos cambios (por ejemplo, la hora de la última jugada).',
   },
+  sfx: {
+    title: 'Sonidos del partido',
+    desc: 'Silbato del árbitro (inicio, faltas, tarjetas, offside, entretiempo y final) y la hinchada de fondo, que reacciona en las jugadas de peligro y festeja los goles. Suave, sin aturdir.',
+    on: 'Prender sonidos del partido',
+    off: 'Apagar sonidos del partido',
+  },
   music: {
-    title: 'Música',
+    title: 'Música y sonido',
     desc: 'Música electrónica original del juego. Va cambiando de tema sola; en los partidos suena más bajito.',
     on: 'Prender música',
     off: 'Apagar música',

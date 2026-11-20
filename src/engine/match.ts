@@ -63,7 +63,7 @@ export const GOAL_FINISH = 0.72;
 export type MatchEventType =
   | 'kickoff' | 'goal' | 'penaltyGoal' | 'penaltyMiss' | 'save' | 'miss' | 'blocked' | 'bigChanceMiss'
   | 'woodwork' | 'yellow' | 'secondYellow' | 'red' | 'injury' | 'sub' | 'halftime' | 'fulltime'
-  | 'offside' | 'pressBroken' | 'counter' | 'tactics' | 'corner'
+  | 'offside' | 'pressBroken' | 'counter' | 'tactics' | 'corner' | 'foul'
   | 'extraTime' | 'extraHalf' | 'shootout' | 'shootGoal' | 'shootMiss';
 
 export interface MatchEvent {
@@ -1076,6 +1076,8 @@ export class MatchSim {
     const opp = offender.side;
     const t = this.teams[opp].tactics;
     this.stats.fouls[opp]++;
+    // (sólo para la transmisión: el silbato; no cambia nada del partido)
+    this.push('foul', opp, offender.p.id, victim.p.id);
     offender.rating -= 0.08;
     const cardP = [0.1, 0.17, 0.28][t.tackling];
     if (this.rng.chance(0.012 + 0.012 * t.tackling)) this.sendOff(offender, 'red');

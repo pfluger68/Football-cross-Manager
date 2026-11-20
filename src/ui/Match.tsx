@@ -1,3 +1,5 @@
+import { sfx } from '../audio/sfx';
+import { SfxButton } from './MusicControls';
 import { useEffect, useRef, useState } from 'react';
 import { EXHAUSTED_COND, HALF_TICK, subsAllowed, TICKS_PER_MINUTE, type MatchEvent, type MatchSim, type SimPlayer } from '../engine/match';
 import { defaultKits, matchKits, readableOn } from '../engine/design';
@@ -144,7 +146,10 @@ export function MatchScreen() {
         // leyenda para el evento importante más reciente que ya se mostró
         const sh = b.shown();
         if (sh.events > seenEv.current) {
-          const fresh = sim.events.slice(seenEv.current, sh.events).filter((e) => CAPTION.has(e.type));
+          // sonidos (si se puso al día de golpe, no suena todo junto); en el avance rápido, sólo lo importante
+          const all = sim.events.slice(seenEv.current, sh.events);
+          if (all.length <= 6) for (const e of all) if (b.fastForward < 0.3 || LOUD.has(e.type)) sfx.event(e);
+          const fresh = all.filter((e) => CAPTION.has(e.type));
           seenEv.current = sh.events;
           const e = fresh[fresh.length - 1];
           if (e) {
@@ -166,6 +171,13 @@ export function MatchScreen() {
       window.clearInterval(bg);
     };
   }, [sim, humanSide]);
+
+  // la hinchada de fondo, mientras estás en el partido
+  useEffect(() => {
+    if (!sim) return;
+    sfx.enterMatch();
+    return () => sfx.leaveMatch();
+  }, [sim]);
 
   // vista 3D: se carga sólo cuando se elige (three.js pesa bastante)
   useEffect(() => {
@@ -304,6 +316,7 @@ export function MatchScreen() {
             <div className="row wrap">
               <Seg value={mode} onChange={setMode} options={[{ v: '2d' as const, label: '2D' }, { v: '3d' as const, label: '3D' }]} />
               <Seg value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ v: s.v, label: s.v === 'hl' ? `⭐ ${t('match.hlShort')}` : s.label }))} />
+              <SfxButton />
               {/* los partidos no se pausan ni se saltan: sólo se sigue desde el entretiempo */}
               {!shown.done && isHalf && (
                 <button
@@ -435,10 +448,13 @@ const ICON: Partial<Record<MatchEvent['type'], string>> = {
   extraTime: '⏱️', extraHalf: '⏱️', shootout: '🎯', shootGoal: '✅', shootMiss: '❌',
 };
 
+/** Lo que suena aunque la transmisión esté en avance rápido. */
+const LOUD = new Set(['kickoff', 'goal', 'penaltyGoal', 'halftime', 'fulltime', 'extraTime', 'red', 'secondYellow', 'shootGoal']);
+
 function Feed({ sim, count }: { sim: MatchSim; count: number }) {
   const names = playerNames(sim);
   // el relato acompaña lo que se está mostrando (no adelanta goles)
-  const evs = sim.events.slice(0, count).reverse();
+  const evs = sim.events.slice(0, count).filter((e) => e.type !== 'foul').reverse();
   return (
     <div className="feed">
       {evs.map((e, i) => (
