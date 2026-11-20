@@ -754,8 +754,19 @@ describe('amigos', () => {
 describe('desafíos en vivo y horarios', () => {
   it('los partidos oficiales tienen prioridad: se propone jugar después', async () => {
     const { officialBusy, planChallenge, plansOf, dropPlan, AFTER_OFFICIAL_MS } = await import('../src/engine/friends');
-    const { nextHumanFixture } = await import('../src/engine/career');
-    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', seed: 93 });
+    const { nextHumanFixture, GLOBAL_EPOCH, HOUR } = await import('../src/engine/career');
+    const { vi } = await import('vitest');
+    // En hora fija, newGame se suma a la temporada mundial en curso y simula todas las fechas ya
+    // jugadas: con el reloj real tarda más cuanto más avanzada está (hasta ~6 s el día 27) y el
+    // test se pasaba del tiempo límite. Se fija el reloj al primer día de una temporada.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(GLOBAL_EPOCH + 10 * HOUR));
+    let s: ReturnType<typeof newGame>;
+    try {
+      s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', seed: 93 });
+    } finally {
+      vi.useRealTimers();
+    }
     const fx = nextHumanFixture(s)!;
     // a una hora del partido: libre
     expect(officialBusy(s, fx.scheduledAt - 60 * 60_000)).toBeNull();
