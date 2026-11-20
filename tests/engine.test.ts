@@ -271,8 +271,16 @@ describe('selecciones', () => {
     s.cups = {};
     createIntl(s);
     expect(s.intl!.tournaments[0].teams.length).toBe(32);
-    // que una lesión al azar no lo deje afuera de la convocatoria
-    for (let d = 0; d < 27; d++) { star.injuryDays = 0; advanceDay(s); }
+    // que una lesión al azar no lo deje afuera (ni antes ni durante el día de la convocatoria)
+    const { CALLUP_DAY } = await import('../src/engine/national');
+    for (let d = 0; d < 27; d++) {
+      star.injuryDays = 0;
+      star.suspensionMatches = 0;
+      // el día de la convocatoria tu club no juega (ni la reserva): así no se lesiona justo ese día
+      const me = humanClub(s).id;
+      if (s.day === CALLUP_DAY - 1 || s.day === CALLUP_DAY) s.fixtures = s.fixtures.filter((f) => (f.homeId !== me && f.awayId !== me) || !!f.result);
+      advanceDay(s);
+    }
     // el día 27 (final) se juega al pasar al día siguiente: lo simulamos directo para no cerrar la temporada
     const { simulateDay } = await import('../src/engine/career');
     simulateDay(s, 27);
