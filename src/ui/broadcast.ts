@@ -59,6 +59,8 @@ function ballHeight(sim: MatchSim): number {
 /** Momento del golpe dentro del paso de un cuadro al otro (coincide con la animación). */
 /** momento (0-1 del cuadro) en que la pelota sale del pie */
 export const KICK_AT = 0.32;
+/** la pelota, delante del pie del que patea (metros) */
+const FOOT_AHEAD = 0.35;
 
 /** Pases y remates: alguien le pega a la pelota. */
 const KICKS = new Set(['pass', 'long', 'through', 'cross', 'clear']);
@@ -703,7 +705,20 @@ export class Broadcast {
     const straight = f1.shot || f2.shot;
     // cuando alguien le pega, la pelota sale recién en el momento del golpe (no antes)
     const tb = f1.kickBy ? Math.max(0, (t - KICK_AT) / (1 - KICK_AT)) : t;
-    const b = (k: 0 | 1) => (straight || f1.kickBy ? f1.ball[k] + (f2.ball[k] - f1.ball[k]) * tb : cr(f0.ball[k], f1.ball[k], f2.ball[k], f3.ball[k], t));
+    // el que patea sigue moviéndose mientras arma el golpe: la pelota va pegada a su pie y sale
+    // desde ahí (un poco adelante, hacia donde la manda) justo en el momento del golpe
+    let from: [number, number] = [f1.ball[0], f1.ball[1]];
+    if (f1.kickBy && f1.kickTo && f1.kickKind !== 'header') {
+      const foot = this.posAt(Math.floor(h) + Math.min(t, KICK_AT), f1.kickBy);
+      if (foot) {
+        const dx = (f1.kickTo[0] - foot[0]) * 105;
+        const dy = (f1.kickTo[1] - foot[1]) * 68;
+        // (se adelanta de a poco: sin saltos al empezar el gesto)
+        const d = (Math.hypot(dx, dy) || 1) / Math.min(1, t / KICK_AT);
+        from = [foot[0] + (dx / d) * (FOOT_AHEAD / 105), foot[1] + (dy / d) * (FOOT_AHEAD / 68)];
+      }
+    }
+    const b = (k: 0 | 1) => (straight || f1.kickBy ? from[k] + (f2.ball[k] - from[k]) * tb : cr(f0.ball[k], f1.ball[k], f2.ball[k], f3.ball[k], t));
     const bh = Math.max(0, f1.ball[2] + (f2.ball[2] - f1.ball[2]) * tb);
     const touch = (sp: SimPlayer): Touch | null => {
       // el gesto arranca al final del cuadro anterior (perfilarse y armar) y sigue en este (golpe y acompañar)
