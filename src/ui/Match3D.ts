@@ -14,7 +14,7 @@ import { defaultKits, matchKits, readableOn } from '../engine/design';
 import { FORMATIONS } from '../engine/formations';
 import type { MatchSim, SimPlayer } from '../engine/match';
 import type { Kit } from '../engine/types';
-import type { PitchView, Touch } from './broadcast';
+import { KICK_AT, type PitchView, type Touch } from './broadcast';
 
 const PW = 105;
 const PH = 68;
@@ -350,6 +350,12 @@ interface Rig {
   walk: THREE.AnimationAction;
   run: THREE.AnimationAction;
   bones: Record<'upL' | 'upR' | 'legL' | 'legR' | 'spine' | 'armL' | 'armR' | 'neck', THREE.Object3D>;
+  /** todos los huesos por nombre (para los gestos capturados) */
+  named: Record<string, THREE.Object3D>;
+  /** usa la otra variante de remate */
+  alt: boolean;
+  /** tiempo festejando */
+  cel?: number;
   /** velocidad real en pantalla (m/s), suavizada */
   v: number;
   lx?: number;
@@ -415,6 +421,65 @@ vec3 kitColor(vec3 p) {
   };
   return m;
 }
+
+/**
+ * Gestos capturados de personas reales (base de datos de captura de movimiento de la CMU,
+ * traspasados al esqueleto del jugador): remates, pase y festejo. Cuadros parejos por hueso.
+ */
+interface Gesture {
+  dur: number;
+  fps: number;
+  /** segundo del golpe a la pelota */
+  hit: number;
+  /** sólo la parte de arriba del cuerpo (las piernas siguen corriendo) */
+  upper?: boolean;
+  bones: Record<string, number[]>;
+  hips?: number[];
+}
+let gestureData: Promise<void> | null = null;
+let gestures: Record<string, Gesture> | null = null;
+function loadGestures() {
+  if (!gestureData)
+    gestureData = fetch(`${import.meta.env.BASE_URL}models/gestures.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { clips?: Record<string, Gesture> } | null) => {
+        gestures = d?.clips ?? null;
+      })
+      .catch(() => {
+        gestures = null;
+      });
+  return gestureData;
+}
+const UPPER = new Set(['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand']);
+const gq = new THREE.Quaternion();
+const gq2 = new THREE.Quaternion();
+/** Pone al jugador en la pose del gesto en ese segundo, mezclado (w) con lo que ya estaba haciendo. */
+function applyGesture(rg: Rig, g: Gesture, time: number, w: number) {
+  if (w <= 0) return;
+  const fp = Math.max(0, Math.min(g.dur, time)) * g.fps;
+  for (const [name, v] of Object.entries(g.bones)) {
+    if (g.upper && !UPPER.has(name)) continue;
+    const b = rg.named[name];
+    if (!b) continue;
+    const n = v.length / 4;
+    const i0 = Math.min(n - 1, Math.floor(fp));
+    const i1 = Math.min(n - 1, i0 + 1);
+    gq.fromArray(v, i0 * 4);
+    gq2.fromArray(v, i1 * 4);
+    gq.slerp(gq2, fp - i0);
+    b.quaternion.slerp(gq, w);
+  }
+  const hips = rg.named.Hips;
+  if (g.hips && !g.upper && hips) {
+    const n = g.hips.length / 3;
+    const i0 = Math.min(n - 1, Math.floor(fp));
+    const i1 = Math.min(n - 1, i0 + 1);
+    const y = mix(g.hips[i0 * 3 + 1], g.hips[i1 * 3 + 1], fp - i0);
+    hips.position.y = mix(hips.position.y, y, w);
+  }
+}
+/** avance del gesto (0-1) en el que la pelota sale del pie */
+const HIT_P = 0.3 + 0.7 * KICK_AT;
 
 let playerModel: Promise<GLTF | null> | null = null;
 /** Modelo de jugador con esqueleto y animaciones (se descarga sólo al usar la vista 3D). */
@@ -558,7 +623,28 @@ function animateRig(f: Figure, rg: Rig, touch: Touch | null, side: 1 | -1, dt: n
   for (const o of [f.legL, f.legR, f.kneeL, f.kneeR, f.armL, f.armR, f.torso]) o.rotation.set(0, 0, 0);
   f.body.position.set(0, 0, 0);
   f.body.rotation.set(0, 0, 0);
+  if (touch?.kind !== 'celebrate') rg.cel = 0;
   if (!touch) return;
+  // gestos capturados de personas reales (si se pudieron cargar)
+  const gs = gestures;
+  if (gs && (touch.kind === 'pass' || touch.kind === 'shot')) {
+    const g = touch.kind === 'shot' ? (rg.alt ? gs.shot2 ?? gs.shot : gs.shot) : gs.pass;
+    if (g) {
+      // el golpe de la captura coincide con la salida de la pelota
+      const p = clamp01(touch.p);
+      const tt = p < HIT_P ? (p / HIT_P) * g.hit : g.hit + ((p - HIT_P) / (1 - HIT_P)) * (g.dur - g.hit);
+      applyGesture(rg, g, tt, clamp01(Math.min(p / 0.12, (1 - p) / 0.15)));
+      return;
+    }
+  }
+  if (gs?.celebrate && touch.kind === 'celebrate') {
+    // brazos al cielo, de ida y vuelta (las piernas siguen corriendo)
+    rg.cel = (rg.cel ?? 0) + dt;
+    const g = gs.celebrate;
+    const cyc = rg.cel % (2 * g.dur);
+    applyGesture(rg, g, cyc > g.dur ? 2 * g.dur - cyc : cyc, clamp01(rg.cel / 0.3));
+    return;
+  }
   animateTouch(f, touch, side);
   const b = rg.bones;
   b.upL.rotateX(f.legL.rotation.x);
@@ -897,6 +983,14 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
       phase: hash(id) % 7, heading: 0,
       rig: {
         mixer, idle: act('idle', 1), walk: act('walk', 0), run: act('run', 0), v: 0,
+        named: (() => {
+          const m: Record<string, THREE.Object3D> = {};
+          model.traverse((o) => {
+            if (o.name.startsWith('mixamorig')) m[o.name.slice(9)] = o;
+          });
+          return m;
+        })(),
+        alt: hash(id + 'k') % 2 === 0,
         bones: { upL: bone('LeftUpLeg'), upR: bone('RightUpLeg'), legL: bone('LeftLeg'), legR: bone('RightLeg'), spine: bone('Spine1'), armL: bone('LeftArm'), armR: bone('RightArm'), neck: bone('Neck') },
       },
     };
@@ -1024,6 +1118,7 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
 
   // cuando termina de bajar el modelo con esqueleto, los jugadores se rearman con él
   let disposed = false;
+  void loadGestures();
   loadPlayerModel().then((g) => {
     if (!g || disposed) return;
     gltf = g;

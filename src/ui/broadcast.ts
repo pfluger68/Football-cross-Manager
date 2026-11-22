@@ -57,7 +57,8 @@ function ballHeight(sim: MatchSim): number {
 }
 
 /** Momento del golpe dentro del paso de un cuadro al otro (coincide con la animación). */
-const KICK_AT = 0.32;
+/** momento (0-1 del cuadro) en que la pelota sale del pie */
+export const KICK_AT = 0.32;
 
 /** Pases y remates: alguien le pega a la pelota. */
 const KICKS = new Set(['pass', 'long', 'through', 'cross', 'clear']);
