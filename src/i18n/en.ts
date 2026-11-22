@@ -72,6 +72,17 @@ export const en: Dict = {
     keep: 'Keep this one',
     warn: 'The one you do not choose is lost. Check which has your latest changes (for example, the time of the last move).',
   },
+  liveMini: {
+    live: 'LIVE',
+    watch: 'Watch',
+    final: 'Full time',
+    pens: 'pens',
+    report: 'See summary',
+    reportShort: 'Summary',
+    leave: 'Keep playing without watching',
+    leaveHint: 'The match keeps going; you see it in a box at the top and can come back any time. While away, your assistant manages your team.',
+    ended: 'Full time: {home} {score} {away}',
+  },
   sfx: {
     title: 'Match sounds',
     desc: 'Referee whistle (kick-off, fouls, cards, offside, half-time and full-time) and a soft crowd that reacts to chances and celebrates goals.',

@@ -4,7 +4,7 @@ import {
   type GameState, type NewGameOptions,
 } from '../engine/career';
 import { legacyHeight } from '../engine/player';
-import type { Player, Tactics } from '../engine/types';
+import type { CrestDesign, Player, Tactics } from '../engine/types';
 import { addFriend, friendId as friendIdOf, officialBusy } from '../engine/friends';
 import type { OnlineMatch } from '../net/onlineMatch';
 import { ACADEMY, createAcademyMatch, recordAcademy, type AcademyOutcome } from '../engine/academy';
@@ -44,6 +44,15 @@ const LIVE_KEY = `fcm-live-v1${DEV_SUFFIX}`;
 /** Ritmo de la transmisión (ticks de partido por segundo real): con la página cerrada el partido sigue. */
 const RESUME_TICKS_PER_SEC = 9;
 
+export interface LiveFinal {
+  names: [string, string];
+  crests: [CrestDesign | undefined, CrestDesign | undefined];
+  score: [number, number];
+  pens?: [number, number];
+  /** pantalla con el resumen */
+  report: Screen;
+}
+
 interface LiveSnapshot {
   recipe: MatchSim['recipe'];
   commands: MatchCommand[];
@@ -56,6 +65,17 @@ interface LiveSnapshot {
   academyRun: { rivalId: string } | null;
   online: boolean;
   humanSide: 0 | 1;
+  /** se estaba jugando sin mirar (el partido sigue en el recuadro) */
+  away?: boolean;
+}
+
+/** De qué lado juega tu equipo (en las selecciones: el lado con más jugadores tuyos). */
+export function humanSideOf(sim: MatchSim, g: GameState): 0 | 1 {
+  if (sim.teams[0].input.clubId === g.humanClubId) return 0;
+  if (sim.teams[1].input.clubId === g.humanClubId) return 1;
+  const mine = new Set(g.clubs[g.humanClubId]?.playerIds ?? []);
+  const n = (side: 0 | 1) => sim.teams[side].all.filter((sp) => mine.has(sp.p.id)).length;
+  return n(0) >= n(1) ? 0 : 1;
 }
 
 /** Guarda el partido en curso (se llama seguido mientras se mira). */
@@ -74,7 +94,8 @@ export function saveLiveSnapshot(shownTick: number) {
     friendly: st.friendly,
     academyRun: st.academyRun,
     online: !!st.online,
-    humanSide: sim.teams[1].input.clubId === st.game.humanClubId ? 1 : 0,
+    humanSide: humanSideOf(sim, st.game),
+    away: st.liveAway,
   };
   try {
     localStorage.setItem(LIVE_KEY, JSON.stringify(snap));
@@ -160,6 +181,16 @@ interface Store {
   screen: Screen;
   live: MatchSim | null;
   liveFixtureId: string | null;
+  /** el partido sigue jugándose sin que lo mires (recuadro en vivo arriba) */
+  liveAway: boolean;
+  /** terminó mientras no mirabas: el resultado queda en el recuadro */
+  liveFinal: LiveFinal | null;
+  /** dejar de mirar el partido (sigue jugándose; tu equipo lo dirige la computadora) */
+  leaveLive: () => void;
+  /** volver a mirarlo (retomás el mando de tu equipo) */
+  watchLive: () => void;
+  /** avanza el partido que se juega sin mirar (lo llama un reloj) */
+  awayTick: (seconds: number) => void;
   toasts: Toast[];
   load: () => void;
   /** Retoma el partido que se estaba jugando antes de recargar la página. */
@@ -221,6 +252,16 @@ interface Store {
   goOnline: () => void;
 }
 
+/** Si había un partido jugándose sin mirar, se juega hasta el final (queda su resultado). */
+function settleAway() {
+  const st = useGame.getState();
+  if (!st.liveAway || !st.live) return;
+  st.live.runToEnd();
+  st.awayTick(0);
+}
+
+/** fracción de tick pendiente del partido que se juega sin mirar */
+let awayCarry = 0;
 let saveTimer: number | undefined;
 let cloudTimer: number | undefined;
 /**
@@ -439,6 +480,51 @@ export const useGame = create<Store>((set, get) => ({
   rev: 0,
   screen: 'home',
   live: null,
+  liveAway: false,
+  liveFinal: null,
+
+  leaveLive() {
+    const { live: sim, game: g, practice, online } = get();
+    if (!sim || !g || practice || online || sim.finished) return;
+    sim.autoPilot(humanSideOf(sim, g));
+    set({ liveAway: true, liveFinal: null, screen: 'home' });
+    saveLiveSnapshot(sim.tick);
+    window.scrollTo({ top: 0 });
+  },
+
+  watchLive() {
+    const { live: sim, game: g } = get();
+    if (!sim || !g) return;
+    sim.takeControl(humanSideOf(sim, g));
+    set({ liveAway: false, screen: 'match' });
+  },
+
+  awayTick(seconds) {
+    const { live: sim, liveAway, game: g } = get();
+    if (!sim || !liveAway || !g) return;
+    awayCarry += seconds * RESUME_TICKS_PER_SEC;
+    let n = Math.floor(awayCarry);
+    awayCarry -= n;
+    while (n-- > 0 && !sim.finished) sim.step();
+    if (!sim.finished) {
+      saveLiveSnapshot(sim.tick);
+      set({ rev: get().rev + 1 });
+      return;
+    }
+    // terminó sin que lo mires: queda el resultado en el recuadro (y el resumen listo)
+    const final: LiveFinal = {
+      names: [sim.teams[0].input.name, sim.teams[1].input.name],
+      crests: [sim.teams[0].input.crest, sim.teams[1].input.crest],
+      score: [sim.score[0], sim.score[1]],
+      pens: sim.pens ?? undefined,
+      report: 'report',
+    };
+    const here = get().screen;
+    get().finishLive();
+    final.report = get().screen;
+    set({ screen: here, liveAway: false, liveFinal: final });
+    get().toast(t('liveMini.ended', { home: final.names[0], away: final.names[1], score: `${final.score[0]}-${final.score[1]}` }), 'info');
+  },
   liveFixtureId: null,
   practice: false,
   tour: null,
@@ -536,11 +622,12 @@ export const useGame = create<Store>((set, get) => ({
         practice: snap.practice,
         friendly: snap.friendly,
         academyRun: snap.academyRun,
-        screen: 'match',
+        // si lo estabas dejando correr sin mirar, sigue así (en el recuadro)
+        ...(snap.away && !sim.finished ? { liveAway: true } : { screen: 'match' as Screen }),
       });
       // si terminó mientras no estabas, va directo al resultado
       if (sim.finished) get().finishLive();
-      else get().toast(t('match.resumed'), 'info');
+      else if (!snap.away) get().toast(t('match.resumed'), 'info');
     } catch (e) {
       console.error('No se pudo retomar el partido', e);
       giveUp();
@@ -635,6 +722,8 @@ export const useGame = create<Store>((set, get) => ({
   },
 
   startLive() {
+    // un partido que se jugaba sin mirar se termina antes de empezar otro
+    settleAway();
     const g = get().game;
     if (!g) return;
     // ponerse al día con el reloj (partidos de los demás que ya empezaron)
@@ -657,6 +746,8 @@ export const useGame = create<Store>((set, get) => ({
   },
 
   startPractice() {
+    // un partido que se jugaba sin mirar se termina antes de empezar otro
+    settleAway();
     const g = get().game;
     if (!g) return;
     ensureValidLineup(g);
@@ -679,6 +770,8 @@ export const useGame = create<Store>((set, get) => ({
   },
 
   startFriendly(opp, live) {
+    // un partido que se jugaba sin mirar se termina antes de empezar otro
+    settleAway();
     const g = get().game;
     if (!g) return;
     // los partidos oficiales tienen prioridad: no se juegan amistosos ni desafíos pegados a uno
@@ -705,6 +798,8 @@ export const useGame = create<Store>((set, get) => ({
   },
 
   startAcademy(rivalId, plan, rivalName, live) {
+    // un partido que se jugaba sin mirar se termina antes de empezar otro
+    settleAway();
     const g = get().game;
     const r = ACADEMY.find((x) => x.id === rivalId);
     if (!g || !r) return;
@@ -720,6 +815,8 @@ export const useGame = create<Store>((set, get) => ({
   },
 
   startIntlLive(fixtureId) {
+    // un partido que se jugaba sin mirar se termina antes de empezar otro
+    settleAway();
     const g = get().game;
     const f = g?.intl?.fixtures.find((x) => x.id === fixtureId);
     if (!g || !f || f.result) return;

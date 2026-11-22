@@ -70,6 +70,17 @@ export const es = {
     keep: 'Seguir con esta',
     warn: 'La que no elijas se pierde. Fijate cuál tiene tus últimos cambios (por ejemplo, la hora de la última jugada).',
   },
+  liveMini: {
+    live: 'EN VIVO',
+    watch: 'Mirar',
+    final: 'Final',
+    pens: 'pen.',
+    report: 'Ver resumen',
+    reportShort: 'Resumen',
+    leave: 'Seguir sin mirar',
+    leaveHint: 'El partido sigue jugándose; lo ves en un recuadro arriba y volvés cuando quieras. Mientras no mires, tu equipo lo dirige tu ayudante.',
+    ended: 'Terminó: {home} {score} {away}',
+  },
   sfx: {
     title: 'Sonidos del partido',
     desc: 'Silbato del árbitro (inicio, faltas, tarjetas, offside, entretiempo y final) y la hinchada de fondo, que reacciona en las jugadas de peligro y festeja los goles. Suave, sin aturdir.',

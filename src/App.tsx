@@ -1,3 +1,4 @@
+import { LiveMini } from './ui/LiveMini';
 import { MusicButton } from './ui/MusicControls';
 import { bootMusic, music } from './audio/music';
 import { CloudConflict } from './ui/CloudConflict';
@@ -87,6 +88,17 @@ export default function App() {
         st.mutate((g) => sync(g), true);
       }
     }, 2_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // el partido que se juega sin mirar sigue avanzando (al mismo ritmo que la transmisión)
+  useEffect(() => {
+    let last = Date.now();
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      useGame.getState().awayTick(Math.min(60, (now - last) / 1000));
+      last = now;
+    }, 500);
     return () => window.clearInterval(id);
   }, []);
 
@@ -195,6 +207,7 @@ export default function App() {
             </button>
           </div>
         </div>
+        <LiveMini />
         <MatchCountdownBar />
         <AuctionWatchBar />
         {body}

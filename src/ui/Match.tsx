@@ -37,6 +37,8 @@ export function MatchScreen() {
   const sim = useGame((s) => s.live);
   const game = useGame((s) => s.game)!;
   const finishLive = useGame((s) => s.finishLive);
+  const leaveLive = useGame((s) => s.leaveLive);
+  const online = useGame((s) => !!s.online);
   const practice = useGame((s) => s.practice);
   const intlLive = useGame((s) => s.intlLiveId);
   const toast = useGame((s) => s.toast);
@@ -317,6 +319,10 @@ export function MatchScreen() {
               <Seg value={mode} onChange={setMode} options={[{ v: '2d' as const, label: '2D' }, { v: '3d' as const, label: '3D' }]} />
               <Seg value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ v: s.v, label: s.v === 'hl' ? `⭐ ${t('match.hlShort')}` : s.label }))} />
               <SfxButton />
+              {/* dejar de mirar: el partido sigue en un recuadro arriba (no en la práctica ni en un desafío en vivo) */}
+              {!practice && !online && !shown.done && (
+                <button className="btn sm" onClick={leaveLive} title={t('liveMini.leaveHint')}>🏠 {t('liveMini.leave')}</button>
+              )}
               {/* los partidos no se pausan ni se saltan: sólo se sigue desde el entretiempo */}
               {!shown.done && isHalf && (
                 <button

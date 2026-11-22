@@ -179,7 +179,7 @@ const SHOT_EVENTS = new Set<MatchEventType>(['goal', 'save', 'miss', 'blocked', 
 /** Decisión de un mánager durante el partido (para poder rehacerlo igual). */
 export interface MatchCommand {
   tick: number;
-  kind: 'sub' | 'tactics' | 'swap' | 'control';
+  kind: 'sub' | 'tactics' | 'swap' | 'control' | 'auto';
   side: 0 | 1;
   a?: string;
   b?: string;
@@ -197,6 +197,7 @@ export function rebuildMatch(recipe: MatchSim['recipe'], commands: MatchCommand[
       else if (c.kind === 'sub' && c.a && c.b) sim.substitute(c.side, c.a, c.b);
       else if (c.kind === 'swap') sim.swapSlots(c.side, Number(c.a), Number(c.b));
       else if (c.kind === 'control') sim.takeControl(c.side);
+      else if (c.kind === 'auto') sim.autoPilot(c.side);
     }
   };
   while (!sim.finished && sim.tick < uptoTick) {
@@ -1343,6 +1344,13 @@ export class MatchSim {
   takeControl(side: 0 | 1) {
     this.teams[side].input.aiControlled = false;
     if (!this.stepping) this.commands.push({ tick: this.tick, kind: 'control', side });
+  }
+
+  /** El mánager deja de mirar: su equipo lo dirige la computadora (cambios, táctica). */
+  autoPilot(side: 0 | 1) {
+    if (this.teams[side].input.aiControlled) return;
+    this.teams[side].input.aiControlled = true;
+    if (!this.stepping) this.commands.push({ tick: this.tick, kind: 'auto', side });
   }
 
   /** Intercambia los puestos de dos jugadores en cancha. */
