@@ -92,6 +92,18 @@ export const es = {
     draw: 'Partido parejo: gol esperado {a} contra {b}.',
     loss: 'Partido parejo que se te escapó (gol esperado {a} contra {b}). Revisá el informe del rival antes del próximo.',
   },
+  backups: {
+    title: 'Copias de seguridad',
+    desc: 'Una copia por día de tu partida (las últimas 3), en este dispositivo 📱 y, si tenés cuenta, en la nube ☁️. Si algo sale mal, volvés a una.',
+    none: 'Todavía no hay copias: la primera se hace en unos segundos.',
+    summary: 'temporada {season}, día {day}',
+    restore: 'Volver a esta',
+    confirmTitle: '¿Volver a esta copia?',
+    confirm: 'Tu partida va a quedar como estaba el {date}. Lo que hiciste después se pierde (igual guardamos una copia de cómo estás ahora, por si te arrepentís).',
+    beforeRestore: 'antes de restaurar',
+    restored: 'Listo: tu partida volvió a la copia elegida.',
+    failed: 'No se pudo abrir esa copia.',
+  },
   liveMini: {
     live: 'EN VIVO',
     watch: 'Mirar',

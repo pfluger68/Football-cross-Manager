@@ -1,3 +1,4 @@
+import { backupIfNeeded } from './cloud/backups';
 import { LiveMini } from './ui/LiveMini';
 import { MusicButton } from './ui/MusicControls';
 import { bootMusic, music } from './audio/music';
@@ -5,7 +6,7 @@ import { CloudConflict } from './ui/CloudConflict';
 import { useEffect } from 'react';
 import { humanClub, nextRecoveryIn, sync } from './engine/career';
 import { money, t } from './i18n';
-import { useGame, pullCloud } from './store/game';
+import { useGame, pullCloud, isDevMode } from './store/game';
 import { cloudEnabled } from './cloud/client';
 import { Login } from './ui/Login';
 import { Club } from './ui/Club';
@@ -100,6 +101,20 @@ export default function App() {
       last = now;
     }, 500);
     return () => window.clearInterval(id);
+  }, []);
+
+  // copia de seguridad del día (en el dispositivo y, con cuenta, en la nube)
+  useEffect(() => {
+    const run = () => {
+      const st = useGame.getState();
+      if (st.game && !isDevMode()) void backupIfNeeded(st.game, st.user?.id);
+    };
+    const first = window.setTimeout(run, 15_000);
+    const id = window.setInterval(run, 10 * 60_000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+    };
   }, []);
 
   // durante los partidos, la música más bajita

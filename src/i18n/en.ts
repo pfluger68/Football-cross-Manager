@@ -94,6 +94,18 @@ export const en: Dict = {
     draw: 'An even match: expected goals {a} vs {b}.',
     loss: 'An even match that slipped away (expected goals {a} vs {b}). Check the rival report before the next one.',
   },
+  backups: {
+    title: 'Backups',
+    desc: 'One copy of your game per day (the last 3), on this device 📱 and, with an account, in the cloud ☁️. If something goes wrong, go back to one.',
+    none: 'No backups yet: the first one is made in a few seconds.',
+    summary: 'season {season}, day {day}',
+    restore: 'Go back to this one',
+    confirmTitle: 'Go back to this backup?',
+    confirm: 'Your game will be as it was on {date}. What you did afterwards is lost (we still keep a copy of how you are now, in case you change your mind).',
+    beforeRestore: 'before restoring',
+    restored: 'Done: your game went back to the chosen backup.',
+    failed: 'Could not open that backup.',
+  },
   liveMini: {
     live: 'LIVE',
     watch: 'Watch',

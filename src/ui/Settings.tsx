@@ -5,6 +5,7 @@ import { setLang, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { Seg } from './common';
 import { MusicCard } from './MusicControls';
+import { BackupsCard } from './Backups';
 
 export function Settings() {
   const g = useGameState();
@@ -28,6 +29,7 @@ export function Settings() {
     <div className="col" style={{ gap: 16, maxWidth: 640 }}>
       <h1>{t('settings.title')}</h1>
       <MusicCard />
+      <BackupsCard />
       {cloudEnabled && (
         <div className="card col">
           <h3>{t('auth.account')}</h3>

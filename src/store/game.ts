@@ -234,6 +234,8 @@ interface Store {
   toast: (text: string, kind?: Toast['kind']) => void;
   reset: () => void;
   importSave: (json: string) => boolean;
+  /** vuelve a una copia de seguridad */
+  restoreGame: (g: GameState) => boolean;
   // ---- cuentas
   user: Account | null;
   authReady: boolean;
@@ -906,6 +908,19 @@ export const useGame = create<Store>((set, get) => ({
     const user = get().user;
     if (user) deleteCloudSave(user.id).catch((e) => console.error(e));
     set({ game: null, screen: 'home', live: null, liveFixtureId: null, rev: get().rev + 1 });
+  },
+
+  restoreGame(g) {
+    if (g.version !== SAVE_VERSION || !g.clubs || !g.humanClubId) return false;
+    const cur = get().game;
+    clearLiveSnapshot();
+    prepare(g);
+    // sigue siendo la misma partida en la nube: se sube como la versión nueva
+    g.cloudBase = cur?.cloudBase;
+    g.ownerId = cur?.ownerId ?? g.ownerId;
+    persist(g);
+    set({ game: g, rev: get().rev + 1, screen: 'home', live: null, liveAway: false, liveFinal: null, liveFixtureId: null });
+    return true;
   },
 
   importSave(json) {
