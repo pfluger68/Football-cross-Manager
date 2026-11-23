@@ -608,6 +608,9 @@ export const es = {
     challengeLabel: 'Desafío',
   },
   achievements: {
+    seeAll: 'Ver todos los logros',
+    latest: 'Últimos logros ganados',
+    none: 'Todavía no ganaste logros: ¡a jugar!',
     title: 'Logros e insignias',
     hint: 'Metas de tu carrera. Cada logro queda como insignia en tu club y te regala un recurso.',
     unlocked: 'Logro desbloqueado',

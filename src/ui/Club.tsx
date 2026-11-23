@@ -46,10 +46,7 @@ export function Club() {
           <Stat label={t('club.capacity')} value={STADIUM_CAPACITY[club.facilities.stadium.level].toLocaleString()} />
         </div>
       </div>
-      <IdentityCard />
-      <VitrinaCard />
-      <LegendsCard />
-      <AchievementsCard />
+      {/* lo que se usa seguido, arriba: instalaciones y recursos */}
       <div data-tour="facilities">
         <h2 className="section">{t('club.facilities')}</h2>
         <div className="grid3">
@@ -65,6 +62,10 @@ export function Club() {
         </div>
       </div>
       <Resources />
+      <IdentityCard />
+      <VitrinaCard />
+      <AchievementsCard />
+      <LegendsCard />
       <div className="tiny muted">{club.name} · {t('common.level', { n: Math.round(Object.values(club.facilities).reduce((a, f) => a + f.level, 0) / 6) })}</div>
     </div>
   );

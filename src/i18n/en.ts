@@ -610,6 +610,9 @@ export const en: Dict = {
     challengeLabel: 'Challenge',
   },
   achievements: {
+    seeAll: 'See all achievements',
+    latest: 'Latest achievements',
+    none: 'No achievements yet: go play!',
     title: 'Achievements & badges',
     hint: 'Career goals. Each achievement stays as a badge on your club and gives you a free resource.',
     unlocked: 'Achievement unlocked',
