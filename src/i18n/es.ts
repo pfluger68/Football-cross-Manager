@@ -1097,6 +1097,8 @@ export const es = {
     advice: 'te conviene rotar con 🔄 Suplentes y juveniles.',
   },
   market: {
+    sellChance: { sure: 'van a pujar seguro (vale {value})', maybe: '{p}% de que pujen (vale {value})', never: 'nadie va a pagar eso (vale {value})' },
+    sellSuggest: 'Usar {price}',
     prospect: 'Promesa',
     title: 'Mercado',
     auctions: 'Subastas',
@@ -1292,6 +1294,7 @@ export const es = {
     auctionLost: 'Perdiste la subasta por {player}.',
     sold: 'Vendiste a {player} por {money}.',
     unsold: 'Nadie ofertó por {player}.',
+    unsoldWhy: 'Nadie ofertó por {player}: pediste {price} y para los clubes vale alrededor de {value}. Probá con {suggest}.',
     seasonEnd: 'Fin de temporada: terminaste {position}º. Premio: {prize}.',
     retired: '{player} se retiró a los {age} años.',
     youth: 'La cantera promueve a {player} ({pos}).',

@@ -211,3 +211,22 @@ export function freeReason(p: Player): string {
   const list = p.age <= 21 ? FREE_REASONS.young : p.age <= 29 ? FREE_REASONS.prime : FREE_REASONS.veteran;
   return list[h % list.length];
 }
+
+/** Lo que los clubes están dispuestos a pagar por un jugador tuyo: entre estas veces su valor. */
+export const AI_PAY_MIN = 0.6;
+export const AI_PAY_MAX = 1.3;
+
+/**
+ * Probabilidad (0-1) de que algún club puje por tu jugador con ese precio inicial: cada subasta,
+ * los clubes deciden un tope al azar entre el 60% y el 130% de su valor; si pedís más, nadie puja.
+ */
+export function sellChance(startPrice: number, value: number): number {
+  if (value <= 0) return 0;
+  const k = startPrice / value;
+  return Math.max(0, Math.min(1, (AI_PAY_MAX - k) / (AI_PAY_MAX - AI_PAY_MIN)));
+}
+
+/** Precio inicial sugerido: casi seguro que pujan (y se puede ir más arriba en la subasta). */
+export function suggestedSellPrice(value: number): number {
+  return Math.max(10000, Math.round((value * 0.7) / 5000) * 5000);
+}

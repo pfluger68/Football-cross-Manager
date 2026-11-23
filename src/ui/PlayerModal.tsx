@@ -1,7 +1,7 @@
 import { ContractBox, PlayerOffers } from './Contracts';
 import { useState } from 'react';
 import { applyItem, fullRecoveryIn, MAX_RESTS_PER_DAY, restsLeft, restsUsedToday, humanClub, listForSale, quickSell, releasePlayer } from '../engine/career';
-import { quickSalePrice } from '../engine/market';
+import { quickSalePrice, sellChance, suggestedSellPrice } from '../engine/market';
 import { overall, playerValue } from '../engine/player';
 import { potentialRange } from '../engine/youth';
 import { SKILL_GROUPS, type Skill } from '../engine/types';
@@ -167,7 +167,7 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
                       onChange={(e) => setPriceText(e.target.value.replace(/\D/g, ''))} onBlur={() => setPriceText(String(price))} />
                     <button type="button" className="btn sm" onClick={() => setPriceText(String(price + 5000))}>+</button>
                   </div>
-                  <span className="tiny muted">{money(price)}</span>
+                  <SellHint price={price} value={playerValue(p)} onSuggest={(v) => setPriceText(String(v))} />
                 </label>
                 <button
                   className="btn accent"
@@ -222,5 +222,25 @@ function Info({ label, value }: { label: string; value: React.ReactNode }) {
       <span className="tiny muted">{label}</span>
       <b>{value}</b>
     </div>
+  );
+}
+
+/** Semáforo del precio de venta: ¿van a pujar los clubes a ese precio? (con el precio sugerido) */
+export function SellHint({ price, value, onSuggest }: { price: number; value: number; onSuggest?: (v: number) => void }) {
+  const c = sellChance(price, value);
+  const sug = suggestedSellPrice(value);
+  const [icon, cls, key] = c >= 0.85 ? ['🟢', 'good', 'sure'] : c > 0 ? ['🟡', 'warn', 'maybe'] : ['🔴', 'bad', 'never'];
+  return (
+    <span className={`tiny ${cls}`} style={{ display: 'block', fontWeight: 400 }}>
+      {money(price)} · {icon} {t(`market.sellChance.${key}`, { p: Math.round(c * 100), value: money(value) })}
+      {c < 0.85 && onSuggest && (
+        <>
+          {' '}
+          <button type="button" className="btn sm ghost" style={{ padding: '0 6px' }} onClick={(e) => { e.preventDefault(); onSuggest(sug); }}>
+            {t('market.sellSuggest', { price: money(sug) })}
+          </button>
+        </>
+      )}
+    </span>
   );
 }

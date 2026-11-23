@@ -7,7 +7,7 @@
 import { changeMood, dailySponsorIncome, homeSupport, fansAfterMatch, finance, generateOffers, marketingActive, moodAttendance, record, sponsorsSeasonEnd, sponsorWinBonus, TICKET, type FinanceState } from './finance';
 import { startUpgrade, type UpgradeError } from './facilities';
 import { defaultFacilities, processUpgrades, recoveryIntervalMs, recoveryPerHour, STADIUM_CAPACITY, trainingBonus } from './facilities';
-import { aiReact, AUCTION_NEW_MIN, AUCTION_TIERS_MIN, generateAuctions, generateFreeAgents, settle, type Auction, type FreeAgent } from './market';
+import { aiReact, suggestedSellPrice, AUCTION_NEW_MIN, AUCTION_TIERS_MIN, generateAuctions, generateFreeAgents, settle, type Auction, type FreeAgent } from './market';
 import { MATCH_TICKS, MatchSim, OFFICIAL_SUBS, rebuildMatch, type MatchResult, type MatchTeamInput } from './match';
 import { CLUB_COLORS, randomClubName, shortName } from './names';
 import { crestOf, initialsOf, kitsOf, randomIdentity } from './design';
@@ -1297,7 +1297,8 @@ function resolveAuctions(s: GameState): boolean {
         delete s.players[a.player.id];
         addNews(s, 'sold', { player: `${a.player.firstName} ${a.player.lastName}`, money: price });
       } else if (p) {
-        addNews(s, 'unsold', { player: `${p.firstName} ${p.lastName}` });
+        const value = playerValue(p);
+        addNews(s, 'unsoldWhy', { player: `${p.firstName} ${p.lastName}`, price: a.startPrice, value, suggest: suggestedSellPrice(value) });
       }
       return false;
     }

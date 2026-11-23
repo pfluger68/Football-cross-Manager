@@ -1099,6 +1099,8 @@ export const en: Dict = {
     advice: 'consider rotating with 🔄 Subs and youngsters.',
   },
   market: {
+    sellChance: { sure: 'clubs will surely bid (worth {value})', maybe: '{p}% chance of bids (worth {value})', never: 'nobody will pay that (worth {value})' },
+    sellSuggest: 'Use {price}',
     prospect: 'Prospect',
     title: 'Market',
     auctions: 'Auctions',
@@ -1294,6 +1296,7 @@ export const en: Dict = {
     auctionLost: 'You lost the auction for {player}.',
     sold: 'You sold {player} for {money}.',
     unsold: 'Nobody bid for {player}.',
+    unsoldWhy: 'Nobody bid for {player}: you asked {price} and clubs value him at around {value}. Try {suggest}.',
     seasonEnd: 'Season over: you finished {position}. Prize: {prize}.',
     retired: '{player} retired at {age}.',
     youth: 'The academy promotes {player} ({pos}).',

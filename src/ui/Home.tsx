@@ -27,6 +27,7 @@ export function newsText(n: NewsItem): string {
   const p: Record<string, string | number> = { ...n.params };
   if (p.facility) p.facility = t(`club.names.${p.facility}`);
   if (typeof p.money === 'number') p.money = money(p.money);
+  for (const k of ['price', 'value', 'suggest'] as const) if (typeof p[k] === 'number') p[k] = money(p[k] as number);
   if (typeof p.prize === 'number') p.prize = money(p.prize);
   if (p.pos) p.pos = t(`positions.${p.pos}`);
   if (p.cup) p.cup = ['world', 'europe', 'samerica', 'north', 'asia', 'africa'].includes(String(p.cup)) ? t(`intl.${p.cup}`) : t(`cups.${p.cup}`);

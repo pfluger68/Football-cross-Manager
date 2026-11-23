@@ -1,7 +1,8 @@
+import { SellHint } from './PlayerModal';
 import { useEffect, useState } from 'react';
 import { humanClub, now, signPlayer, tickAuctions } from '../engine/career';
 import { freeReason, minIncrement, offerContract, placeHumanBid, type Auction, type FreeAgent } from '../engine/market';
-import { overall, positionLine, type PosLine } from '../engine/player';
+import { overall, positionLine, type PosLine, playerValue } from '../engine/player';
 import type { Player } from '../engine/types';
 import { Rng } from '../engine/rng';
 import { duration, money, t } from '../i18n';
@@ -102,7 +103,10 @@ export function Market() {
           <h3>{t('market.yourListings')}</h3>
           <div className="grid2">
             {selling.map((a) => (
-              <AuctionCard key={a.id} a={a} onView={() => openView(a.player)} />
+              <div key={a.id} className="col" style={{ gap: 4 }}>
+                <AuctionCard a={a} onView={() => openView(a.player)} />
+                {a.bids === 0 && <SellHint price={a.startPrice} value={playerValue(a.player)} />}
+              </div>
             ))}
           </div>
         </div>
