@@ -24,6 +24,9 @@ En los pasos de abajo, donde dice **TU-DIRECCION**, usá la dirección del proye
    Después hacé lo mismo con [`supabase/migrations/002_save_backups.sql`](../supabase/migrations/002_save_backups.sql):
    crea la tabla de **copias de seguridad** (una por día, las últimas 3 de cada usuario, comprimidas).
    Si ya tenías el proyecto creado, alcanza con correr sólo este segundo archivo.
+   Y lo mismo con [`supabase/migrations/003_reports.sql`](../supabase/migrations/003_reports.sql): crea la tabla
+   **reports**, donde llegan los problemas e ideas que mandan los jugadores desde Ajustes
+   (los ves en **Table Editor → reports**).
 4. Andá a **Authentication → URL Configuration**:
    - **Site URL:** `TU-DIRECCION` (la de Vercel).
    - **Redirect URLs:** agregá esa misma dirección (y `http://localhost:5173/` si vas a probar en tu PC).

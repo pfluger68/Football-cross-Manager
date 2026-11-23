@@ -104,6 +104,16 @@ export const es = {
     restored: 'Listo: tu partida volvió a la copia elegida.',
     failed: 'No se pudo abrir esa copia.',
   },
+  report: {
+    title: 'Reportar un problema o mandar una idea',
+    desc: 'Contanos qué pasó (o qué te gustaría) y lo vemos. Se envía junto con datos técnicos (pantalla, temporada, navegador) para encontrar el error más rápido.',
+    kinds: { bug: '🐞 Problema', idea: '💡 Idea', other: '💬 Otro' },
+    placeholder: { bug: '¿Qué pasó? ¿Qué estabas haciendo? ¿Qué esperabas que pasara?', idea: '¿Qué te gustaría que tenga el juego?', other: 'Escribinos…' },
+    send: 'Enviar',
+    sent: '¡Gracias! Recibimos tu mensaje.',
+    copied: 'No se pudo enviar (¿sin conexión?): copiamos tu mensaje para que lo mandes por otro lado.',
+    copyManual: 'Copiá tu mensaje:',
+  },
   liveMini: {
     live: 'EN VIVO',
     watch: 'Mirar',

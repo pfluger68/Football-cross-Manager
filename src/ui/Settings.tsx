@@ -6,6 +6,7 @@ import { useGame, useGameState } from '../store/game';
 import { Seg } from './common';
 import { MusicCard } from './MusicControls';
 import { BackupsCard } from './Backups';
+import { ReportProblemCard } from './ReportProblem';
 
 export function Settings() {
   const g = useGameState();
@@ -30,6 +31,7 @@ export function Settings() {
       <h1>{t('settings.title')}</h1>
       <MusicCard />
       <BackupsCard />
+      <ReportProblemCard />
       {cloudEnabled && (
         <div className="card col">
           <h3>{t('auth.account')}</h3>

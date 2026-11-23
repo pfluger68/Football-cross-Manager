@@ -106,6 +106,16 @@ export const en: Dict = {
     restored: 'Done: your game went back to the chosen backup.',
     failed: 'Could not open that backup.',
   },
+  report: {
+    title: 'Report a problem or send an idea',
+    desc: 'Tell us what happened (or what you would like) and we will look into it. Technical data (screen, season, browser) is sent along to find the bug faster.',
+    kinds: { bug: '🐞 Problem', idea: '💡 Idea', other: '💬 Other' },
+    placeholder: { bug: 'What happened? What were you doing? What did you expect?', idea: 'What would you like the game to have?', other: 'Write to us…' },
+    send: 'Send',
+    sent: 'Thanks! We got your message.',
+    copied: 'Could not send it (offline?): we copied your message so you can send it another way.',
+    copyManual: 'Copy your message:',
+  },
   liveMini: {
     live: 'LIVE',
     watch: 'Watch',
