@@ -1,6 +1,8 @@
 /**
  * RED EN TIEMPO REAL (desafíos en vivo entre amigos)
- * - Con Supabase configurado: un canal de tiempo real (broadcast + presencia). No usa tablas.
+ * - Con Supabase configurado: cada jugador tiene SU canal (ahí recibe los mensajes y avisa que está
+ *   conectado) y mira sólo los canales de SUS amigos (para saber si están conectados). Así escala:
+ *   nadie recibe la presencia ni los mensajes de toda la gente. No usa tablas.
  * - Sin Supabase (o en pruebas): BroadcastChannel entre pestañas del mismo navegador.
  * Los mensajes van dirigidos (`to`); cada cliente ignora lo que no es para él.
  */
@@ -38,13 +40,21 @@ export function myNetId(userId?: string | null): string {
   }
 }
 
+type Channel = ReturnType<NonNullable<typeof supabase>['channel']>;
+/** canal propio de un jugador */
+const chName = (id: string) => `fcm-u-${id}`;
+/** máximo de amigos a los que se mira la conexión */
+const MAX_WATCH = 90;
+
 class Net {
   id = '';
   online = new Set<string>();
   private listeners = new Set<Listener>();
   private presence = new Set<() => void>();
   private bc: BroadcastChannel | null = null;
-  private ch: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
+  private ch: Channel | null = null;
+  /** canales de los amigos (sólo para ver si están conectados y mandarles mensajes) */
+  private friends = new Map<string, { ch: Channel; ready: boolean }>();
   private seen = new Map<string, number>();
   private hb = 0;
 
@@ -54,13 +64,8 @@ class Net {
     this.id = id;
     const useSupabase = supabase && !devProfile();
     if (useSupabase && supabase) {
-      const ch = supabase.channel('fcm-net', { config: { broadcast: { self: false }, presence: { key: id } } });
+      const ch = supabase.channel(chName(id), { config: { broadcast: { self: false }, presence: { key: id } } });
       ch.on('broadcast', { event: 'msg' }, ({ payload }) => this.deliver(payload as NetMsg));
-      ch.on('presence', { event: 'sync' }, () => {
-        this.online = new Set(Object.keys(ch.presenceState()));
-        this.online.delete(this.id);
-        this.presence.forEach((f) => f());
-      });
       ch.subscribe((status) => {
         if (status === 'SUBSCRIBED') void ch.track({ id });
       });
@@ -100,12 +105,42 @@ class Net {
     this.hb = window.setInterval(beat, 2000);
   }
 
+  /** Mira la conexión de estos amigos (sus canales). Se llama cuando cambia la lista. */
+  watch(ids: string[]) {
+    if (!supabase || devProfile() || !this.id) return;
+    const want = new Set(ids.filter((x) => x && x !== this.id).slice(0, MAX_WATCH));
+    for (const [uid, f] of this.friends) {
+      if (want.has(uid)) continue;
+      void f.ch.unsubscribe();
+      this.friends.delete(uid);
+      if (this.online.delete(uid)) this.presence.forEach((fn) => fn());
+    }
+    for (const uid of want) {
+      if (this.friends.has(uid)) continue;
+      const ch = supabase.channel(chName(uid), { config: { broadcast: { self: false } } });
+      const entry = { ch, ready: false };
+      ch.on('presence', { event: 'sync' }, () => {
+        const on = uid in ch.presenceState();
+        const was = this.online.has(uid);
+        if (on) this.online.add(uid);
+        else this.online.delete(uid);
+        if (on !== was) this.presence.forEach((fn) => fn());
+      });
+      ch.subscribe((status) => {
+        if (status === 'SUBSCRIBED') entry.ready = true;
+      });
+      this.friends.set(uid, entry);
+    }
+  }
+
   stop() {
     window.clearInterval(this.hb);
     this.bc?.close();
     this.bc = null;
     if (this.ch) void this.ch.unsubscribe();
     this.ch = null;
+    for (const f of this.friends.values()) void f.ch.unsubscribe();
+    this.friends.clear();
     this.online.clear();
     this.id = '';
   }
@@ -115,10 +150,24 @@ class Net {
     this.listeners.forEach((f) => f(m));
   }
 
+  /** Manda un mensaje al canal del destinatario. */
   send(m: Omit<NetMsg, 'from'>) {
     const msg = { ...m, from: this.id } as NetMsg;
-    if (this.ch) void this.ch.send({ type: 'broadcast', event: 'msg', payload: msg });
-    else this.bc?.postMessage(msg);
+    if (!this.ch || !supabase) {
+      this.bc?.postMessage(msg);
+      return;
+    }
+    const f = this.friends.get(msg.to);
+    if (f?.ready) {
+      void f.ch.send({ type: 'broadcast', event: 'msg', payload: msg });
+      return;
+    }
+    // todavía no es amigo (o su canal no terminó de conectar): canal de un solo uso
+    const tmp = supabase.channel(chName(msg.to), { config: { broadcast: { self: false } } });
+    tmp.subscribe((status) => {
+      if (status !== 'SUBSCRIBED') return;
+      void tmp.send({ type: 'broadcast', event: 'msg', payload: msg }).finally(() => window.setTimeout(() => void tmp.unsubscribe(), 3000));
+    });
   }
 
   on(f: Listener) {

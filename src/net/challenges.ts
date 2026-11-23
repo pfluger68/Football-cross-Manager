@@ -163,9 +163,15 @@ function onMessage(m: NetMsg) {
 export function useNetLink() {
   const hasGame = useGame((s) => !!s.game);
   const userId = useGame((s) => s.user?.id ?? null);
+  // los amigos (sus identificadores de red): se mira sólo la conexión de ellos
+  const friendIds = useGame((s) => (s.game?.friends ?? []).map((f) => f.team.uid ?? '').filter(Boolean).sort().join(','));
+  useEffect(() => {
+    if (hasGame) net.watch(friendIds ? friendIds.split(',') : []);
+  }, [hasGame, friendIds, userId]);
   useEffect(() => {
     if (!hasGame) return;
     net.start(myNetId(userId));
+    net.watch((useGame.getState().game?.friends ?? []).map((f) => f.team.uid ?? '').filter(Boolean));
     const off = net.on(onMessage);
     const warned = new Set<string>();
     const id = window.setInterval(() => {
