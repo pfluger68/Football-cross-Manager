@@ -8,7 +8,7 @@
  */
 import { useEffect } from 'react';
 import { now } from '../engine/career';
-import { challengeInput, challengeTeam, type ChallengeTeam } from '../engine/friendly';
+import { challengeInput, challengeTeam, type ChallengeTeam, sanitizeTeam } from '../engine/friendly';
 import { addFriend, friendId, friendsOf, officialBusy, planChallenge } from '../engine/friends';
 import { MatchSim } from '../engine/match';
 import { t } from '../i18n';
@@ -119,7 +119,7 @@ function onMessage(m: NetMsg) {
   const g = st.game;
   if (!g) return;
   if (m.kind === 'invite') {
-    const team = m.team as ChallengeTeam;
+    const team = sanitizeTeam(m.team as ChallengeTeam);
     // ocupado: partido oficial cerca o mirando un partido → se propone otro horario
     const busy = officialBusy(g);
     if (busy || st.screen === 'match' || st.invite) {
@@ -143,7 +143,7 @@ function onMessage(m: NetMsg) {
   const o = st.outgoing;
   if (!o || o.mid !== m.mid) return;
   if (m.kind === 'accept') {
-    const team = m.team as ChallengeTeam;
+    const team = sanitizeTeam(m.team as ChallengeTeam);
     st.mutate((s) => addFriend(s, team));
     startOnline(o.mine, team, 0, o.to, o.mid, o.seed);
   } else if (m.kind === 'decline') {
@@ -152,7 +152,7 @@ function onMessage(m: NetMsg) {
   } else if (m.kind === 'busy') {
     useGame.setState({ outgoing: null, proposal: { friendId: o.friendId, at: Number(m.at), reason: 'them', fixtureAt: Number(m.fixtureAt) || undefined } });
   } else if (m.kind === 'auto') {
-    const team = m.team as ChallengeTeam;
+    const team = sanitizeTeam(m.team as ChallengeTeam);
     st.mutate((s) => addFriend(s, team));
     useGame.setState({ outgoing: null });
     st.startFriendly({ kind: 'challenge', team }, true);

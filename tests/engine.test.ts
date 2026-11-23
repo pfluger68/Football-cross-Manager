@@ -1204,3 +1204,15 @@ describe('reserva y minutos', () => {
     if (benched.length) expect(benched.every((p) => (p.benchStreak ?? 0) >= WANTS_MINUTES)).toBe(true);
   });
 });
+
+describe('filtro de nombres', () => {
+  it('marca los insultos (aunque estén disfrazados) y deja pasar nombres reales', async () => {
+    const { isOffensive, cleanName } = await import('../src/engine/profanity');
+    for (const n of ['Puto FC', 'Los Put4s', 'p u t o s', 'Club Mierda', 'Pelotudos United', 'puuuuto', 'Conchudos', 'Real Fuck', 'Shit City', 'Hijodeputa FC', 'Atlético Verga'])
+      expect(isOffensive(n), n).toBe(true);
+    for (const n of ['Atlético Cross', 'Puerto Madryn', 'Club Vergara', 'Dickson FC', 'Nazionale', 'Fagundes', 'Computadora FC', 'Diputados', 'Cono Sur', 'Sussex', 'Ortopedia', 'Real Pijao', 'Racing Club', 'Boca Juniors', 'Talleres', 'Huracán', 'Estudiantes', 'Gimnasia y Esgrima', 'Pablo'])
+      expect(isOffensive(n), n).toBe(false);
+    expect(cleanName('Puto FC')).toBe('**** FC');
+    expect(cleanName('Racing Club')).toBe('Racing Club');
+  });
+});

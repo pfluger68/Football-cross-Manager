@@ -197,6 +197,7 @@ export const es = {
     gateNote: 'además, la taquilla de cada partido de local crece en cada ronda.',
   },
   newGame: {
+    badName: 'Ese nombre tiene palabras ofensivas. Elegí otro: lo van a ver tus amigos y rivales.',
     title: 'Nueva carrera',
     subtitle: 'Fundá tu club y llevalo desde la última división hasta la cima.',
     manager: 'Tu nombre de manager',

@@ -6,6 +6,7 @@
  * No suman puntos, premios ni recursos, pero SÍ cansan, cambian la moral y puede
  * haber lesiones.
  */
+import { cleanName } from './profanity';
 import { addNews, baseQualityForLevel, humanClub, localDay, matchInput, now, squadOf, type GameState } from './career';
 import { matchGrowth } from './training';
 import type { ExtClub } from './clubs';
@@ -80,11 +81,16 @@ export function challengeTeam(s: GameState, uid?: string): ChallengeTeam {
   return ct;
 }
 
+/** Nombres que llegan de otro jugador: sin insultos (se tapan con asteriscos). */
+export function sanitizeTeam(ct: ChallengeTeam): ChallengeTeam {
+  return { ...ct, name: cleanName(String(ct.name ?? '')).slice(0, 40), manager: cleanName(String(ct.manager ?? '')).slice(0, 30) };
+}
+
 export function decodeChallenge(code: string): ChallengeTeam | null {
   try {
     const ct = JSON.parse(fromB64(code)) as ChallengeTeam;
     if (ct.v !== 1 || !Array.isArray(ct.players) || ct.players.length < 11) return null;
-    return ct;
+    return sanitizeTeam(ct);
   } catch {
     return null;
   }

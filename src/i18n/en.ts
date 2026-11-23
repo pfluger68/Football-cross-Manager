@@ -199,6 +199,7 @@ export const en: Dict = {
     gateNote: 'plus, the gate for each home match grows with every round.',
   },
   newGame: {
+    badName: 'That name contains offensive words. Please choose another: your friends and rivals will see it.',
     title: 'New career',
     subtitle: 'Found your club and take it from the bottom division to the top.',
     manager: 'Your manager name',

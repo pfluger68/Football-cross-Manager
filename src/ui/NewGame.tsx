@@ -1,3 +1,4 @@
+import { isOffensive } from '../engine/profanity';
 import { useState } from 'react';
 import type { Lang } from '../engine/career';
 import { defaultCrest, defaultKits, initialsOf } from '../engine/design';
@@ -20,6 +21,8 @@ export function NewGame() {
   });
   const [initialsTouched, setInitialsTouched] = useState(false);
 
+  // los nombres los ven tus amigos: sin insultos
+  const badName = isOffensive(manager) || isOffensive(club) || isOffensive(identity.crest.initials ?? '');
   return (
     <div className="newgame">
       <div className="card hero col" style={{ gap: 16 }}>
@@ -67,9 +70,10 @@ export function NewGame() {
           />
         </div>
         <div className="tiny muted">🕗 {t('newGame.scheduleInfo')}</div>
+        {badName && <div className="small bad">🚫 {t('newGame.badName')}</div>}
         <button
           className="btn primary lg block"
-          disabled={!club.trim()}
+          disabled={!club.trim() || badName}
           onClick={() =>
             start({
               managerName: manager.trim() || 'Manager',
