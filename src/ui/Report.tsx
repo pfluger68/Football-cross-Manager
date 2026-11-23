@@ -1,3 +1,4 @@
+import { matchVerdict } from '../engine/verdict';
 import { shortPlayerName } from '../engine/player';
 import { t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
@@ -81,6 +82,18 @@ export function Report() {
           </div>
         )}
         {mvp && <div className="center small" style={{ marginTop: 10 }}>⭐ MVP: <b>{name(mvp.id)}</b> ({mvp.rating.toFixed(1)})</div>}
+      </div>
+      {/* por qué ganaste / perdiste */}
+      <div className="card">
+        <h3 style={{ marginBottom: 8 }}>🧠 {t('verdict.title')}</h3>
+        <div className="col" style={{ gap: 6 }}>
+          {matchVerdict(r, humanSide).map((x) => (
+            <div key={x.key} className="row small" style={{ gap: 8, alignItems: 'flex-start' }}>
+              <span>{x.icon}</span>
+              <span>{t(`verdict.${x.key}`, x.params)}</span>
+            </div>
+          ))}
+        </div>
       </div>
       <div className="grid2">
         <div className="card">

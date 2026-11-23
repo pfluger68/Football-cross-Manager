@@ -1216,3 +1216,27 @@ describe('filtro de nombres', () => {
     expect(cleanName('Racing Club')).toBe('Racing Club');
   });
 });
+
+describe('por qué salió así', () => {
+  it('explica el resultado con hasta 3 razones coherentes', async () => {
+    const { matchVerdict } = await import('../src/engine/verdict');
+    const { createMatch, humanClub } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 8 });
+    const fx = s.fixtures.filter((x) => x.homeId === humanClub(s).id || x.awayId === humanClub(s).id);
+    for (let i = 0; i < 40; i++) {
+      const f = fx[i % fx.length];
+      s.rngState = (s.rngState + 7919 * (i + 1)) >>> 0;
+      const sim = createMatch(s, f, false);
+      sim.runToEnd();
+      const r = sim.result();
+      const me = (f.homeId === humanClub(s).id ? 0 : 1) as 0 | 1;
+      const v = matchVerdict(r, me);
+      expect(v.length).toBeGreaterThan(0);
+      expect(v.length).toBeLessThanOrEqual(3);
+      const won = r.score[me] > r.score[1 - me];
+      // nada de "mala suerte" en una victoria ni de "merecida" en una derrota
+      if (won) expect(v.some((x) => ['unlucky', 'outplayed', 'keeper', 'lateLoss', 'lateDraw', 'red', 'loss'].includes(x.key))).toBe(false);
+      else expect(v.some((x) => ['dominant', 'clinical', 'lateWin', 'oppRed', 'win', 'counter'].includes(x.key))).toBe(false);
+    }
+  }, 60_000);
+});
