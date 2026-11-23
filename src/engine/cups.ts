@@ -548,7 +548,17 @@ export function playAiCupFixtures(s: GameState, day: number, only?: (f: Fixture)
   const human = s.humanClubId;
   const rng = rngOf(s);
   const list = s.fixtures.filter((f) => f.comp && f.comp !== 'league' && fixtureDay(f) === day && !f.result && f.homeId !== human && f.awayId !== human && (!only || only(f)));
-  for (const f of list) {
+  for (const f of list) quickPlay(s, f, rng);
+  saveRng(s, rng);
+  for (const f of list) afterCupResult(s, f);
+}
+
+/**
+ * Resultado rápido de un partido (sin el motor completo): goles, alargue si define una llave y
+ * goleadores. Para los partidos de la IA y para ponerse al día al sumarse a mitad de temporada.
+ */
+export function quickPlay(s: GameState, f: Fixture, rng: Rng) {
+  {
     let [hg, ag] = quickResult(s, f, rng);
     // llave empatada en el partido que la define: alargue
     const ko = knockoutInfo(s, f);
@@ -565,8 +575,6 @@ export function playAiCupFixtures(s: GameState, day: number, only?: (f: Fixture)
     ].map((x) => (s.players[x.playerId] ? { clubId: x.clubId, playerId: x.playerId, minute: x.minute } : x));
     f.result = { homeGoals: hg, awayGoals: ag, scorers, ...(et ? { et: true } : {}) };
   }
-  saveRng(s, rng);
-  for (const f of list) afterCupResult(s, f);
 }
 
 // ------------------------------------------------------------------ clasificación

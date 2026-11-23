@@ -18,7 +18,7 @@ import { Rng } from './rng';
 import { adaptChance, autoLineup, counterTactics, defaultTactics } from './tactics';
 import { scoutReport } from './scouting';
 import { clubInfo, clubQuality, clubSquad, clubTactics, type ExtClub } from './clubs';
-import { afterCupResult, annulEarlyCupFixtures, knockoutInfo, createCups, createPromoCup, swapClubInCups, CUP_UNLOCK_LEVEL, cupsUnlocked, enforceCupLocks, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
+import { afterCupResult, annulEarlyCupFixtures, quickPlay, knockoutInfo, createCups, createPromoCup, swapClubInCups, CUP_UNLOCK_LEVEL, cupsUnlocked, enforceCupLocks, fixtureDay, playAiCupFixtures, qualificationFor, STAGE_GATE, type Cup, type CupId, type Qualification } from './cups';
 import { cupHour, intlHour } from './schedule';
 import { processYouth, type YouthAcademy } from './youth';
 import { bump, progress, type Progress } from './achievements';
@@ -463,6 +463,9 @@ export function joinMidSeason(s: GameState, t: number) {
   const club = humanClub(s);
   const snap = { news: [...s.news], money: club.money, items: { ...s.items }, fans: club.fans, fin: JSON.stringify(finance(s)), prog: JSON.stringify(s.progress ?? null) };
   const daysDone = Math.min(SEASON_DAYS, joinDay + (todayDone ? 1 : 0));
+  // lo anterior a tu llegada no se ve: se resuelve con el modelo rápido (si no, sumarse a fin de
+  // mes obligaba a jugar cientos de partidos completos y la pantalla quedaba congelada)
+  quickCatchUp = true;
   for (let d = 0; d < daysDone; d++) {
     simulateDay(s, d);
     // como en un día normal: los lesionados se van curando y los planteles descansan
@@ -471,6 +474,7 @@ export function joinMidSeason(s: GameState, t: number) {
       recover(s, 24);
     }
   }
+  quickCatchUp = false;
   s.day = Math.min(joinDay, SEASON_DAYS - 1);
   if (played > 0) placeHumanInContention(s, 26 - played);
   // arrancás fresco: el plantel no jugó esos partidos de verdad
@@ -935,6 +939,9 @@ export function simNames(sim: MatchSim): Record<string, string> {
  * Simula los partidos pendientes de un día. `due` limita a los que ya vencieron
  * (modo hora fija: un partido se juega solo si pasaron 2 horas de su horario).
  */
+/** ponerse al día al sumarse a mitad de temporada (modelo rápido) */
+let quickCatchUp = false;
+
 export function simulateDay(s: GameState, day: number, due?: number) {
   const human = s.humanClubId;
   // los partidos de los demás se juegan a su hora (y se van mostrando en vivo en la fecha);
@@ -946,7 +953,12 @@ export function simulateDay(s: GameState, day: number, due?: number) {
   playAiCupFixtures(s, day, pending);
   // liga (todos) y copas del jugador, con el motor completo, en orden de horario
   const list = s.fixtures.filter((f) => pending(f) && (isLeague(f) || f.homeId === human || f.awayId === human)).sort((a, b) => a.scheduledAt - b.scheduledAt);
-  for (const f of list) if (!f.result) playFixture(s, f);
+  if (quickCatchUp) {
+    const rng = rngOf(s);
+    for (const f of list) if (!f.result) quickPlay(s, f, rng);
+    saveRng(s, rng);
+    for (const f of list) if (f.comp && f.comp !== 'league') afterCupResult(s, f);
+  } else for (const f of list) if (!f.result) playFixture(s, f);
   // selecciones (23:00): convocatorias el día 20 y partidos de la última semana
   playIntlDay(s, day, due);
 }
