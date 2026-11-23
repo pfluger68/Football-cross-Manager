@@ -1240,3 +1240,32 @@ describe('por qué salió así', () => {
     }
   }, 60_000);
 });
+
+describe('premios de bienvenida', () => {
+  it('uno por día, en orden, y sólo en partidas nuevas', async () => {
+    const { claimWelcome, canClaimWelcome, WELCOME } = await import('../src/engine/welcome');
+    const { humanClub, DAY } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 41 });
+    const money0 = humanClub(s).money;
+    const rest0 = s.items.rest;
+    expect(claimWelcome(s)?.index).toBe(0);
+    expect(s.items.rest).toBe(rest0 + 2);
+    // el mismo día, no se puede otra vez
+    expect(canClaimWelcome(s)).toBe(false);
+    expect(claimWelcome(s)).toBeNull();
+    // al día siguiente, el segundo (plata, una sola vez)
+    s.timeOffset += DAY;
+    expect(claimWelcome(s)?.index).toBe(1);
+    expect(humanClub(s).money).toBe(money0 + 50_000 * s.leagueLevel);
+    for (let i = 2; i < WELCOME.length; i++) {
+      s.timeOffset += DAY;
+      expect(claimWelcome(s)?.index).toBe(i);
+    }
+    s.timeOffset += DAY;
+    expect(canClaimWelcome(s)).toBe(false);
+    // una partida de antes (sin premios) no los recibe
+    const old = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 42 });
+    old.welcome = undefined;
+    expect(canClaimWelcome(old)).toBe(false);
+  });
+});

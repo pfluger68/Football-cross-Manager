@@ -116,6 +116,15 @@ export const en: Dict = {
     copied: 'Could not send it (offline?): we copied your message so you can send it another way.',
     copyManual: 'Copy your message:',
   },
+  welcome: {
+    title: 'Welcome rewards',
+    desc: 'One reward per day during your first week. If you miss a day, it is not lost: it waits for you.',
+    day: 'Day {n}',
+    claim: 'Claim',
+    ready: 'You have a reward to claim today!',
+    tomorrow: 'Come back tomorrow for the next one.',
+    got: 'You got: {what}',
+  },
   liveMini: {
     live: 'LIVE',
     watch: 'Watch',
@@ -330,6 +339,7 @@ export const en: Dict = {
     hint: 'All your matches of the season with time and result. Tap a played match to see the details (goals, cards, subs and stats); an upcoming one, the rival formation. Next cup rounds appear once the draw is set.',
   },
   pending: {
+    welcome: 'You have a welcome reward to claim.',
     rotate: '{n} prospect(s) barely play: give them minutes in friendlies or the Academy with 🔄 Subs and youngsters.',
     title: 'To do',
     go: 'Go',

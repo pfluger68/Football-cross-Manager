@@ -1,3 +1,4 @@
+import { WelcomeCard } from './Welcome';
 import { useState } from 'react';
 import {
   advanceDay, humanClub, humanFixtures, matchAvailability, nextHumanFixture, now, squadOf, squadOverall, table, type NewsItem,
@@ -85,6 +86,7 @@ export function Home() {
   return (
     <div className="col" style={{ gap: 16 }}>
       <DayAgenda selected={sel?.id ?? null} onSelect={select} playId={avail === 'ready' ? f?.id : undefined} onPlay={() => startLive()} />
+      <WelcomeCard />
       <PendingCard />
       <OffersCard />
       {showHero && (

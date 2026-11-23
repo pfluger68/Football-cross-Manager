@@ -8,9 +8,10 @@ import { fanEventAvailable, finance, INVESTMENTS, type SponsorSlot } from './fin
 import type { Screen } from '../store/game';
 import { expiringPlayers, offersOf } from './contracts';
 import { benchProspects } from './friendly';
+import { canClaimWelcome } from './welcome';
 
 export interface Pending {
-  id: 'sponsors' | 'fanEvent' | 'train' | 'rest' | 'lineup' | 'youth' | 'videos' | 'contracts' | 'offers' | 'squadShort' | 'rotate';
+  id: 'sponsors' | 'fanEvent' | 'train' | 'rest' | 'lineup' | 'youth' | 'videos' | 'contracts' | 'offers' | 'squadShort' | 'rotate' | 'welcome';
   icon: string;
   /** clave i18n y sus datos */
   text: string;
@@ -58,6 +59,9 @@ export function pendingTasks(s: GameState): Pending[] {
   const exp = expiringPlayers(s).length;
   if (exp) out.push({ id: 'contracts', icon: '📝', text: 'contracts.expiringPending', params: { n: exp }, screen: 'squad', anchor: 'squad-table', important: s.day >= 13 });
 
+  // premio de bienvenida para cobrar
+  if (canClaimWelcome(s)) out.push({ id: 'welcome', icon: '🎁', text: 'pending.welcome', screen: 'home', important: false });
+
   // promesas en el banco: conviene darles rodaje en amistosos o la Academia con el once alternativo
   const prospects = benchProspects(s).length;
   if (prospects > 0 && !s.rotatePractice) out.push({ id: 'rotate', icon: '🔄', text: 'pending.rotate', params: { n: prospects }, screen: 'home', anchor: 'friends', important: false });
@@ -80,6 +84,6 @@ export function pendingTasks(s: GameState): Pending[] {
 /** Cuántos pendientes hay por pantalla (para el numerito del menú). */
 export function pendingByScreen(s: GameState): Partial<Record<Screen, number>> {
   const m: Partial<Record<Screen, number>> = {};
-  for (const p of pendingTasks(s)) if (p.id !== 'videos' && p.id !== 'rotate') m[p.screen] = (m[p.screen] ?? 0) + 1;
+  for (const p of pendingTasks(s)) if (p.id !== 'videos' && p.id !== 'rotate' && p.id !== 'welcome') m[p.screen] = (m[p.screen] ?? 0) + 1;
   return m;
 }

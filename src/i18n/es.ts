@@ -114,6 +114,15 @@ export const es = {
     copied: 'No se pudo enviar (¿sin conexión?): copiamos tu mensaje para que lo mandes por otro lado.',
     copyManual: 'Copiá tu mensaje:',
   },
+  welcome: {
+    title: 'Premios de bienvenida',
+    desc: 'Un premio por día durante tu primera semana. Si un día no entrás, no se pierde: queda esperando.',
+    day: 'Día {n}',
+    claim: 'Cobrar',
+    ready: '¡Tenés un premio para cobrar hoy!',
+    tomorrow: 'Volvé mañana por el siguiente.',
+    got: 'Cobraste: {what}',
+  },
   liveMini: {
     live: 'EN VIVO',
     watch: 'Mirar',
@@ -328,6 +337,7 @@ export const es = {
     hint: 'Todos tus partidos de la temporada con horario y resultado. Tocá un partido jugado para ver el detalle (goles, tarjetas, cambios y estadísticas); uno por jugar, la formación del rival. Las próximas rondas de copa aparecen cuando se definen los cruces.',
   },
   pending: {
+    welcome: 'Tenés un premio de bienvenida para cobrar.',
     rotate: '{n} promesa(s) casi no juegan: dales rodaje en amistosos o la Academia con 🔄 Suplentes y juveniles.',
     title: 'Pendientes',
     go: 'Ir',

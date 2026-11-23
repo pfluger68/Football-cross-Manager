@@ -106,6 +106,8 @@ export interface GameState {
   videosDay: number;
   /** videos vistos hoy de cada tipo */
   videosKind?: Partial<Record<ItemKind, number>>;
+  /** premios de bienvenida (sólo partidas nuevas) */
+  welcome?: { start: number; claimed: number[] };
   /** amistosos y Academia con el once alternativo (suplentes y juveniles) */
   rotatePractice?: boolean;
   /** entrenamientos hechos hoy (se reinicia cada día) */
@@ -403,6 +405,7 @@ export function newGame(o: NewGameOptions): GameState {
     items: { rest: 3, morale: 3, medic: 2 },
     videosToday: 0,
     videosDay: -1,
+    welcome: { start: localDay(t), claimed: [] },
     news: [],
     history: [],
     ext: {},
