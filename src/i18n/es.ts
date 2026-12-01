@@ -123,6 +123,14 @@ export const es = {
     tomorrow: 'Volvé mañana por el siguiente.',
     got: 'Cobraste: {what}',
   },
+  town: {
+    title: 'Tu ciudad deportiva',
+    stage: { 0: 'Pueblo', 1: 'Villa', 2: 'Ciudad', 3: 'Metrópolis' },
+    short: { stadium: 'Estadio', training: 'Entren.', medical: 'Médico', youth: 'Cantera', scouting: 'Ojeadores', shop: 'Tienda' },
+    next: 'Te faltan {n} mejora(s) para convertirte en {next}.',
+    max: '¡Llegaste a Metrópolis!',
+    tap: 'Tocá un edificio para mejorarlo.',
+  },
   liveMini: {
     live: 'EN VIVO',
     watch: 'Mirar',

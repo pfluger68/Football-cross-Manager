@@ -634,3 +634,6 @@ input:focus, select:focus { border-color: var(--accent); }
 .welcome-day span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; white-space: nowrap; }
 .welcome-day.done { opacity: 0.55; }
 .welcome-day.next { border-color: var(--accent3); box-shadow: 0 0 0 1px var(--accent3) inset; }
+
+/* ciudad deportiva: tocar un edificio marca su tarjeta */
+.card.flash { box-shadow: 0 0 0 2px var(--accent3), 0 0 24px var(--accent3); transition: box-shadow 0.3s; }

@@ -125,6 +125,14 @@ export const en: Dict = {
     tomorrow: 'Come back tomorrow for the next one.',
     got: 'You got: {what}',
   },
+  town: {
+    title: 'Your sports city',
+    stage: { 0: 'Village', 1: 'Town', 2: 'City', 3: 'Metropolis' },
+    short: { stadium: 'Stadium', training: 'Training', medical: 'Medical', youth: 'Academy', scouting: 'Scouts', shop: 'Shop' },
+    next: '{n} more upgrade(s) to become a {next}.',
+    max: 'You reached Metropolis!',
+    tap: 'Tap a building to upgrade it.',
+  },
   liveMini: {
     live: 'LIVE',
     watch: 'Watch',

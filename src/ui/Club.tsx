@@ -12,6 +12,7 @@ import { useTicker } from './hooks';
 import { AchievementsCard } from './Achievements';
 import { VitrinaCard } from './Vitrina';
 import { Resources } from './Resources';
+import { TownView } from './Town';
 
 const ICON: Record<FacilityKind, string> = { stadium: '🏟️', training: '🏋️', medical: '🏥', youth: '🌱', scouting: '🔭', shop: '🛍️' };
 
@@ -49,7 +50,17 @@ export function Club() {
       {/* lo que se usa seguido, arriba: instalaciones y recursos */}
       <div data-tour="facilities">
         <h2 className="section">{t('club.facilities')}</h2>
-        <div className="grid3">
+        <TownView
+          g={g}
+          onPick={(k) => {
+            const el = document.getElementById(`fac-${k}`);
+            if (!el) return;
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('flash');
+            window.setTimeout(() => el.classList.remove('flash'), 1400);
+          }}
+        />
+        <div className="grid3" style={{ marginTop: 12 }}>
           {FACILITY_KINDS.map((k) => (
             <FacilityCard key={k} k={k} g={g} onUpgrade={() => {
               let err: string | null = null;
@@ -77,7 +88,7 @@ function FacilityCard({ k, g, onUpgrade }: { k: FacilityKind; g: GameState; onUp
   const err = canUpgrade(club, k);
   const next = f.level + 1;
   return (
-    <div className="card facility">
+    <div className="card facility" id={`fac-${k}`}>
       <div className="row between">
         <div className="row">
           <span style={{ fontSize: '1.8rem' }}>{ICON[k]}</span>
