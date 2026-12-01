@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { defaultKits, matchKits, readableOn } from '../engine/design';
 import { FORMATIONS } from '../engine/formations';
 import type { MatchSim, SimPlayer } from '../engine/match';
@@ -29,6 +30,25 @@ function hash(s: string) {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
   return Math.abs(h);
+}
+
+/** Cielo de noche de partido: degradé, estrellas y el resplandor de la ciudad en el horizonte. */
+function skyTexture() {
+  const tex = canvasTex(64, 512, (c) => {
+    const g = c.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, '#020617');
+    g.addColorStop(0.45, '#0b1736');
+    g.addColorStop(0.75, '#1e2a5a');
+    g.addColorStop(1, '#3b3270');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 64, 512);
+    for (let i = 0; i < 60; i++) {
+      c.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.6})`;
+      c.fillRect(Math.random() * 64, Math.random() * 260, 1, 1);
+    }
+  });
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  return tex;
 }
 
 function canvasTex(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) {
@@ -116,16 +136,111 @@ function pitchTexture() {
 }
 
 /** Tribuna con hinchas (puntitos de colores, con los de los dos clubes). */
-function crowdTexture(colors: string[]) {
-  return canvasTex(512, 128, (c) => {
-    c.fillStyle = '#1b2233';
-    c.fillRect(0, 0, 512, 128);
-    for (let i = 0; i < 2600; i++) {
-      c.fillStyle = Math.random() < 0.55 ? colors[i % colors.length] : ['#e5e7eb', '#9ca3af', '#374151', '#fbbf24'][i % 4];
-      c.fillRect(Math.random() * 512, Math.random() * 128, 3, 4);
+const SKINS = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac', '#a0522d'];
+const pickC = (a: string[]) => a[Math.floor(Math.random() * a.length)];
+
+/** Camiseta de un hincha: casi todos con los colores de su club (local mayoría), algunos neutros. */
+function fanColor(home: [string, string], away: [string, string], awaySide: boolean) {
+  const r = Math.random();
+  if (r < 0.12) return pickC(['#e5e7eb', '#1f2937', '#64748b', '#f8fafc']);
+  const team = awaySide ? (r < 0.6 ? away : home) : r < 0.85 ? home : away;
+  return Math.random() < 0.7 ? team[0] : team[1];
+}
+
+/**
+ * Hinchada vista de frente (lo que mira a la cancha en cada escalón): dos filas de gente sentada,
+ * con cabeza, cuerpo y camiseta; algunos con los brazos arriba, bufandas y alguna bandera.
+ * 16 m de tribuna por cada repetición (cada persona ~0,5 m).
+ */
+function crowdFrontTexture(home: [string, string], away: [string, string], awaySide = false) {
+  const Wt = 1024;
+  const Ht = 160;
+  return canvasTex(Wt, Ht, (c) => {
+    c.fillStyle = '#1e293b';
+    c.fillRect(0, 0, Wt, Ht);
+    // butacas
+    c.fillStyle = '#0f172a';
+    for (let x = 0; x < Wt; x += 32) c.fillRect(x + 2, Ht - 30, 28, 30);
+    const row = (baseY: number, scale: number) => {
+      for (let x = -10; x < Wt + 10; x += 31 + Math.random() * 4) {
+        if (Math.random() < 0.06) continue; // algún lugar vacío
+        const col = fanColor(home, away, awaySide);
+        const bw = 22 * scale;
+        const bh = 38 * scale;
+        const cx = x + Math.random() * 4;
+        // brazos arriba
+        if (Math.random() < 0.22) {
+          c.strokeStyle = col;
+          c.lineWidth = 6 * scale;
+          c.beginPath();
+          c.moveTo(cx - bw / 2 + 3, baseY - bh + 10);
+          c.lineTo(cx - bw / 2 - 4, baseY - bh - 18 * scale);
+          c.moveTo(cx + bw / 2 - 3, baseY - bh + 10);
+          c.lineTo(cx + bw / 2 + 4, baseY - bh - 18 * scale);
+          c.stroke();
+        }
+        // cuerpo
+        c.fillStyle = col;
+        c.beginPath();
+        c.roundRect(cx - bw / 2, baseY - bh, bw, bh, 7 * scale);
+        c.fill();
+        // bufanda
+        if (Math.random() < 0.18) {
+          c.fillStyle = awaySide ? away[1] : home[1];
+          c.fillRect(cx - bw / 2, baseY - bh + 2, bw, 5 * scale);
+        }
+        // cabeza
+        c.fillStyle = pickC(SKINS);
+        c.beginPath();
+        c.arc(cx, baseY - bh - 9 * scale, 9 * scale, 0, Math.PI * 2);
+        c.fill();
+        // pelo o gorro
+        c.fillStyle = Math.random() < 0.15 ? (awaySide ? away[0] : home[0]) : pickC(['#1c1917', '#3f2a1d', '#78350f', '#d6b370', '#111827']);
+        c.beginPath();
+        c.arc(cx, baseY - bh - 11 * scale, 9 * scale, Math.PI, Math.PI * 2);
+        c.fill();
+      }
+    };
+    row(95, 0.95);
+    row(158, 1.05);
+    // alguna bandera grande colgada
+    if (Math.random() < 0.8) {
+      const fx = Math.random() * (Wt - 260);
+      const team = awaySide ? away : home;
+      for (let i = 0; i < 6; i++) {
+        c.fillStyle = i % 2 ? team[1] : team[0];
+        c.fillRect(fx + i * 40, 104, 40, 50);
+      }
     }
   });
 }
+
+/** Hinchada vista desde arriba (el escalón): filas de butacas con cabezas y hombros. */
+function crowdTopTexture(home: [string, string], away: [string, string], awaySide = false) {
+  const Wt = 1024;
+  const Ht = 256;
+  return canvasTex(Wt, Ht, (c) => {
+    c.fillStyle = '#334155';
+    c.fillRect(0, 0, Wt, Ht);
+    for (let r = 0; r < 4; r++) {
+      const y = 28 + r * 62;
+      c.fillStyle = '#1e293b';
+      c.fillRect(0, y + 20, Wt, 10);
+      for (let x = 4; x < Wt; x += 32) {
+        if (Math.random() < 0.07) continue;
+        c.fillStyle = fanColor(home, away, awaySide);
+        c.beginPath();
+        c.ellipse(x + 14, y + 12, 14, 10, 0, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = Math.random() < 0.7 ? pickC(['#1c1917', '#3f2a1d', '#78350f', '#d6b370']) : pickC(SKINS);
+        c.beginPath();
+        c.arc(x + 14, y + 6, 7, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+  });
+}
+
 
 /** Camiseta: color, diseño y número (adelante y atrás). */
 /** Camiseta que envuelve el torso: color, diseño y número adelante y atrás. */
@@ -670,14 +785,24 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // tono "de cine": colores más ricos y luces que no se queman
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  // texturas nítidas aunque la cámara mire la cancha en ángulo
+  const maxAniso = Math.min(16, renderer.capabilities.getMaxAnisotropy());
   container.appendChild(renderer.domElement);
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
   renderer.domElement.style.display = 'block';
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0b1020');
-  scene.fog = new THREE.Fog('#0b1020', 140, 260);
+  scene.background = skyTexture();
+  scene.fog = new THREE.Fog('#101a33', 150, 300);
+  // reflejos del entorno: camisetas, pelota y carteles con brillo y volumen
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envMap;
+  scene.environmentIntensity = 0.45;
   const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.5, 600);
   camera.position.set(0, 30, -70);
 
@@ -700,7 +825,9 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   scene.add(fill);
 
   // cancha
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(PW + 8, PH + 8), new THREE.MeshLambertMaterial({ map: pitchTexture() }));
+  const pitchMap = pitchTexture();
+  pitchMap.anisotropy = maxAniso;
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(PW + 8, PH + 8), new THREE.MeshLambertMaterial({ map: pitchMap }));
   grass.rotation.x = -Math.PI / 2;
   grass.receiveShadow = true;
   scene.add(grass);
@@ -811,7 +938,6 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   // carteles y tribunas
   const [home, away] = sim.teams;
   const kits = matchKits(home.input.kits ?? defaultKits(home.input.colors), away.input.kits ?? defaultKits(away.input.colors));
-  const crowd = new THREE.MeshLambertMaterial({ map: crowdTexture([kits.home.primary, kits.home.secondary, kits.away.primary]) });
   // carteles LED que se desplazan, con los nombres de los dos clubes
   const ledTex = canvasTex(1024, 48, (c) => {
     c.fillStyle = '#070b1a';
@@ -834,14 +960,31 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   });
   ledTex.wrapS = THREE.RepeatWrapping;
   ledTex.repeat.set(3, 1);
-  const boardMat = new THREE.MeshBasicMaterial({ map: ledTex });
+  const boardMat = new THREE.MeshBasicMaterial({ map: ledTex, toneMapped: false });
   const roofMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.8, side: THREE.DoubleSide });
   const crowdGroups: THREE.Group[] = [];
-  const stand = (w: number, x: number, z: number, rotY: number, hasRoof = true) => {
+  const homeC: [string, string] = [kits.home.primary, kits.home.secondary];
+  const awayC: [string, string] = [kits.away.primary, kits.away.secondary];
+  const concrete = new THREE.MeshLambertMaterial({ color: '#1e293b' });
+  const stand = (w: number, x: number, z: number, rotY: number, hasRoof = true, awaySide = false) => {
     const g = new THREE.Group();
     const people = new THREE.Group();
+    // hinchada a escala real (16 m por repetición); cada escalón corrido para que no se repita igual
+    const front = crowdFrontTexture(homeC, awayC, awaySide);
+    const top = crowdTopTexture(homeC, awayC, awaySide);
+    for (const tx of [front, top]) {
+      tx.wrapS = THREE.RepeatWrapping;
+      tx.repeat.set(w / 16, 1);
+      tx.anisotropy = maxAniso;
+    }
     for (let i = 0; i < 6; i++) {
-      const step = new THREE.Mesh(new THREE.BoxGeometry(w, 2.4, 4), crowd);
+      const f = front.clone();
+      f.offset.x = i * 0.37;
+      const tp = top.clone();
+      tp.offset.x = i * 0.61;
+      // caras de la caja: costados, arriba (gente desde arriba), abajo, atrás, frente (gente mirando la cancha)
+      const mats = [concrete, concrete, new THREE.MeshLambertMaterial({ map: tp }), concrete, concrete, new THREE.MeshLambertMaterial({ map: f })];
+      const step = new THREE.Mesh(new THREE.BoxGeometry(w, 2.4, 4), mats);
       step.position.set(0, 1.2 + i * 2.4, i * 4);
       people.add(step);
     }
@@ -868,7 +1011,7 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
       const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 34, 8), new THREE.MeshStandardMaterial({ color: '#334155' }));
       tower.position.set(x * (PW / 2 + 16), 17, z * (PH / 2 + 18));
       scene.add(tower);
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 0.6), new THREE.MeshBasicMaterial({ color: '#fffbe6' }));
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 0.6), new THREE.MeshBasicMaterial({ color: '#fffbe6', toneMapped: false }));
       panel.position.set(x * (PW / 2 + 16), 35, z * (PH / 2 + 18));
       panel.lookAt(0, 0, 0);
       scene.add(panel);
@@ -883,7 +1026,8 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   stand(PW + 20, 0, -PH / 2 - 8, Math.PI, false);
   // (las gradas crecen hacia afuera de la cancha)
   stand(PH + 12, PW / 2 + 9, 0, Math.PI / 2);
-  stand(PH + 12, -PW / 2 - 9, 0, -Math.PI / 2);
+  // (una cabecera es de la hinchada visitante)
+  stand(PH + 12, -PW / 2 - 9, 0, -Math.PI / 2, true, true);
 
   // pelota y su sombra
   const BALL_R = 0.26;
@@ -1415,6 +1559,9 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
         mat.dispose();
       }
     });
+    envMap.dispose();
+    pmrem.dispose();
+    (scene.background as THREE.Texture | null)?.dispose?.();
     renderer.dispose();
     // libera la placa de video (los navegadores permiten pocas vistas 3D a la vez)
     renderer.forceContextLoss();
