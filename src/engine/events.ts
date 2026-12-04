@@ -110,11 +110,14 @@ setTrackHook((s, t) => checkMissions(s as GameState, t));
 export const TIER_XP = 200;
 export const TIERS = 35;
 
+/** insignias: las del pase y la de campeón de la Copa Relámpago */
+export type BadgeKind = 'bronze' | 'silver' | 'gold' | 'legend' | 'flash';
+
 export interface TierReward {
   items?: Partial<Record<ItemKind, number>>;
   /** plata = esto × nivel de la división */
   money?: number;
-  badge?: 'bronze' | 'silver' | 'gold' | 'legend';
+  badge?: BadgeKind;
 }
 
 export function tierReward(n: number): TierReward {
@@ -140,7 +143,7 @@ export function unclaimedTiers(s: GameState, t: number): number[] {
 }
 
 /** id de la insignia de una temporada */
-export const badgeId = (season: number, kind: NonNullable<TierReward['badge']>) => `s${season}-${kind}`;
+export const badgeId = (season: number, kind: BadgeKind) => `s${season}-${kind}`;
 
 /** Cobra un escalón del pase. */
 export function claimTier(s: GameState, t: number, n: number): TierReward | null {

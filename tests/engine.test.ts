@@ -1312,3 +1312,39 @@ describe('eventos y pase de temporada', () => {
     expect(next.badges.length).toBe(1);
   });
 });
+
+describe('Copa Relámpago', () => {
+  it('una ronda por día, dos intentos, campeón con insignia y ranking de la liga', async () => {
+    const E = await import('../src/engine/events');
+    const C = await import('../src/engine/flashCup');
+    const { now, DAY } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 61 });
+    s.timeOffset = E.EVENTS_START - Date.now() + 10 * 3600_000;
+    expect(C.cupStatus(s, now(s))).toBe('play');
+    const fake = (hg: number, ag: number, pens?: [number, number]) => ({ score: [hg, ag], pens, events: [], players: [], stats: {} }) as never;
+    // perder: queda un intento
+    C.applyCupResult(s, fake(0, 1));
+    expect(C.triesLeft(s, now(s))).toBe(1);
+    expect(C.cupStatus(s, now(s))).toBe('play');
+    // ganar por penales: pasa, y la siguiente ronda se abre mañana
+    const money0 = s.clubs[s.humanClubId].money;
+    const out = C.applyCupResult(s, fake(1, 1, [4, 3]));
+    expect(out.win).toBe(true);
+    expect(s.clubs[s.humanClubId].money).toBe(money0 + C.ROUND_MONEY[0] * s.leagueLevel);
+    expect(C.cupStatus(s, now(s))).toBe('wait');
+    // los días siguientes, una por día, hasta campeón
+    for (let d = 1; d < 5; d++) {
+      s.timeOffset += DAY;
+      expect(C.cupStatus(s, now(s))).toBe('play');
+      C.applyCupResult(s, fake(2, 0));
+    }
+    expect(C.cupStatus(s, now(s))).toBe('champion');
+    expect(s.ev!.badges.some((b) => b.endsWith('-flash'))).toBe(true);
+    const rank = C.cupRanking(s, now(s));
+    expect(rank.length).toBe(Object.keys(s.clubs).length);
+    expect(rank.find((r) => r.you)?.points).toBe(C.ROUND_POINTS.reduce((a, b) => a + b, 0));
+    // la semana 2 ya no es de la Copa
+    s.timeOffset += 3 * DAY;
+    expect(C.cupStatus(s, now(s))).toBe('closed');
+  });
+});

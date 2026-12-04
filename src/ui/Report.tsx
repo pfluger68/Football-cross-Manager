@@ -44,8 +44,8 @@ export function Report() {
           </div>
           <div className="col" style={{ alignItems: 'center', gap: 4 }}>
             {fx && <MatchTag f={fx} />}
-            {!fx && (lm.fixtureId === 'friendly' || lm.fixtureId === 'challenge' || lm.fixtureId === 'academy') && (
-              <span className="comp-tag league">{lm.fixtureId === 'challenge' ? `⚔️ ${t('friendly.challengeLabel')}` : lm.fixtureId === 'academy' ? `🎓 ${t('academy.title')}` : `🤝 ${t('friendly.label')}`}</span>
+            {!fx && (lm.fixtureId === 'friendly' || lm.fixtureId === 'challenge' || lm.fixtureId === 'academy' || lm.fixtureId === 'flash') && (
+              <span className="comp-tag league">{lm.fixtureId === 'challenge' ? `⚔️ ${t('friendly.challengeLabel')}` : lm.fixtureId === 'academy' ? `🎓 ${t('academy.title')}` : lm.fixtureId === 'flash' ? `⚡ ${t('events.names.cup')}` : `🤝 ${t('friendly.label')}`}</span>
             )}
             <div className="score">{r.score[0]} - {r.score[1]}</div>
             {r.extraTime && <div className="tiny muted">⏱️ {t('match.et')}</div>}

@@ -2,6 +2,7 @@
  * EVENTOS: calendario y registro de lo que hace el jugador (para las misiones diarias).
  * Módulo sin dependencias del resto del juego: se puede llamar desde cualquier lado.
  */
+import type { FlashCup } from './flashCup';
 
 export const DAY_MS = 86_400_000;
 /** los eventos arrancan con la temporada mundial que empieza el lunes 28/12/2026 (la 3ª) */
@@ -25,6 +26,8 @@ export interface EvState {
   claimed: number[];
   /** insignias ganadas (para siempre) */
   badges: string[];
+  /** Copa Relámpago de esta temporada */
+  cup?: FlashCup;
 }
 
 /** día local (cambia a la medianoche de cada uno) */

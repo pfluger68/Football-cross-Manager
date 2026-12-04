@@ -8,7 +8,7 @@ import type { CrestDesign, Player, Tactics } from '../engine/types';
 import { addFriend, friendId as friendIdOf, officialBusy } from '../engine/friends';
 import type { OnlineMatch } from '../net/onlineMatch';
 import { ACADEMY, createAcademyMatch, recordAcademy, type AcademyOutcome } from '../engine/academy';
-import { setLang, t } from '../i18n';
+import { money, setLang, t } from '../i18n';
 import { MatchSim, rebuildMatch, type MatchCommand } from '../engine/match';
 import { applyIntlResult, createIntlMatch } from '../engine/national';
 import { checkAchievements } from '../engine/achievements';
@@ -16,6 +16,7 @@ import { applyFriendly, createFriendly, practiceEffects, type ChallengeTeam, typ
 import { countryName } from '../ui/common';
 import { Rng } from '../engine/rng';
 import { track } from '../engine/eventsTrack';
+import { applyCupResult, createCupMatch, cupStatus } from '../engine/flashCup';
 import { generateSquad } from '../engine/squad';
 import { autoLineup, defaultTactics } from '../engine/tactics';
 import { defaultCrest, defaultKits } from '../engine/design';
@@ -64,6 +65,7 @@ interface LiveSnapshot {
   practice: boolean;
   friendly: { challenge?: ChallengeTeam } | null;
   academyRun: { rivalId: string } | null;
+  cupRun?: boolean;
   online: boolean;
   humanSide: 0 | 1;
   /** se estaba jugando sin mirar (el partido sigue en el recuadro) */
@@ -94,6 +96,7 @@ export function saveLiveSnapshot(shownTick: number) {
     practice: st.practice,
     friendly: st.friendly,
     academyRun: st.academyRun,
+    cupRun: st.cupRun,
     online: !!st.online,
     humanSide: humanSideOf(sim, st.game),
     away: st.liveAway,
@@ -225,6 +228,9 @@ interface Store {
   academyRun: { rivalId: string } | null;
   academyResult: (AcademyOutcome & { rivalId: string }) | null;
   startAcademy: (rivalId: string, plan: Tactics, rivalName: string, live: boolean) => void;
+  /** Copa Relámpago: jugar la ronda que sigue */
+  cupRun: boolean;
+  startCup: (live: boolean) => void;
   startFriendly: (opp: FriendlyOpponent, live: boolean) => void;
   /** Desafío recibido por link, a la espera de que el jugador lo acepte. */
   pendingChallenge: ChallengeTeam | null;
@@ -462,6 +468,21 @@ function celebrate(g: GameState) {
   for (const a of checkAchievements(g)) useGame.getState().toast(`🏅 ${t('achievements.unlocked')}: ${t(`achievements.list.${a.id}.name`)}`, 'good');
 }
 
+/** Fin de una ronda de la Copa Relámpago: efectos, premio, avance y el informe. */
+function finishCup(g: GameState, sim: MatchSim) {
+  const res = sim.result();
+  const out = applyCupResult(g, res);
+  const names: Record<string, string> = {};
+  for (const tm of sim.teams) for (const sp of tm.all) names[sp.p.id] = `${sp.p.firstName[0]}. ${sp.p.lastName}`;
+  g.lastMatch = { fixtureId: 'flash', result: res, homeId: g.humanClubId, awayId: sim.teams[1].input.clubId, names, ...(res.pens ? { pens: res.pens } : {}) };
+  const toast = useGame.getState().toast;
+  if (out.champion) toast(`⚡ ${t('flash.champion', { money: money(out.money) })}`, 'good');
+  else if (out.win) toast(`⚡ ${t('flash.won', { n: out.round + 1, money: money(out.money) })}`, 'good');
+  else toast(t('flash.lost'), 'bad');
+  celebrate(g);
+  persist(g);
+}
+
 /** Fin de un partido de la Academia: como uno normal (cansancio, lesiones, experiencia); estrellas y premios. */
 function finishAcademy(g: GameState, sim: MatchSim, rivalId: string) {
   const r = ACADEMY.find((x) => x.id === rivalId)!;
@@ -542,6 +563,7 @@ export const useGame = create<Store>((set, get) => ({
   intlLiveId: null,
   friendly: null,
   academyRun: null,
+  cupRun: false,
   academyResult: null,
   invite: null,
   outgoing: null,
@@ -631,6 +653,7 @@ export const useGame = create<Store>((set, get) => ({
         practice: snap.practice,
         friendly: snap.friendly,
         academyRun: snap.academyRun,
+        cupRun: !!snap.cupRun,
         // si lo estabas dejando correr sin mirar, sigue así (en el recuadro)
         ...(snap.away && !sim.finished ? { liveAway: true } : { screen: 'match' as Screen }),
       });
@@ -823,6 +846,21 @@ export const useGame = create<Store>((set, get) => ({
     set({ rev: get().rev + 1, screen: 'report' });
   },
 
+  startCup(live) {
+    settleAway();
+    const g = get().game;
+    if (!g || cupStatus(g, now(g)) !== 'play') return;
+    ensureValidLineup(g);
+    const sim = createCupMatch(g, live);
+    if (live) {
+      set({ live: sim, cupRun: true, academyRun: null, friendly: null, liveFixtureId: null, intlLiveId: null, practice: false, screen: 'match' });
+      return;
+    }
+    sim.runToEnd();
+    finishCup(g, sim);
+    set({ rev: get().rev + 1, screen: 'report' });
+  },
+
   startIntlLive(fixtureId) {
     // un partido que se jugaba sin mirar se termina antes de empezar otro
     settleAway();
@@ -843,6 +881,12 @@ export const useGame = create<Store>((set, get) => ({
     if (g && !practice && !get().liveAway && get().screen === 'match') track(g, now(g), 'watch');
     if (practice) {
       set({ live: null, practice: false, screen: 'home' });
+      return;
+    }
+    if (get().cupRun && g && live) {
+      live.runToEnd();
+      finishCup(g, live);
+      set({ rev: get().rev + 1, live: null, cupRun: false, screen: 'report' });
       return;
     }
     const ar = get().academyRun;

@@ -17,13 +17,15 @@ import {
   type TierReward,
 } from '../engine/events';
 import { evState } from '../engine/eventsTrack';
+import { cupOf, cupRanking, cupRival, cupStatus, CUP_ROUNDS, roundsOpen, ROUND_MONEY, triesLeft } from '../engine/flashCup';
+import { squadOverall } from '../engine/career';
 import { duration, money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { Bar } from './common';
 import { useTicker } from './hooks';
 
 const ITEM_ICON = { rest: '🔋', morale: '📣', medic: '🩺' } as const;
-const BADGE_ICON = { bronze: '🥉', silver: '🥈', gold: '🥇', legend: '👑' } as const;
+const BADGE_ICON = { bronze: '🥉', silver: '🥈', gold: '🥇', legend: '👑', flash: '⚡' } as const;
 
 function rewardText(r: TierReward, level: number): string {
   const parts: string[] = [];
@@ -138,14 +140,18 @@ export function EventsScreen() {
         <button className="btn" onClick={() => go('home')}>{t('match.backHome')}</button>
       </div>
 
-      <div className="card">
-        <div className="card-title">
-          <h3>{WEEK_ICON[we]} {t(`events.names.${we}`)}</h3>
-          <span className="chip">⏳ {duration(weekEndsAt(tNow) - tNow)}</span>
+      {we === 'cup' ? (
+        <FlashCupCard />
+      ) : (
+        <div className="card">
+          <div className="card-title">
+            <h3>{WEEK_ICON[we]} {t(`events.names.${we}`)}</h3>
+            <span className="chip">⏳ {duration(weekEndsAt(tNow) - tNow)}</span>
+          </div>
+          <div className="small">{t(`events.desc.${we}`)}</div>
+          <div className="tiny muted" style={{ marginTop: 6 }}>{t('events.comingSoon')}</div>
         </div>
-        <div className="small">{t(`events.desc.${we}`)}</div>
-        <div className="tiny muted" style={{ marginTop: 6 }}>{t('events.comingSoon')}</div>
-      </div>
+      )}
 
       <div className="card">
         <div className="card-title">
@@ -192,6 +198,70 @@ export function EventsScreen() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Copa Relámpago: las 5 rondas, el rival que sigue, jugar y el ranking de tu liga. */
+function FlashCupCard() {
+  const g = useGameState();
+  const { startCup } = useGame.getState();
+  const tNow = now(g);
+  const c = cupOf(g, tNow);
+  const status = cupStatus(g, tNow);
+  const open = roundsOpen(tNow);
+  const mine = squadOverall(g, g.humanClubId);
+  const rival = c.won < CUP_ROUNDS ? cupRival(g, c.won) : null;
+  const rank = cupRanking(g, tNow);
+  const myPos = rank.findIndex((r) => r.you) + 1;
+  return (
+    <div className="card" style={{ borderColor: status === 'play' ? 'var(--accent3)' : undefined }}>
+      <div className="card-title">
+        <h3>🏆 {t('events.names.cup')}</h3>
+        <span className="chip">⏳ {duration(weekEndsAt(tNow) - tNow)}</span>
+      </div>
+      <div className="small muted" style={{ marginBottom: 10 }}>{t('events.desc.cup')}</div>
+      <div className="flash-ladder">
+        {Array.from({ length: CUP_ROUNDS }, (_, r) => {
+          const st = r < c.won ? 'won' : r === c.won && status !== 'champion' ? (r < open ? 'next' : 'locked') : 'locked';
+          const last = [...c.log].reverse().find((x) => x.round === r && x.win);
+          return (
+            <div key={r} className={`flash-round ${st}`}>
+              <b className="tiny">{t(`flash.rounds.${r}`)}</b>
+              <span className="tiny">{st === 'won' ? `✅ ${last ? `${last.score[0]}-${last.score[1]}` : ''}` : st === 'next' ? '⚔️' : r < open ? '·' : `🔒 ${t('flash.day', { n: r + 1 })}`}</span>
+              <span className="tiny muted">💰{money(ROUND_MONEY[r] * g.leagueLevel)}</span>
+            </div>
+          );
+        })}
+      </div>
+      {status === 'champion' && <div className="small good" style={{ marginTop: 10 }}>⚡ {t('flash.youChampion')}</div>}
+      {rival && status !== 'champion' && (
+        <div className="row between wrap" style={{ marginTop: 10, gap: 8 }}>
+          <div className="small">
+            {t('flash.next', { round: t(`flash.rounds.${c.won}`) })}: <b>{rival.name}</b>
+            <div className="tiny muted">{t('flash.strength', { them: Math.round(rival.q), you: mine })} · {t('flash.tries', { n: triesLeft(g, tNow) })}</div>
+          </div>
+          {status === 'play' ? (
+            <div className="row" style={{ gap: 6 }}>
+              <button className="btn primary sm" onClick={() => startCup(true)}>⚡ {t('flash.playLive')}</button>
+              <button className="btn sm" onClick={() => startCup(false)}>⏩ {t('flash.playQuick')}</button>
+            </div>
+          ) : (
+            <span className="chip">{status === 'wait' ? `🔒 ${t('flash.waitTomorrow')}` : status === 'noTries' ? `⏳ ${t('flash.noTries')}` : ''}</span>
+          )}
+        </div>
+      )}
+      <h3 style={{ margin: '14px 0 6px' }}>📊 {t('flash.ranking')} <span className="tiny muted">· {t('flash.yourPos', { n: myPos, of: rank.length })}</span></h3>
+      <div className="col" style={{ gap: 2 }}>
+        {rank.map((r, i) => (
+          <div key={r.clubId} className={`row small ${r.you ? 'rank-you' : ''}`} style={{ gap: 8, padding: '3px 6px', borderRadius: 8 }}>
+            <b style={{ width: 22 }}>{i + 1}</b>
+            <span className="grow ellipsis">{r.name}{r.you ? ` (${t('flash.you')})` : ''}</span>
+            <span className="tiny muted">{r.won ? t(`flash.reached.${Math.min(r.won, CUP_ROUNDS)}`) : '—'}</span>
+            <b style={{ width: 34, textAlign: 'right' }}>{r.points}</b>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

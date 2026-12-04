@@ -645,3 +645,11 @@ input:focus, select:focus { border-color: var(--accent); }
 .pass-tier.got { opacity: 0.55; }
 .pass-tier.ready { border-color: var(--accent3); box-shadow: 0 0 0 1px var(--accent3) inset; }
 .pass-tier.big { background: linear-gradient(160deg, var(--card2), var(--bg2)); border-color: #eab308; }
+
+/* Copa Relámpago */
+.flash-ladder { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.flash-round { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); text-align: center; min-width: 0; }
+.flash-round.won { border-color: var(--good); }
+.flash-round.next { border-color: var(--accent3); box-shadow: 0 0 0 1px var(--accent3) inset; }
+.flash-round.locked { opacity: 0.55; }
+.rank-you { background: color-mix(in srgb, var(--accent2) 22%, transparent); }
