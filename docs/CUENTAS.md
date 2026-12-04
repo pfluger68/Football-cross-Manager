@@ -27,6 +27,8 @@ En los pasos de abajo, donde dice **TU-DIRECCION**, usá la dirección del proye
    Y lo mismo con [`supabase/migrations/003_reports.sql`](../supabase/migrations/003_reports.sql): crea la tabla
    **reports**, donde llegan los problemas e ideas que mandan los jugadores desde Ajustes
    (los ves en **Table Editor → reports**).
+   Y por último [`supabase/migrations/004_event_scores.sql`](../supabase/migrations/004_event_scores.sql): crea la
+   tabla **event_scores** con los puntajes de los eventos semanales (rankings de amigos y global).
 4. Andá a **Authentication → URL Configuration**:
    - **Site URL:** `TU-DIRECCION` (la de Vercel).
    - **Redirect URLs:** agregá esa misma dirección (y `http://localhost:5173/` si vas a probar en tu PC).

@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react';
 import { now } from '../engine/career';
+import { fetchScores, globalPosition, GLOBAL_MIN, type ScoreRow } from '../cloud/eventScores';
+import { weekPoints } from '../engine/eventPoints';
 import {
   claimTier,
   EVENTS_START,
@@ -16,7 +19,7 @@ import {
   WEEK_ICON,
   type TierReward,
 } from '../engine/events';
-import { evState } from '../engine/eventsTrack';
+import { evState, eventWeekOf } from '../engine/eventsTrack';
 import { cupOf, cupRanking, cupRival, cupStatus, CUP_ROUNDS, roundsOpen, ROUND_MONEY, triesLeft } from '../engine/flashCup';
 import { squadOverall } from '../engine/career';
 import { claimProde, pickPoints, prodeClaimable, prodeLocked, prodeOf, prodePoints, prodeRanking, prodeToday, PRODE_GOALS, setPick } from '../engine/prode';
@@ -228,7 +231,6 @@ function FlashCupCard() {
   const mine = squadOverall(g, g.humanClubId);
   const rival = c.won < CUP_ROUNDS ? cupRival(g, c.won) : null;
   const rank = cupRanking(g, tNow);
-  const myPos = rank.findIndex((r) => r.you) + 1;
   return (
     <div className="card" style={{ borderColor: status === 'play' ? 'var(--accent3)' : undefined }}>
       <div className="card-title">
@@ -266,17 +268,7 @@ function FlashCupCard() {
           )}
         </div>
       )}
-      <h3 style={{ margin: '14px 0 6px' }}>📊 {t('flash.ranking')} <span className="tiny muted">· {t('flash.yourPos', { n: myPos, of: rank.length })}</span></h3>
-      <div className="col" style={{ gap: 2 }}>
-        {rank.map((r, i) => (
-          <div key={r.clubId} className={`row small ${r.you ? 'rank-you' : ''}`} style={{ gap: 8, padding: '3px 6px', borderRadius: 8 }}>
-            <b style={{ width: 22 }}>{i + 1}</b>
-            <span className="grow ellipsis">{r.name}{r.you ? ` (${t('flash.you')})` : ''}</span>
-            <span className="tiny muted">{r.won ? t(`flash.reached.${Math.min(r.won, CUP_ROUNDS)}`) : '—'}</span>
-            <b style={{ width: 34, textAlign: 'right' }}>{r.points}</b>
-          </div>
-        ))}
-      </div>
+      <RankTabs league={rank} />
     </div>
   );
 }
@@ -292,7 +284,6 @@ function ProdeCard() {
   const pts = prodePoints(g, tNow);
   const claimable = prodeClaimable(g, tNow);
   const rank = prodeRanking(g, tNow);
-  const myPos = rank.findIndex((r) => r.you) + 1;
   const pick = (id: string) => p.picks[id] ?? [1, 1];
   const set = (id: string, side: 0 | 1, d: number) =>
     mutate((s) => {
@@ -352,7 +343,6 @@ function ProdeCard() {
       )}
       <div className="row between" style={{ marginTop: 12 }}>
         <b>{t('prode.points', { n: pts })}</b>
-        <span className="tiny muted">{t('flash.yourPos', { n: myPos, of: rank.length })}</span>
       </div>
       <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
         {PRODE_GOALS.map((goal, i) => {
@@ -376,16 +366,7 @@ function ProdeCard() {
           );
         })}
       </div>
-      <h3 style={{ margin: '14px 0 6px' }}>📊 {t('flash.ranking')}</h3>
-      <div className="col" style={{ gap: 2 }}>
-        {rank.map((r, i) => (
-          <div key={r.clubId} className={`row small ${r.you ? 'rank-you' : ''}`} style={{ gap: 8, padding: '3px 6px', borderRadius: 8 }}>
-            <b style={{ width: 22 }}>{i + 1}</b>
-            <span className="grow ellipsis">{r.name}{r.you ? ` (${t('flash.you')})` : ''}</span>
-            <b>{r.points}</b>
-          </div>
-        ))}
-      </div>
+      <RankTabs league={rank} />
     </div>
   );
 }
@@ -400,7 +381,6 @@ function ScoutCard() {
   const sc = scoutOf(g, tNow);
   const status = tripStatus(g, tNow);
   const rank = scoutRanking(g, tNow);
-  const myPos = rank.findIndex((r) => r.you) + 1;
   const scouting = humanClub(g).facilities.scouting.level;
   const f = sc.found;
   const away = sc.active;
@@ -482,16 +462,7 @@ function ScoutCard() {
         </div>
       )}
 
-      <h3 style={{ margin: '14px 0 6px' }}>📊 {t('flash.ranking')} <span className="tiny muted">· {t('flash.yourPos', { n: myPos, of: rank.length })}</span></h3>
-      <div className="col" style={{ gap: 2 }}>
-        {rank.map((r, i) => (
-          <div key={r.clubId} className={`row small ${r.you ? 'rank-you' : ''}`} style={{ gap: 8, padding: '3px 6px', borderRadius: 8 }}>
-            <b style={{ width: 22 }}>{i + 1}</b>
-            <span className="grow ellipsis">{r.name}{r.you ? ` (${t('flash.you')})` : ''}</span>
-            <b>{r.points}</b>
-          </div>
-        ))}
-      </div>
+      <RankTabs league={rank} />
     </div>
   );
 }
@@ -506,7 +477,6 @@ function GoalWeekCard() {
   const claimable = goalClaimable(g, tNow);
   const next = GOAL_TARGETS.find((x) => x.goals > tot);
   const rank = goalRanking(g, tNow);
-  const myPos = rank.findIndex((r) => r.you) + 1;
   const practiceToday = gs.day === evState(g, tNow).day ? gs.today : 0;
   return (
     <div className="card" style={{ borderColor: claimable.length ? 'var(--accent3)' : undefined }}>
@@ -545,16 +515,76 @@ function GoalWeekCard() {
           );
         })}
       </div>
-      <h3 style={{ margin: '14px 0 6px' }}>📊 {t('flash.ranking')} <span className="tiny muted">· {t('flash.yourPos', { n: myPos, of: rank.length })}</span></h3>
+      <RankTabs league={rank} />
+    </div>
+  );
+}
+
+/**
+ * Ranking del evento en 3 pestañas: tu liga (siempre llena), tus amigos y el global (con cuenta;
+ * el global se muestra recién cuando hay suficientes participantes en la semana).
+ */
+function RankTabs({ league }: { league: { clubId: string; name: string; points: number; you: boolean }[] }) {
+  const g = useGameState();
+  const user = useGame((s) => s.user);
+  const [tab, setTab] = useState<'league' | 'friends' | 'global'>('league');
+  const [data, setData] = useState<{ top: ScoreRow[]; count: number; friends: ScoreRow[] } | null | 'loading'>(null);
+  const [pos, setPos] = useState<number | null>(null);
+  const tNow = now(g);
+  const season = eventSeasonOf(tNow);
+  const week = eventWeekOf(tNow);
+  const mine = weekPoints(g, tNow).points;
+  const friendIds = (g.friends ?? []).map((f) => f.team.uid ?? '').filter(Boolean);
+  useEffect(() => {
+    if (tab === 'league' || !user) return;
+    let alive = true;
+    setData('loading');
+    void fetchScores(season, week, friendIds).then((d) => alive && setData(d));
+    if (tab === 'global') void globalPosition(season, week, mine).then((p) => alive && setPos(p));
+    return () => {
+      alive = false;
+    };
+    // (se recarga al cambiar de pestaña)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, user?.id, season, week]);
+  const myPos = league.findIndex((r) => r.you) + 1;
+  const me = { key: 'me', name: humanClub(g).name, sub: g.managerName, points: mine, you: true };
+  let rows: { key: string; name: string; sub?: string; points: number; you: boolean }[] = [];
+  let note: string | null = null;
+  if (tab === 'league') rows = league.map((r) => ({ key: r.clubId, name: r.name, points: r.points, you: r.you }));
+  else if (!user) note = t('ranks.needAccount');
+  else if (data === 'loading') note = '…';
+  else if (!data) note = t('ranks.offline');
+  else if (tab === 'friends') {
+    rows = [...data.friends.filter((r) => r.user_id !== user.id).map((r) => ({ key: r.user_id, name: r.club, sub: r.manager, points: r.points, you: false })), me].sort((a, b) => b.points - a.points);
+    if (rows.length === 1) note = t('ranks.noFriends');
+  } else if (data.count < GLOBAL_MIN) note = t('ranks.globalSoon', { n: data.count, min: GLOBAL_MIN });
+  else {
+    rows = data.top.map((r) => ({ key: r.user_id, name: r.club, sub: r.manager, points: r.points, you: r.user_id === user.id }));
+    if (!rows.some((r) => r.you)) rows.push(me);
+  }
+  return (
+    <>
+      <div className="row between wrap" style={{ margin: '14px 0 6px', gap: 6 }}>
+        <h3>📊 {t('ranks.title')}</h3>
+        <div className="row" style={{ gap: 4 }}>
+          {(['league', 'friends', 'global'] as const).map((k) => (
+            <button key={k} className={`btn sm ${tab === k ? 'accent' : 'ghost'}`} onClick={() => setTab(k)}>{t(`ranks.tabs.${k}`)}</button>
+          ))}
+        </div>
+      </div>
+      {tab === 'league' && <div className="tiny muted" style={{ marginBottom: 4 }}>{t('flash.yourPos', { n: myPos, of: league.length })}</div>}
+      {tab === 'global' && pos !== null && data && data !== 'loading' && data.count >= GLOBAL_MIN && <div className="tiny muted" style={{ marginBottom: 4 }}>{t('flash.yourPos', { n: pos, of: data.count })}</div>}
+      {note && <div className="small muted">{note}</div>}
       <div className="col" style={{ gap: 2 }}>
-        {rank.map((r, i) => (
-          <div key={r.clubId} className={`row small ${r.you ? 'rank-you' : ''}`} style={{ gap: 8, padding: '3px 6px', borderRadius: 8 }}>
-            <b style={{ width: 22 }}>{i + 1}</b>
-            <span className="grow ellipsis">{r.name}{r.you ? ` (${t('flash.you')})` : ''}</span>
-            <b>{r.points} ⚽</b>
+        {rows.map((r, i) => (
+          <div key={r.key} className={`row small ${r.you ? 'rank-you' : ''}`} style={{ gap: 8, padding: '3px 6px', borderRadius: 8 }}>
+            <b style={{ width: 26 }}>{i + 1}</b>
+            <span className="grow ellipsis">{r.name}{r.you ? ` (${t('flash.you')})` : ''}{r.sub ? <span className="tiny muted"> · {r.sub}</span> : null}</span>
+            <b>{r.points}</b>
           </div>
         ))}
       </div>
-    </div>
+    </>
   );
 }

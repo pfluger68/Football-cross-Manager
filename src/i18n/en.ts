@@ -225,6 +225,14 @@ export const en: Dict = {
     split: 'Official: {o} · practice: {p} (today {today}/{max})',
     claimed: '{n}-goal target claimed!',
   },
+  ranks: {
+    title: 'Ranking',
+    tabs: { league: 'My league', friends: 'Friends', global: 'Global' },
+    needAccount: 'Sign in with your account to see the friends and global rankings.',
+    offline: 'Could not load the ranking (offline?).',
+    noFriends: "Your friends haven't scored this week yet (or you haven't added friends).",
+    globalSoon: 'The global ranking turns on when there are {min} players this week ({n} so far). Invite friends!',
+  },
   liveMini: {
     live: 'LIVE',
     watch: 'Watch',

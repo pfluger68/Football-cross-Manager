@@ -1,5 +1,9 @@
 import { EventsScreen } from './ui/Events';
 import { backupIfNeeded } from './cloud/backups';
+import { pushScore } from './cloud/eventScores';
+import { weekPoints } from './engine/eventPoints';
+import { eventSeasonOf, eventsActive, eventWeekOf } from './engine/eventsTrack';
+import { now } from './engine/career';
 import { LiveMini } from './ui/LiveMini';
 import { MusicButton } from './ui/MusicControls';
 import { bootMusic, music } from './audio/music';
@@ -115,6 +119,25 @@ export default function App() {
     return () => {
       window.clearTimeout(first);
       window.clearInterval(id);
+    };
+  }, []);
+
+  // eventos: tu puntaje de la semana sube al ranking de amigos y global (si cambió)
+  useEffect(() => {
+    const run = () => {
+      const st = useGame.getState();
+      const g = st.game;
+      if (!g || !st.user || isDevMode()) return;
+      const tNow = now(g);
+      if (!eventsActive(tNow)) return;
+      const { event, points } = weekPoints(g, tNow);
+      void pushScore(st.user.id, eventSeasonOf(tNow), eventWeekOf(tNow), event, points, g.clubs[g.humanClubId]?.name ?? '', g.managerName).catch(() => {});
+    };
+    const id = window.setInterval(run, 120_000);
+    const first = window.setTimeout(run, 20_000);
+    return () => {
+      window.clearInterval(id);
+      window.clearTimeout(first);
     };
   }, []);
 

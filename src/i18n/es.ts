@@ -223,6 +223,14 @@ export const es = {
     split: 'Oficiales: {o} · práctica: {p} (hoy {today}/{max})',
     claimed: '¡Meta de {n} goles cobrada!',
   },
+  ranks: {
+    title: 'Ranking',
+    tabs: { league: 'Mi liga', friends: 'Amigos', global: 'Global' },
+    needAccount: 'Iniciá sesión con tu cuenta para ver el ranking de amigos y el global.',
+    offline: 'No se pudo cargar el ranking (¿sin conexión?).',
+    noFriends: 'Tus amigos todavía no sumaron puntos esta semana (o no agregaste amigos).',
+    globalSoon: 'El ranking global se activa cuando haya {min} participantes esta semana (van {n}). ¡Invitá amigos!',
+  },
   liveMini: {
     live: 'EN VIVO',
     watch: 'Mirar',
