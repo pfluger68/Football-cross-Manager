@@ -1,3 +1,4 @@
+import { track } from '../engine/eventsTrack';
 import { useEffect, useRef } from 'react';
 import { humanClub, now, tickAuctions } from '../engine/career';
 import { minIncrement, placeHumanBid, type Auction } from '../engine/market';
@@ -114,6 +115,7 @@ export function AuctionWatchBar() {
                   mutate((s) => {
                     const live = s.auctions.find((x) => x.id === a.id);
                     if (live) err = placeHumanBid(live, next, humanClub(s).money, humanClub(s).playerIds.length, now(s));
+                    if (live && !err) track(s, now(s), 'market');
                   });
                   if (err) toast(t(`market.errors.${err}`), 'bad');
                 }}

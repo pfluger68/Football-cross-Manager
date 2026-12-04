@@ -26,6 +26,7 @@ import type { AcademyState } from './academy';
 import type { ChallengePlan, Friend } from './friends';
 import { awardTopScorer, clubCompEntries, closeCabinetSeason, type CabinetSeason, type SeasonAward } from './scorers';
 import { CALLUP_DAY, createIntl, intlKindFor, playIntlDay, type IntlState } from './national';
+import { track, type EvState } from './eventsTrack';
 import { DRILLS, matchGrowth, train, type TrainingGain, type TrainingReport } from './training';
 import { activeRole, announceRetirements, farewellMatchDay, maybeTransferOffer, retirePlayer, type Legend, type TransferOffer } from './contracts';
 import type { Club, ClubKits, CrestDesign, FacilityKind, Fixture, Lineup, MatchResultSummary, Player, TableRow, Tactics } from './types';
@@ -106,6 +107,8 @@ export interface GameState {
   videosDay: number;
   /** videos vistos hoy de cada tipo */
   videosKind?: Partial<Record<ItemKind, number>>;
+  /** eventos y pase de temporada */
+  ev?: EvState;
   /** premios de bienvenida (sólo partidas nuevas) */
   welcome?: { start: number; claimed: number[] };
   /** amistosos y Academia con el once alternativo (suplentes y juveniles) */
@@ -835,6 +838,13 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Re
   // copas: premios, llaves (global y penales) y sorteos
   afterCupResult(s, f);
   if (f.homeId === human || f.awayId === human) {
+    // misiones del día
+    const me = f.homeId === human ? 0 : 1;
+    const t = now(s);
+    track(s, t, 'official');
+    if (hg !== ag && (me === 0 ? hg > ag : ag > hg)) track(s, t, 'win');
+    track(s, t, 'goals', me === 0 ? hg : ag);
+    if ((me === 0 ? ag : hg) === 0) track(s, t, 'clean');
     playReserve(s, f, r);
     s.lastMatch = { fixtureId: f.id, result: r, homeId: f.homeId, awayId: f.awayId, names, pens: f.result.pens };
     const ht = s.clubs[human].lineup.tactics;
@@ -1109,6 +1119,7 @@ export function trainSquad(s: GameState, drillId: string, playerIds: string[], r
     s.trainToday = 0;
   }
   s.trainToday = (s.trainToday ?? 0) + 1;
+  track(s, now(s), 'train');
   const rng = rngOf(s);
   const club = humanClub(s);
   const players = playerIds.map((id) => s.players[id]).filter((p) => p && club.playerIds.includes(p.id));
@@ -1172,6 +1183,7 @@ export function applyItem(s: GameState, kind: ItemKind, playerId: string): boole
     p.injuryDays = Math.max(0, p.injuryDays - 3);
   }
   s.items[kind]--;
+  if (kind === 'rest') track(s, now(s), 'rest');
   return true;
 }
 
@@ -1187,6 +1199,7 @@ export function rewardVideo(s: GameState, kind: ItemKind): boolean {
   if ((k[kind] ?? 0) >= MAX_VIDEOS_PER_DAY) return false;
   k[kind] = (k[kind] ?? 0) + 1;
   s.videosToday++;
+  track(s, now(s), 'video');
   s.items[kind]++;
   return true;
 }

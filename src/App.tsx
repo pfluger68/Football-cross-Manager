@@ -1,3 +1,4 @@
+import { EventsScreen } from './ui/Events';
 import { backupIfNeeded } from './cloud/backups';
 import { LiveMini } from './ui/LiveMini';
 import { MusicButton } from './ui/MusicControls';
@@ -179,6 +180,7 @@ export default function App() {
       case 'club': return <Club />;
       case 'finance': return <FinanceScreen />;
       case 'academy': return <AcademyScreen />;
+      case 'events': return <EventsScreen />;
       case 'settings': return <Settings />;
       case 'report': return <Report />;
       default: return <Home />;

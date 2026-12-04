@@ -7,6 +7,7 @@
  * haber lesiones.
  */
 import { cleanName } from './profanity';
+import { track } from './eventsTrack';
 import { addNews, baseQualityForLevel, humanClub, localDay, matchInput, now, squadOf, type GameState } from './career';
 import { matchGrowth } from './training';
 import type { ExtClub } from './clubs';
@@ -172,6 +173,12 @@ export function applyFriendly(s: GameState, sim: MatchSim, r: MatchResult, chall
   const ag = r.score[1 - side];
   const res = hg > ag ? 'W' : hg < ag ? 'L' : 'D';
   if (res === 'W') bump(s, 'friendlyWins');
+  // misiones del día
+  const t = now(s);
+  track(s, t, 'friendly');
+  if (res === 'W') track(s, t, 'win');
+  track(s, t, 'goals', hg);
+  if (ag === 0) track(s, t, 'clean');
   if (challenge) {
     bump(s, 'challenges');
     recordFriendResult(s, challenge, hg, ag);

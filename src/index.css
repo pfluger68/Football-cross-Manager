@@ -637,3 +637,11 @@ input:focus, select:focus { border-color: var(--accent); }
 
 /* ciudad deportiva: tocar un edificio marca su tarjeta */
 .card.flash { box-shadow: 0 0 0 2px var(--accent3), 0 0 24px var(--accent3); transition: box-shadow 0.3s; }
+
+/* pase de temporada */
+.pass-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.pass-tier { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); text-align: center; min-height: 52px; }
+.pass-tier.locked { opacity: 0.45; }
+.pass-tier.got { opacity: 0.55; }
+.pass-tier.ready { border-color: var(--accent3); box-shadow: 0 0 0 1px var(--accent3) inset; }
+.pass-tier.big { background: linear-gradient(160deg, var(--card2), var(--bg2)); border-color: #eab308; }

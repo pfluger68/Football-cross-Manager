@@ -1,3 +1,4 @@
+import { track } from '../engine/eventsTrack';
 import { SellHint } from './PlayerModal';
 import { useEffect, useState } from 'react';
 import { humanClub, now, signPlayer, tickAuctions } from '../engine/career';
@@ -178,6 +179,7 @@ function AuctionCard({ a, onView, inModal }: { a: Auction; onView?: () => void; 
                 mutate((s) => {
                   const live = s.auctions.find((x) => x.id === a.id)!;
                   err = placeHumanBid(live, next, humanClub(s).money, humanClub(s).playerIds.length, now(s));
+                  if (!err) track(s, now(s), 'market');
                 });
                 if (err) toast(t(`market.errors.${err}`), 'bad');
               }}
@@ -230,6 +232,7 @@ function FreeAgentCard({ fa, onView }: { fa: FreeAgent; onView: () => void }) {
               const rng = new Rng(s.rngState ^ Date.now());
               res = offerContract(rng, live, offer, s.leagueLevel);
               s.rngState = rng.getState();
+              track(s, now(s), 'market');
               if (res === 'accepted') {
                 signPlayer(s, live.player);
                 s.freeAgents = s.freeAgents.filter((x) => x !== live);

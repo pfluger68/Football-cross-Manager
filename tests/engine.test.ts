@@ -1269,3 +1269,46 @@ describe('premios de bienvenida', () => {
     expect(canClaimWelcome(old)).toBe(false);
   });
 });
+
+describe('eventos y pase de temporada', () => {
+  it('arrancan el 28/12, misiones iguales para todos, experiencia una vez y escalones con premio', async () => {
+    const E = await import('../src/engine/events');
+    const { track, evState } = await import('../src/engine/eventsTrack');
+    const { now, DAY } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 51 });
+    // antes de la fecha: nada
+    s.timeOffset = E.EVENTS_START - Date.now() - DAY;
+    expect(E.eventsActive(now(s))).toBe(false);
+    track(s, now(s), 'win');
+    expect(s.ev).toBeUndefined();
+    // el día que arrancan: semana 1 = Copa Relámpago
+    s.timeOffset = E.EVENTS_START - Date.now() + 10 * 3600_000;
+    const t = now(s);
+    expect(E.eventsActive(t)).toBe(true);
+    expect(E.weekEvent(t)).toBe('cup');
+    const ms = E.missionsFor(t);
+    expect(ms.length).toBe(3);
+    expect(new Set(ms.map((m) => m.kind)).size).toBe(3);
+    expect(E.missionsFor(t + 3600_000).map((m) => m.id)).toEqual(ms.map((m) => m.id));
+    // cumplir las 3: 300 de experiencia, una sola vez
+    for (const m of ms) track(s, t, m.kind, m.goal);
+    for (const m of ms) track(s, t, m.kind, m.goal);
+    expect(evState(s, t).xp).toBe(3 * E.MISSION_XP);
+    expect(E.unclaimedTiers(s, t)).toEqual([1]);
+    const rest0 = s.items.rest;
+    expect(E.claimTier(s, t, 1)?.items?.rest).toBe(1);
+    expect(s.items.rest).toBe(rest0 + 1);
+    expect(E.claimTier(s, t, 1)).toBeNull();
+    // escalón 10: insignia de bronce
+    evState(s, t).xp = 10 * E.TIER_XP;
+    expect(E.claimTier(s, t, 10)?.badge).toBe('bronze');
+    expect(evState(s, t).badges.length).toBe(1);
+    // al día siguiente se renuevan las misiones (la experiencia queda)
+    expect(evState(s, t + DAY).counts).toEqual({});
+    // semana 4: Semana del Gol; y la temporada siguiente empieza de cero (las insignias quedan)
+    expect(E.weekEvent(t + 21 * DAY)).toBe('goals');
+    const next = evState(s, t + 28 * DAY);
+    expect(next.xp).toBe(0);
+    expect(next.badges.length).toBe(1);
+  });
+});

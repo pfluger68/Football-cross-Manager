@@ -15,6 +15,7 @@ import { checkAchievements } from '../engine/achievements';
 import { applyFriendly, createFriendly, practiceEffects, type ChallengeTeam, type FriendlyOpponent } from '../engine/friendly';
 import { countryName } from '../ui/common';
 import { Rng } from '../engine/rng';
+import { track } from '../engine/eventsTrack';
 import { generateSquad } from '../engine/squad';
 import { autoLineup, defaultTactics } from '../engine/tactics';
 import { defaultCrest, defaultKits } from '../engine/design';
@@ -167,7 +168,7 @@ function lsSet(k: string, v: string | null) {
   }
 }
 
-export type Screen = 'academy' | 'home' | 'squad' | 'tactics' | 'training' | 'league' | 'market' | 'club' | 'finance' | 'settings' | 'match' | 'report';
+export type Screen = 'events' | 'academy' | 'home' | 'squad' | 'tactics' | 'training' | 'league' | 'market' | 'club' | 'finance' | 'settings' | 'match' | 'report';
 
 export interface Toast {
   id: number;
@@ -465,6 +466,12 @@ function celebrate(g: GameState) {
 function finishAcademy(g: GameState, sim: MatchSim, rivalId: string) {
   const r = ACADEMY.find((x) => x.id === rivalId)!;
   const res = sim.result();
+  // misiones del día
+  const tt = now(g);
+  track(g, tt, 'academy');
+  if (res.score[0] > res.score[1]) track(g, tt, 'win');
+  track(g, tt, 'goals', res.score[0]);
+  if (res.score[1] === 0) track(g, tt, 'clean');
   const rng = new Rng(g.rngState ^ 0xacad);
   practiceEffects(g, res, res.score[0] > res.score[1] ? 'W' : res.score[0] < res.score[1] ? 'L' : 'D', rng);
   g.rngState = rng.getState() ^ 0xacad;
@@ -832,6 +839,8 @@ export const useGame = create<Store>((set, get) => ({
   finishLive() {
     clearLiveSnapshot();
     const { game: g, live, liveFixtureId, practice, intlLiveId } = get();
+    // lo miraste hasta el final (no en el recuadro): cuenta para la misión "mirá un partido"
+    if (g && !practice && !get().liveAway && get().screen === 'match') track(g, now(g), 'watch');
     if (practice) {
       set({ live: null, practice: false, screen: 'home' });
       return;

@@ -3,15 +3,16 @@
  * (firmar sponsors, el evento con la hinchada, entrenar, descansar a los cansados, juveniles...).
  * Se muestra en Inicio, con un numerito en el menú y un recordatorio antes de cada partido.
  */
-import { humanClub, nextHumanFixture, restsLeft, trainingsLeft, videosLeft, type GameState } from './career';
+import { humanClub, nextHumanFixture, restsLeft, trainingsLeft, videosLeft, type GameState, now } from './career';
 import { fanEventAvailable, finance, INVESTMENTS, type SponsorSlot } from './finance';
 import type { Screen } from '../store/game';
 import { expiringPlayers, offersOf } from './contracts';
 import { benchProspects } from './friendly';
 import { canClaimWelcome } from './welcome';
+import { unclaimedTiers } from './events';
 
 export interface Pending {
-  id: 'sponsors' | 'fanEvent' | 'train' | 'rest' | 'lineup' | 'youth' | 'videos' | 'contracts' | 'offers' | 'squadShort' | 'rotate' | 'welcome';
+  id: 'sponsors' | 'fanEvent' | 'train' | 'rest' | 'lineup' | 'youth' | 'videos' | 'contracts' | 'offers' | 'squadShort' | 'rotate' | 'welcome' | 'events';
   icon: string;
   /** clave i18n y sus datos */
   text: string;
@@ -58,6 +59,10 @@ export function pendingTasks(s: GameState): Pending[] {
   // contratos que vencen esta temporada (a partir de la mitad, es importante)
   const exp = expiringPlayers(s).length;
   if (exp) out.push({ id: 'contracts', icon: '📝', text: 'contracts.expiringPending', params: { n: exp }, screen: 'squad', anchor: 'squad-table', important: s.day >= 13 });
+
+  // pase de temporada: escalones para cobrar
+  const tiers = unclaimedTiers(s, now(s)).length;
+  if (tiers) out.push({ id: 'events', icon: '🎟️', text: 'pending.events', params: { n: tiers }, screen: 'events', important: false });
 
   // premio de bienvenida para cobrar
   if (canClaimWelcome(s)) out.push({ id: 'welcome', icon: '🎁', text: 'pending.welcome', screen: 'home', important: false });
