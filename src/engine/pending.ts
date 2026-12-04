@@ -11,6 +11,7 @@ import { benchProspects } from './friendly';
 import { canClaimWelcome } from './welcome';
 import { unclaimedTiers } from './events';
 import { cupStatus } from './flashCup';
+import { tripStatus } from './scoutTrip';
 import { prodeClaimable, prodeLocked, prodeOf, prodeToday, prodeWeek } from './prode';
 
 export interface Pending {
@@ -67,6 +68,8 @@ export function pendingTasks(s: GameState): Pending[] {
   const tiers = unclaimedTiers(s, tE).length + prodeClaimable(s, tE).length;
   if (tiers) out.push({ id: 'events', icon: '🎟️', text: 'pending.events', params: { n: tiers }, screen: 'events', important: false });
   if (cupStatus(s, tE) === 'play') out.push({ id: 'events', icon: '⚡', text: 'pending.cupRound', screen: 'events', important: false });
+  const ts = tripStatus(s, tE);
+  if (ts === 'back' || ts === 'decide') out.push({ id: 'events', icon: '🔭', text: 'pending.scoutBack', screen: 'events', important: false });
   if (prodeWeek(tE) && !prodeLocked(s, tE) && prodeToday(s, tE).some((f) => !prodeOf(s, tE).picks[f.id])) out.push({ id: 'events', icon: '🎯', text: 'pending.prode', screen: 'events', important: false });
 
   // premio de bienvenida para cobrar

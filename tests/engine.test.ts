@@ -1386,3 +1386,53 @@ describe('Prode de la fecha', () => {
     expect(P.prodeRanking(s, t + 9 * 3600_000).length).toBe(Object.keys(s.clubs).length);
   });
 });
+
+describe('Expedición de ojeadores', () => {
+  it('una a la vez, 3 por día, promesa de la región para fichar y joyas raras', async () => {
+    const E = await import('../src/engine/events');
+    const S = await import('../src/engine/scoutTrip');
+    const { now, DAY } = await import('../src/engine/career');
+    const { NATION_LIST } = await import('../src/engine/nations');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 81 });
+    s.timeOffset = E.EVENTS_START - Date.now() + 14 * DAY + 8 * 3600_000;
+    let t = now(s);
+    expect(S.tripStatus(s, t)).toBe('idle');
+    expect(S.startTrip(s, t, 'samerica')).toBe(true);
+    expect(S.startTrip(s, t, 'asia')).toBe(false);
+    expect(S.tripStatus(s, t)).toBe('away');
+    t += 4 * 3600_000;
+    expect(S.tripStatus(s, t)).toBe('back');
+    const p = S.collectTrip(s, t)!;
+    expect(p.age).toBeGreaterThanOrEqual(16);
+    expect(p.age).toBeLessThanOrEqual(19);
+    expect(NATION_LIST.find((n) => n.code === p.nationality)?.confed).toBe('samerica');
+    const before = s.clubs[s.humanClubId].playerIds.length;
+    expect(S.signFound(s, t)).toBe('ok');
+    expect(s.clubs[s.humanClubId].playerIds.length).toBe(before + 1);
+    // 3 por día
+    for (let i = 0; i < 2; i++) {
+      S.startTrip(s, t, 'samerica');
+      t += 4 * 3600_000;
+      S.collectTrip(s, t);
+      S.releaseFound(s, t);
+    }
+    expect(S.tripStatus(s, t)).toBe('limit');
+    // equilibrio: en muchas expediciones, las joyas son raras (más en las lejanas)
+    const rate = (region: 'samerica' | 'asia') => {
+      let gems = 0;
+      for (let i = 0; i < 600; i++) {
+        const sc = S.scoutOf(s, t);
+        sc.today = 0;
+        sc.found = undefined;
+        sc.active = { region, endsAt: t, seed: i * 7919 + 13 };
+        if (S.collectTrip(s, t)?.tier === 2) gems++;
+      }
+      return gems / 600;
+    };
+    const near = rate('samerica');
+    const far = rate('asia');
+    expect(near).toBeLessThan(0.08);
+    expect(far).toBeGreaterThan(near);
+    expect(far).toBeLessThan(0.2);
+  }, 60_000);
+});

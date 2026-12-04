@@ -21,13 +21,18 @@ import { cupOf, cupRanking, cupRival, cupStatus, CUP_ROUNDS, roundsOpen, ROUND_M
 import { squadOverall } from '../engine/career';
 import { claimProde, pickPoints, prodeClaimable, prodeLocked, prodeOf, prodePoints, prodeRanking, prodeToday, PRODE_GOALS, setPick } from '../engine/prode';
 import { clubInfo } from '../engine/clubs';
+import { collectTrip, FIND_POINTS, REGIONS, releaseFound, scoutOf, scoutRanking, signFound, startTrip, tripStatus, TRIPS_PER_DAY } from '../engine/scoutTrip';
+import { overall } from '../engine/player';
+import { potentialRange } from '../engine/youth';
+import { humanClub } from '../engine/career';
+import { Nat, Ovr, Pos } from './common';
 import { duration, money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { Bar } from './common';
 import { useTicker } from './hooks';
 
 const ITEM_ICON = { rest: '🔋', morale: '📣', medic: '🩺' } as const;
-const BADGE_ICON = { bronze: '🥉', silver: '🥈', gold: '🥇', legend: '👑', flash: '⚡', prode: '🎯' } as const;
+const BADGE_ICON = { bronze: '🥉', silver: '🥈', gold: '🥇', legend: '👑', flash: '⚡', prode: '🎯', scout: '🔭' } as const;
 
 function rewardText(r: TierReward, level: number): string {
   const parts: string[] = [];
@@ -146,6 +151,8 @@ export function EventsScreen() {
         <FlashCupCard />
       ) : we === 'prode' ? (
         <ProdeCard />
+      ) : we === 'scout' ? (
+        <ScoutCard />
       ) : (
         <div className="card">
           <div className="card-title">
@@ -366,6 +373,112 @@ function ProdeCard() {
         })}
       </div>
       <h3 style={{ margin: '14px 0 6px' }}>📊 {t('flash.ranking')}</h3>
+      <div className="col" style={{ gap: 2 }}>
+        {rank.map((r, i) => (
+          <div key={r.clubId} className={`row small ${r.you ? 'rank-you' : ''}`} style={{ gap: 8, padding: '3px 6px', borderRadius: 8 }}>
+            <b style={{ width: 22 }}>{i + 1}</b>
+            <span className="grow ellipsis">{r.name}{r.you ? ` (${t('flash.you')})` : ''}</span>
+            <b>{r.points}</b>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const TIER_ICON = ['🙂', '😃', '💎'];
+
+/** Expedición de ojeadores: regiones, el viaje, la promesa que traen y el ranking. */
+function ScoutCard() {
+  const g = useGameState();
+  const { mutate, toast } = useGame.getState();
+  const tNow = now(g);
+  const sc = scoutOf(g, tNow);
+  const status = tripStatus(g, tNow);
+  const rank = scoutRanking(g, tNow);
+  const myPos = rank.findIndex((r) => r.you) + 1;
+  const scouting = humanClub(g).facilities.scouting.level;
+  const f = sc.found;
+  const away = sc.active;
+  const region = away ? REGIONS.find((r) => r.id === away.region) : null;
+  return (
+    <div className="card" style={{ borderColor: status === 'idle' || status === 'back' || status === 'decide' ? 'var(--accent3)' : undefined }}>
+      <div className="card-title">
+        <h3>🔭 {t('events.names.scout')}</h3>
+        <span className="chip">⏳ {duration(weekEndsAt(tNow) - tNow)}</span>
+      </div>
+      <div className="small muted" style={{ marginBottom: 8 }}>{t('scoutTrip.rules', { n: TRIPS_PER_DAY })}</div>
+
+      {status === 'away' && away && region && (
+        <div className="card flat" style={{ padding: 12 }}>
+          <div className="small">{region.icon} {t('scoutTrip.travelling', { region: t(`scoutTrip.regions.${region.id}`) })}</div>
+          <Bar v={region.hours * 3_600_000 - (away.endsAt - tNow)} max={region.hours * 3_600_000} color="var(--accent2)" />
+          <div className="tiny muted">⏳ {t('scoutTrip.backIn', { time: duration(away.endsAt - tNow) })}</div>
+        </div>
+      )}
+      {status === 'back' && (
+        <button className="btn primary block" onClick={() => mutate((s) => void collectTrip(s, tNow))}>🎒 {t('scoutTrip.seeFind')}</button>
+      )}
+      {status === 'decide' && f && (() => {
+        const [lo, hi] = potentialRange(f, scouting);
+        return (
+          <div className="card flat" style={{ padding: 12, borderColor: f.tier === 2 ? '#eab308' : undefined }}>
+            <div className="tiny muted">{TIER_ICON[f.tier]} {t(`scoutTrip.tier.${f.tier}`)}</div>
+            <div className="row" style={{ gap: 8, margin: '6px 0' }}>
+              <Ovr v={overall(f)} />
+              <div>
+                <b>{f.firstName} {f.lastName}</b>
+                <div className="row small muted" style={{ gap: 6 }}><Nat code={f.nationality} /> <Pos p={f.position} /> <span>{t('common.age')} {f.age}</span></div>
+              </div>
+            </div>
+            <div className="small">📈 {t('common.potential')}: <b>{lo === hi ? hi : `${lo}-${hi}`}</b> · 💵 {t('scoutTrip.wage', { money: money(f.wage) })}</div>
+            <div className="row" style={{ gap: 6, marginTop: 8 }}>
+              <button
+                className="btn primary sm"
+                onClick={() => {
+                  let r: string = 'none';
+                  mutate((s) => {
+                    r = signFound(s, tNow);
+                  });
+                  toast(r === 'ok' ? `✍️ ${t('scoutTrip.signed', { player: f.lastName })}` : t('market.errors.squadFull'), r === 'ok' ? 'good' : 'bad');
+                }}
+              >
+                ✍️ {t('scoutTrip.sign')}
+              </button>
+              <button className="btn sm ghost" onClick={() => mutate((s) => releaseFound(s, tNow))}>{t('scoutTrip.release')}</button>
+            </div>
+          </div>
+        );
+      })()}
+      {(status === 'idle' || status === 'limit' || status === 'closed') && (
+        <>
+          <div className="scout-regions">
+            {REGIONS.map((r) => (
+              <button key={r.id} className="scout-region" disabled={status !== 'idle'} onClick={() => mutate((s) => void startTrip(s, tNow, r.id))}>
+                <span style={{ fontSize: '1.4rem' }}>{r.icon}</span>
+                <b className="small">{t(`scoutTrip.regions.${r.id}`)}</b>
+                <span className="tiny muted">⏱️ {r.hours} h · 💎 {Math.round((r.gem + scouting * 0.008) * 100)}%</span>
+              </button>
+            ))}
+          </div>
+          <div className="tiny muted" style={{ marginTop: 6 }}>{status === 'limit' ? `⏳ ${t('scoutTrip.limit')}` : t('scoutTrip.left', { n: TRIPS_PER_DAY - sc.today })}</div>
+        </>
+      )}
+
+      {sc.finds.length > 0 && (
+        <div className="col" style={{ gap: 2, marginTop: 10 }}>
+          <b className="small">{t('scoutTrip.finds')}</b>
+          {sc.finds.map((x, i) => (
+            <div key={i} className="row tiny" style={{ gap: 6 }}>
+              <span>{TIER_ICON[x.tier]}</span>
+              <span className="grow">{x.name}{x.signed ? ' ✍️' : ''}</span>
+              <span className="muted">+{FIND_POINTS[x.tier]}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <h3 style={{ margin: '14px 0 6px' }}>📊 {t('flash.ranking')} <span className="tiny muted">· {t('flash.yourPos', { n: myPos, of: rank.length })}</span></h3>
       <div className="col" style={{ gap: 2 }}>
         {rank.map((r, i) => (
           <div key={r.clubId} className={`row small ${r.you ? 'rank-you' : ''}`} style={{ gap: 8, padding: '3px 6px', borderRadius: 8 }}>

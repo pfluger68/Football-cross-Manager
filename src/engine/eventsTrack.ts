@@ -4,6 +4,7 @@
  */
 import type { FlashCup } from './flashCup';
 import type { ProdeState } from './prode';
+import type { ScoutState } from './scoutTrip';
 
 export const DAY_MS = 86_400_000;
 /** los eventos arrancan con la temporada mundial que empieza el lunes 28/12/2026 (la 3ª) */
@@ -31,6 +32,8 @@ export interface EvState {
   cup?: FlashCup;
   /** Prode de esta temporada */
   prode?: ProdeState;
+  /** Expedición de ojeadores de esta temporada */
+  scout?: ScoutState;
 }
 
 /** día local (cambia a la medianoche de cada uno) */
