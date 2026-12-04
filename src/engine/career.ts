@@ -843,7 +843,7 @@ export function applyResult(s: GameState, f: Fixture, r: MatchResult, names?: Re
     const t = now(s);
     track(s, t, 'official');
     if (hg !== ag && (me === 0 ? hg > ag : ag > hg)) track(s, t, 'win');
-    track(s, t, 'goals', me === 0 ? hg : ag);
+    track(s, t, 'goals', me === 0 ? hg : ag, 'official');
     if ((me === 0 ? ag : hg) === 0) track(s, t, 'clean');
     playReserve(s, f, r);
     s.lastMatch = { fixtureId: f.id, result: r, homeId: f.homeId, awayId: f.awayId, names, pens: f.result.pens };

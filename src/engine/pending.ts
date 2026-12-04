@@ -12,6 +12,7 @@ import { canClaimWelcome } from './welcome';
 import { unclaimedTiers } from './events';
 import { cupStatus } from './flashCup';
 import { tripStatus } from './scoutTrip';
+import { goalClaimable } from './goalWeek';
 import { prodeClaimable, prodeLocked, prodeOf, prodeToday, prodeWeek } from './prode';
 
 export interface Pending {
@@ -65,7 +66,7 @@ export function pendingTasks(s: GameState): Pending[] {
 
   // eventos: escalones del pase y metas para cobrar, ronda de la Copa, Prode sin completar
   const tE = now(s);
-  const tiers = unclaimedTiers(s, tE).length + prodeClaimable(s, tE).length;
+  const tiers = unclaimedTiers(s, tE).length + prodeClaimable(s, tE).length + goalClaimable(s, tE).length;
   if (tiers) out.push({ id: 'events', icon: '🎟️', text: 'pending.events', params: { n: tiers }, screen: 'events', important: false });
   if (cupStatus(s, tE) === 'play') out.push({ id: 'events', icon: '⚡', text: 'pending.cupRound', screen: 'events', important: false });
   const ts = tripStatus(s, tE);

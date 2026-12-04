@@ -1436,3 +1436,38 @@ describe('Expedición de ojeadores', () => {
     expect(far).toBeLessThan(0.2);
   }, 60_000);
 });
+
+describe('Semana del Gol', () => {
+  it('oficiales siempre, práctica con tope diario, metas y la insignia', async () => {
+    const E = await import('../src/engine/events');
+    const G = await import('../src/engine/goalWeek');
+    const { track, PRACTICE_GOALS_PER_DAY } = await import('../src/engine/eventsTrack');
+    const { now, DAY } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 91 });
+    // semana 3: los goles no cuentan para la Semana del Gol
+    s.timeOffset = E.EVENTS_START - Date.now() + 20 * DAY + 10 * 3600_000;
+    track(s, now(s), 'goals', 4, 'official');
+    expect(s.ev?.goals).toBeUndefined();
+    // semana 4
+    s.timeOffset += DAY;
+    let t = now(s);
+    expect(G.goalWeek(t)).toBe(true);
+    track(s, t, 'goals', 3, 'official');
+    track(s, t, 'goals', 4);
+    track(s, t, 'goals', 4);
+    expect(G.goalsOf(s, t).practice).toBe(PRACTICE_GOALS_PER_DAY);
+    expect(G.goalTotal(s, t)).toBe(3 + PRACTICE_GOALS_PER_DAY);
+    // al otro día, el tope se renueva
+    t += DAY;
+    track(s, t, 'goals', 2);
+    expect(G.goalTotal(s, t)).toBe(10);
+    expect(G.goalClaimable(s, t)).toEqual([0]);
+    expect(G.claimGoalTarget(s, t, 0)).toBe(true);
+    expect(G.claimGoalTarget(s, t, 0)).toBe(false);
+    track(s, t, 'goals', 40, 'official');
+    expect(G.goalClaimable(s, t)).toEqual([1, 2, 3]);
+    for (const i of [1, 2, 3]) G.claimGoalTarget(s, t, i);
+    expect(s.ev!.badges.some((b) => b.endsWith('-goals'))).toBe(true);
+    expect(G.goalRanking(s, t).length).toBe(Object.keys(s.clubs).length);
+  });
+});

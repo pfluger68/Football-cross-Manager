@@ -171,7 +171,7 @@ export const en: Dict = {
     claimN: 'Claim {n} reward(s)',
     open: 'See events',
     badges: 'Your badges',
-    badge: { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', legend: 'Legend', flash: 'Lightning Cup champion', prode: 'Predictor Prophet', scout: 'Talent Hunter' },
+    badge: { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', legend: 'Legend', flash: 'Lightning Cup champion', prode: 'Predictor Prophet', scout: 'Talent Hunter', goals: 'Goal Week scorer' },
     seasonN: 'pass #{n}',
   },
   flash: {
@@ -217,6 +217,13 @@ export const en: Dict = {
     left: '{n} trip(s) left today.',
     limit: "You've done today's trips: come back tomorrow.",
     finds: 'Your finds this week',
+  },
+  goalWeek: {
+    rules: 'Score goals all week: official match goals always count; friendlies, Academy and challenges up to {n} per day. Each target has a reward.',
+    next: '{n} goals to the next target',
+    allDone: 'You reached every target!',
+    split: 'Official: {o} · practice: {p} (today {today}/{max})',
+    claimed: '{n}-goal target claimed!',
   },
   liveMini: {
     live: 'LIVE',
@@ -1399,6 +1406,7 @@ export const en: Dict = {
     prodeProphet: '🎯 You reached 35 Predictor points! You earned the Prophet badge.',
     scoutGem: '💎 Your scouts found a gem: {player}! You earned the Talent Hunter badge.',
     scoutSigned: '✍️ {player} (from the scouting expedition) signed for your club.',
+    goalWeekBadge: '⚽ 50 goals in Goal Week! You earned the Goal Week badge.',
     practiceGrowth: '🌱 {n} player(s) gained experience in the practice match.',
     matchGrowth: '🌱 {player} is growing by playing: {skill} up to {value}.',
     matchGrowthOvr: '🌱 {player} is growing by playing: {skill} up to {value}, overall now {ovr}.',

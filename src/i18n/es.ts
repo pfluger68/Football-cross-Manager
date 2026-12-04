@@ -169,7 +169,7 @@ export const es = {
     claimN: 'Cobrar {n} premio(s)',
     open: 'Ver eventos',
     badges: 'Tus insignias',
-    badge: { bronze: 'Bronce', silver: 'Plata', gold: 'Oro', legend: 'Leyenda', flash: 'Campeón Copa Relámpago', prode: 'Profeta del Prode', scout: 'Cazatalentos' },
+    badge: { bronze: 'Bronce', silver: 'Plata', gold: 'Oro', legend: 'Leyenda', flash: 'Campeón Copa Relámpago', prode: 'Profeta del Prode', scout: 'Cazatalentos', goals: 'Goleador de la semana' },
     seasonN: 'pase #{n}',
   },
   flash: {
@@ -215,6 +215,13 @@ export const es = {
     left: 'Te quedan {n} expedición(es) hoy.',
     limit: 'Ya hiciste las expediciones de hoy: volvé mañana.',
     finds: 'Tus hallazgos de la semana',
+  },
+  goalWeek: {
+    rules: 'Sumá goles toda la semana: los de partidos oficiales cuentan siempre; los de amistosos, Academia y desafíos, hasta {n} por día. Cada meta tiene su premio.',
+    next: 'Te faltan {n} goles para la próxima meta',
+    allDone: '¡Llegaste a todas las metas!',
+    split: 'Oficiales: {o} · práctica: {p} (hoy {today}/{max})',
+    claimed: '¡Meta de {n} goles cobrada!',
   },
   liveMini: {
     live: 'EN VIVO',
@@ -1397,6 +1404,7 @@ export const es = {
     prodeProphet: '🎯 ¡Llegaste a 35 puntos en el Prode! Ganaste la insignia de Profeta.',
     scoutGem: '💎 ¡Tus ojeadores encontraron una joya: {player}! Ganaste la insignia de Cazatalentos.',
     scoutSigned: '✍️ {player} (de la expedición de ojeadores) firmó con tu club.',
+    goalWeekBadge: '⚽ ¡50 goles en la Semana del Gol! Ganaste la insignia de Goleador de la semana.',
     practiceGrowth: '🌱 {n} jugador(es) sumaron experiencia en el partido de práctica.',
     matchGrowth: '🌱 {player} crece jugando: su {skill} subió a {value}.',
     matchGrowthOvr: '🌱 {player} crece jugando: su {skill} subió a {value} y su media ahora es {ovr}.',

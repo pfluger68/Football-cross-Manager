@@ -25,6 +25,8 @@ import { collectTrip, FIND_POINTS, REGIONS, releaseFound, scoutOf, scoutRanking,
 import { overall } from '../engine/player';
 import { potentialRange } from '../engine/youth';
 import { humanClub } from '../engine/career';
+import { claimGoalTarget, goalClaimable, goalRanking, goalsOf, goalTotal, GOAL_TARGETS } from '../engine/goalWeek';
+import { PRACTICE_GOALS_PER_DAY } from '../engine/eventsTrack';
 import { Nat, Ovr, Pos } from './common';
 import { duration, money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
@@ -32,7 +34,7 @@ import { Bar } from './common';
 import { useTicker } from './hooks';
 
 const ITEM_ICON = { rest: '🔋', morale: '📣', medic: '🩺' } as const;
-const BADGE_ICON = { bronze: '🥉', silver: '🥈', gold: '🥇', legend: '👑', flash: '⚡', prode: '🎯', scout: '🔭' } as const;
+const BADGE_ICON = { bronze: '🥉', silver: '🥈', gold: '🥇', legend: '👑', flash: '⚡', prode: '🎯', scout: '🔭', goals: '⚽' } as const;
 
 function rewardText(r: TierReward, level: number): string {
   const parts: string[] = [];
@@ -153,6 +155,8 @@ export function EventsScreen() {
         <ProdeCard />
       ) : we === 'scout' ? (
         <ScoutCard />
+      ) : we === 'goals' ? (
+        <GoalWeekCard />
       ) : (
         <div className="card">
           <div className="card-title">
@@ -485,6 +489,69 @@ function ScoutCard() {
             <b style={{ width: 22 }}>{i + 1}</b>
             <span className="grow ellipsis">{r.name}{r.you ? ` (${t('flash.you')})` : ''}</span>
             <b>{r.points}</b>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Semana del Gol: contador, metas con premios y ranking. */
+function GoalWeekCard() {
+  const g = useGameState();
+  const { mutate, toast } = useGame.getState();
+  const tNow = now(g);
+  const gs = goalsOf(g, tNow);
+  const tot = goalTotal(g, tNow);
+  const claimable = goalClaimable(g, tNow);
+  const next = GOAL_TARGETS.find((x) => x.goals > tot);
+  const rank = goalRanking(g, tNow);
+  const myPos = rank.findIndex((r) => r.you) + 1;
+  const practiceToday = gs.day === evState(g, tNow).day ? gs.today : 0;
+  return (
+    <div className="card" style={{ borderColor: claimable.length ? 'var(--accent3)' : undefined }}>
+      <div className="card-title">
+        <h3>⚽ {t('events.names.goals')}</h3>
+        <span className="chip">⏳ {duration(weekEndsAt(tNow) - tNow)}</span>
+      </div>
+      <div className="small muted" style={{ marginBottom: 8 }}>{t('goalWeek.rules', { n: PRACTICE_GOALS_PER_DAY })}</div>
+      <div className="row" style={{ gap: 12, alignItems: 'flex-end' }}>
+        <div className="display" style={{ fontSize: '2.4rem', lineHeight: 1 }}>{tot}</div>
+        <div className="grow">
+          <div className="tiny muted">{next ? t('goalWeek.next', { n: next.goals - tot }) : t('goalWeek.allDone')}</div>
+          <Bar v={tot} max={next?.goals ?? tot} color="var(--accent3)" />
+          <div className="tiny muted">{t('goalWeek.split', { o: gs.official, p: gs.practice, today: practiceToday, max: PRACTICE_GOALS_PER_DAY })}</div>
+        </div>
+      </div>
+      <div className="row wrap" style={{ gap: 6, marginTop: 10 }}>
+        {GOAL_TARGETS.map((x, i) => {
+          const can = claimable.includes(i);
+          const done = gs.claimed.includes(i);
+          return (
+            <button
+              key={i}
+              className={`btn sm ${can ? 'primary' : ''}`}
+              disabled={!can}
+              onClick={() => {
+                let ok = false;
+                mutate((s) => {
+                  ok = claimGoalTarget(s, tNow, i);
+                });
+                if (ok) toast(`⚽ ${t('goalWeek.claimed', { n: x.goals })}`, 'good');
+              }}
+            >
+              {done ? '✅' : can ? '🎁' : '🔒'} {x.goals} ⚽ · 💰{money(x.money * g.leagueLevel)}{x.badge ? ' + 🏅' : ''}
+            </button>
+          );
+        })}
+      </div>
+      <h3 style={{ margin: '14px 0 6px' }}>📊 {t('flash.ranking')} <span className="tiny muted">· {t('flash.yourPos', { n: myPos, of: rank.length })}</span></h3>
+      <div className="col" style={{ gap: 2 }}>
+        {rank.map((r, i) => (
+          <div key={r.clubId} className={`row small ${r.you ? 'rank-you' : ''}`} style={{ gap: 8, padding: '3px 6px', borderRadius: 8 }}>
+            <b style={{ width: 22 }}>{i + 1}</b>
+            <span className="grow ellipsis">{r.name}{r.you ? ` (${t('flash.you')})` : ''}</span>
+            <b>{r.points} ⚽</b>
           </div>
         ))}
       </div>

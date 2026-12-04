@@ -34,6 +34,8 @@ export interface EvState {
   prode?: ProdeState;
   /** Expedición de ojeadores de esta temporada */
   scout?: ScoutState;
+  /** Semana del Gol: goles oficiales y de práctica (con tope diario) */
+  goals?: { official: number; practice: number; day: number; today: number; claimed: number[] };
 }
 
 /** día local (cambia a la medianoche de cada uno) */
@@ -79,10 +81,31 @@ export function setTrackHook(h: Hook) {
   onTrack = h;
 }
 
-/** Anota algo que hizo el jugador (cuenta para las misiones del día). */
-export function track(s: { ev?: EvState }, t: number, kind: MissionKind, n = 1) {
+/** goles de práctica (amistosos, Academia, desafíos) que cuentan por día en la Semana del Gol */
+export const PRACTICE_GOALS_PER_DAY = 5;
+
+/**
+ * Anota algo que hizo el jugador (cuenta para las misiones del día). Los goles, además, suman
+ * para la Semana del Gol (los de práctica, con tope diario).
+ */
+export function track(s: { ev?: EvState }, t: number, kind: MissionKind, n = 1, src: 'official' | 'practice' = 'practice') {
   if (!eventsActive(t) || n <= 0) return;
   const ev = evState(s, t);
   ev.counts[kind] = (ev.counts[kind] ?? 0) + n;
+  if (kind === 'goals' && eventWeekOf(t) === 3) {
+    const g = (ev.goals ??= { official: 0, practice: 0, day: localDayOf(t), today: 0, claimed: [] });
+    if (src === 'official') g.official += n;
+    else {
+      if (g.day !== localDayOf(t)) {
+        g.day = localDayOf(t);
+        g.today = 0;
+      }
+      const add = Math.min(n, PRACTICE_GOALS_PER_DAY - g.today);
+      if (add > 0) {
+        g.practice += add;
+        g.today += add;
+      }
+    }
+  }
   onTrack?.(s, t);
 }
