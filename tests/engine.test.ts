@@ -1348,3 +1348,41 @@ describe('Copa Relámpago', () => {
     expect(C.cupStatus(s, now(s))).toBe('closed');
   });
 });
+
+describe('Prode de la fecha', () => {
+  it('pronósticos antes del partido, 3 por exacto y 1 por ganador, metas y ranking', async () => {
+    const E = await import('../src/engine/events');
+    const P = await import('../src/engine/prode');
+    const { now, DAY } = await import('../src/engine/career');
+    const s = newGame({ managerName: 'T', clubName: 'Test FC', colors: ['#000', '#fff'], lang: 'es', scheduleMode: 'free', seed: 71 });
+    // semana 2, a la mañana
+    s.timeOffset = E.EVENTS_START - Date.now() + 7 * DAY + 9 * 3600_000;
+    const t = now(s);
+    expect(P.prodeWeek(t)).toBe(true);
+    // los partidos de una fecha, hoy a la tarde (menos el tuyo)
+    const me = s.humanClubId;
+    const day = s.fixtures.filter((f) => f.round === 0 && (!f.comp || f.comp === 'league'));
+    for (const f of day) f.scheduledAt = t + 8 * 3600_000;
+    const list = P.prodeToday(s, t);
+    expect(list.length).toBe(day.filter((f) => f.homeId !== me && f.awayId !== me).length);
+    expect(P.setPick(s, t, list[0].id, 2, 1)).toBe(true);
+    expect(P.setPick(s, t, list[1].id, 0, 0)).toBe(true);
+    expect(P.setPick(s, t, list[2].id, 1, 0)).toBe(true);
+    // después de que empiezan, no se puede cambiar
+    expect(P.setPick(s, t + 9 * 3600_000, list[0].id, 5, 5)).toBe(false);
+    // resultados: exacto (3), ganador (1), errado (0)
+    list[0].result = { homeGoals: 2, awayGoals: 1, scorers: [] } as never;
+    list[1].result = { homeGoals: 2, awayGoals: 2, scorers: [] } as never;
+    list[2].result = { homeGoals: 0, awayGoals: 1, scorers: [] } as never;
+    expect(P.prodePoints(s, t)).toBe(4);
+    expect(P.claimProde(s, t, 0)).toBe(false);
+    P.prodeOf(s, t).picks[list[3].id] = [list[3].result ? 0 : 3, 3];
+    list[3].result = { homeGoals: 3, awayGoals: 3, scorers: [] } as never;
+    list[4].result = { homeGoals: 1, awayGoals: 0, scorers: [] } as never;
+    P.prodeOf(s, t).picks[list[4].id] = [1, 0];
+    expect(P.prodePoints(s, t)).toBe(10);
+    expect(P.claimProde(s, t, 0)).toBe(true);
+    expect(P.claimProde(s, t, 0)).toBe(false);
+    expect(P.prodeRanking(s, t + 9 * 3600_000).length).toBe(Object.keys(s.clubs).length);
+  });
+});

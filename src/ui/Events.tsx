@@ -19,13 +19,15 @@ import {
 import { evState } from '../engine/eventsTrack';
 import { cupOf, cupRanking, cupRival, cupStatus, CUP_ROUNDS, roundsOpen, ROUND_MONEY, triesLeft } from '../engine/flashCup';
 import { squadOverall } from '../engine/career';
+import { claimProde, pickPoints, prodeClaimable, prodeLocked, prodeOf, prodePoints, prodeRanking, prodeToday, PRODE_GOALS, setPick } from '../engine/prode';
+import { clubInfo } from '../engine/clubs';
 import { duration, money, t } from '../i18n';
 import { useGame, useGameState } from '../store/game';
 import { Bar } from './common';
 import { useTicker } from './hooks';
 
 const ITEM_ICON = { rest: '🔋', morale: '📣', medic: '🩺' } as const;
-const BADGE_ICON = { bronze: '🥉', silver: '🥈', gold: '🥇', legend: '👑', flash: '⚡' } as const;
+const BADGE_ICON = { bronze: '🥉', silver: '🥈', gold: '🥇', legend: '👑', flash: '⚡', prode: '🎯' } as const;
 
 function rewardText(r: TierReward, level: number): string {
   const parts: string[] = [];
@@ -142,6 +144,8 @@ export function EventsScreen() {
 
       {we === 'cup' ? (
         <FlashCupCard />
+      ) : we === 'prode' ? (
+        <ProdeCard />
       ) : (
         <div className="card">
           <div className="card-title">
@@ -259,6 +263,115 @@ function FlashCupCard() {
             <span className="grow ellipsis">{r.name}{r.you ? ` (${t('flash.you')})` : ''}</span>
             <span className="tiny muted">{r.won ? t(`flash.reached.${Math.min(r.won, CUP_ROUNDS)}`) : '—'}</span>
             <b style={{ width: 34, textAlign: 'right' }}>{r.points}</b>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Prode de la fecha: pronosticar los partidos de hoy, metas de la semana y ranking. */
+function ProdeCard() {
+  const g = useGameState();
+  const { mutate, toast } = useGame.getState();
+  const tNow = now(g);
+  const list = prodeToday(g, tNow);
+  const locked = prodeLocked(g, tNow);
+  const p = prodeOf(g, tNow);
+  const pts = prodePoints(g, tNow);
+  const claimable = prodeClaimable(g, tNow);
+  const rank = prodeRanking(g, tNow);
+  const myPos = rank.findIndex((r) => r.you) + 1;
+  const pick = (id: string) => p.picks[id] ?? [1, 1];
+  const set = (id: string, side: 0 | 1, d: number) =>
+    mutate((s) => {
+      const cur = prodeOf(s, tNow).picks[id] ?? [1, 1];
+      const next: [number, number] = [cur[0], cur[1]];
+      next[side] = Math.max(0, Math.min(9, next[side] + d));
+      setPick(s, tNow, id, next[0], next[1]);
+    });
+  const lockAt = list[0]?.scheduledAt;
+  return (
+    <div className="card" style={{ borderColor: !locked ? 'var(--accent3)' : undefined }}>
+      <div className="card-title">
+        <h3>🎯 {t('events.names.prode')}</h3>
+        <span className="chip">⏳ {duration(weekEndsAt(tNow) - tNow)}</span>
+      </div>
+      <div className="small muted" style={{ marginBottom: 8 }}>{t('prode.rules')}</div>
+      {list.length === 0 ? (
+        <div className="small muted">{t('prode.noMatches')}</div>
+      ) : (
+        <>
+          <div className="tiny muted" style={{ marginBottom: 6 }}>
+            {locked ? `🔒 ${t('prode.locked')}` : `⏳ ${t('prode.closesIn', { time: duration(lockAt - tNow) })}`}
+          </div>
+          <div className="col" style={{ gap: 6 }}>
+            {list.map((f) => {
+              const [h, a] = pick(f.id);
+              const has = !!p.picks[f.id];
+              const got = has ? pickPoints(p.picks[f.id], f) : null;
+              return (
+                <div key={f.id} className="prode-row">
+                  <div className="prode-names small">
+                    <span className="ellipsis">{clubInfo(g, f.homeId).name}</span>
+                    <span className="muted">vs</span>
+                    <span className="ellipsis" style={{ textAlign: 'right' }}>{clubInfo(g, f.awayId).name}</span>
+                  </div>
+                  {locked ? (
+                    <b className="small" style={{ minWidth: 70, textAlign: 'center' }}>{has ? `${h} - ${a}` : '—'}</b>
+                  ) : (
+                    <span className="row" style={{ gap: 2 }}>
+                      <button className="btn sm ghost" onClick={() => set(f.id, 0, -1)}>−</button>
+                      <b style={{ minWidth: 14, textAlign: 'center', opacity: has ? 1 : 0.5 }}>{h}</b>
+                      <button className="btn sm ghost" onClick={() => set(f.id, 0, 1)}>+</button>
+                      <span className="muted">-</span>
+                      <button className="btn sm ghost" onClick={() => set(f.id, 1, -1)}>−</button>
+                      <b style={{ minWidth: 14, textAlign: 'center', opacity: has ? 1 : 0.5 }}>{a}</b>
+                      <button className="btn sm ghost" onClick={() => set(f.id, 1, 1)}>+</button>
+                    </span>
+                  )}
+                  <span className="tiny" style={{ textAlign: 'center' }}>
+                    {f.result ? `${t('prode.result')}: ${f.result.homeGoals}-${f.result.awayGoals}${got !== null ? ` · ${got === 3 ? '🎯 +3' : got === 1 ? '✅ +1' : '❌ 0'}` : ''}` : !has && !locked ? <span className="muted">{t('prode.tapToPick')}</span> : null}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+      <div className="row between" style={{ marginTop: 12 }}>
+        <b>{t('prode.points', { n: pts })}</b>
+        <span className="tiny muted">{t('flash.yourPos', { n: myPos, of: rank.length })}</span>
+      </div>
+      <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
+        {PRODE_GOALS.map((goal, i) => {
+          const can = claimable.includes(i);
+          const done = p.claimed.includes(i);
+          return (
+            <button
+              key={i}
+              className={`btn sm ${can ? 'primary' : ''}`}
+              disabled={!can}
+              onClick={() => {
+                let ok = false;
+                mutate((s) => {
+                  ok = claimProde(s, tNow, i);
+                });
+                if (ok) toast(`🎯 ${t('prode.claimed', { n: goal.pts })}`, 'good');
+              }}
+            >
+              {done ? '✅' : can ? '🎁' : '🔒'} {goal.pts} pts · 💰{money(goal.money * g.leagueLevel)}{'badge' in goal ? ' + 🎯' : ''}
+            </button>
+          );
+        })}
+      </div>
+      <h3 style={{ margin: '14px 0 6px' }}>📊 {t('flash.ranking')}</h3>
+      <div className="col" style={{ gap: 2 }}>
+        {rank.map((r, i) => (
+          <div key={r.clubId} className={`row small ${r.you ? 'rank-you' : ''}`} style={{ gap: 8, padding: '3px 6px', borderRadius: 8 }}>
+            <b style={{ width: 22 }}>{i + 1}</b>
+            <span className="grow ellipsis">{r.name}{r.you ? ` (${t('flash.you')})` : ''}</span>
+            <b>{r.points}</b>
           </div>
         ))}
       </div>

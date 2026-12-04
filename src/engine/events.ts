@@ -111,7 +111,7 @@ export const TIER_XP = 200;
 export const TIERS = 35;
 
 /** insignias: las del pase y la de campeón de la Copa Relámpago */
-export type BadgeKind = 'bronze' | 'silver' | 'gold' | 'legend' | 'flash';
+export type BadgeKind = 'bronze' | 'silver' | 'gold' | 'legend' | 'flash' | 'prode';
 
 export interface TierReward {
   items?: Partial<Record<ItemKind, number>>;

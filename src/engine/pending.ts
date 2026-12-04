@@ -10,6 +10,8 @@ import { expiringPlayers, offersOf } from './contracts';
 import { benchProspects } from './friendly';
 import { canClaimWelcome } from './welcome';
 import { unclaimedTiers } from './events';
+import { cupStatus } from './flashCup';
+import { prodeClaimable, prodeLocked, prodeOf, prodeToday, prodeWeek } from './prode';
 
 export interface Pending {
   id: 'sponsors' | 'fanEvent' | 'train' | 'rest' | 'lineup' | 'youth' | 'videos' | 'contracts' | 'offers' | 'squadShort' | 'rotate' | 'welcome' | 'events';
@@ -60,9 +62,12 @@ export function pendingTasks(s: GameState): Pending[] {
   const exp = expiringPlayers(s).length;
   if (exp) out.push({ id: 'contracts', icon: '📝', text: 'contracts.expiringPending', params: { n: exp }, screen: 'squad', anchor: 'squad-table', important: s.day >= 13 });
 
-  // pase de temporada: escalones para cobrar
-  const tiers = unclaimedTiers(s, now(s)).length;
+  // eventos: escalones del pase y metas para cobrar, ronda de la Copa, Prode sin completar
+  const tE = now(s);
+  const tiers = unclaimedTiers(s, tE).length + prodeClaimable(s, tE).length;
   if (tiers) out.push({ id: 'events', icon: '🎟️', text: 'pending.events', params: { n: tiers }, screen: 'events', important: false });
+  if (cupStatus(s, tE) === 'play') out.push({ id: 'events', icon: '⚡', text: 'pending.cupRound', screen: 'events', important: false });
+  if (prodeWeek(tE) && !prodeLocked(s, tE) && prodeToday(s, tE).some((f) => !prodeOf(s, tE).picks[f.id])) out.push({ id: 'events', icon: '🎯', text: 'pending.prode', screen: 'events', important: false });
 
   // premio de bienvenida para cobrar
   if (canClaimWelcome(s)) out.push({ id: 'welcome', icon: '🎁', text: 'pending.welcome', screen: 'home', important: false });

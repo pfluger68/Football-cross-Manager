@@ -171,7 +171,7 @@ export const en: Dict = {
     claimN: 'Claim {n} reward(s)',
     open: 'See events',
     badges: 'Your badges',
-    badge: { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', legend: 'Legend', flash: 'Lightning Cup champion' },
+    badge: { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', legend: 'Legend', flash: 'Lightning Cup champion', prode: 'Predictor Prophet' },
     seasonN: 'pass #{n}',
   },
   flash: {
@@ -192,6 +192,16 @@ export const en: Dict = {
     won: 'You went through ({n} of 5)! +{money}',
     lost: 'You lost the round. If you have a try left, you can play it again.',
     champion: 'Lightning Cup champion! +{money} and the ⚡ badge',
+  },
+  prode: {
+    rules: "Predict today's matches in your league (except yours) before kick-off. Exact score: 3 points. Winner or draw: 1 point.",
+    noMatches: 'No league matches to predict today.',
+    locked: 'Predictions closed: the matches have started.',
+    closesIn: 'Closes in {time}',
+    result: 'Result',
+    tapToPick: 'tap + or − to predict',
+    points: 'Your points this week: {n}',
+    claimed: '{n}-point target claimed!',
   },
   liveMini: {
     live: 'LIVE',
@@ -407,6 +417,8 @@ export const en: Dict = {
     hint: 'All your matches of the season with time and result. Tap a played match to see the details (goals, cards, subs and stats); an upcoming one, the rival formation. Next cup rounds appear once the draw is set.',
   },
   pending: {
+    cupRound: 'You have a Lightning Cup round to play.',
+    prode: "You still have Predictor picks to make today.",
     events: 'You have {n} season pass reward(s) to claim.',
     welcome: 'You have a welcome reward to claim.',
     rotate: '{n} prospect(s) barely play: give them minutes in friendlies or the Academy with 🔄 Subs and youngsters.',
@@ -1368,6 +1380,7 @@ export const en: Dict = {
     missionDone: '📅 Mission completed: +{xp} season pass experience.',
     flashRound: '⚡ Lightning Cup: you won round {round} (+{money}).',
     flashChampion: '⚡ Lightning Cup champion! +{money}',
+    prodeProphet: '🎯 You reached 35 Predictor points! You earned the Prophet badge.',
     practiceGrowth: '🌱 {n} player(s) gained experience in the practice match.',
     matchGrowth: '🌱 {player} is growing by playing: {skill} up to {value}.',
     matchGrowthOvr: '🌱 {player} is growing by playing: {skill} up to {value}, overall now {ovr}.',

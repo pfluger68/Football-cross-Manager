@@ -169,7 +169,7 @@ export const es = {
     claimN: 'Cobrar {n} premio(s)',
     open: 'Ver eventos',
     badges: 'Tus insignias',
-    badge: { bronze: 'Bronce', silver: 'Plata', gold: 'Oro', legend: 'Leyenda', flash: 'Campeón Copa Relámpago' },
+    badge: { bronze: 'Bronce', silver: 'Plata', gold: 'Oro', legend: 'Leyenda', flash: 'Campeón Copa Relámpago', prode: 'Profeta del Prode' },
     seasonN: 'pase #{n}',
   },
   flash: {
@@ -190,6 +190,16 @@ export const es = {
     won: '¡Pasaste de ronda ({n} de 5)! +{money}',
     lost: 'Perdiste la ronda. Si te queda un intento, podés volver a jugarla.',
     champion: '¡Campeón de la Copa Relámpago! +{money} y la insignia ⚡',
+  },
+  prode: {
+    rules: 'Pronosticá los partidos de hoy de tu liga (menos el tuyo) antes de que empiecen. Resultado exacto: 3 puntos. Ganador o empate: 1 punto.',
+    noMatches: 'Hoy no hay partidos de liga para pronosticar.',
+    locked: 'Pronósticos cerrados: ya empezaron los partidos.',
+    closesIn: 'Se cierra en {time}',
+    result: 'Resultado',
+    tapToPick: 'tocá + o − para pronosticar',
+    points: 'Tus puntos de la semana: {n}',
+    claimed: '¡Meta de {n} puntos cobrada!',
   },
   liveMini: {
     live: 'EN VIVO',
@@ -405,6 +415,8 @@ export const es = {
     hint: 'Todos tus partidos de la temporada con horario y resultado. Tocá un partido jugado para ver el detalle (goles, tarjetas, cambios y estadísticas); uno por jugar, la formación del rival. Las próximas rondas de copa aparecen cuando se definen los cruces.',
   },
   pending: {
+    cupRound: 'Tenés una ronda de la Copa Relámpago para jugar.',
+    prode: 'Te faltan pronósticos del Prode de hoy.',
     events: 'Tenés {n} premio(s) del pase de temporada para cobrar.',
     welcome: 'Tenés un premio de bienvenida para cobrar.',
     rotate: '{n} promesa(s) casi no juegan: dales rodaje en amistosos o la Academia con 🔄 Suplentes y juveniles.',
@@ -1366,6 +1378,7 @@ export const es = {
     missionDone: '📅 Misión cumplida: +{xp} de experiencia para el pase de temporada.',
     flashRound: '⚡ Copa Relámpago: pasaste la ronda {round} (+{money}).',
     flashChampion: '⚡ ¡Campeón de la Copa Relámpago! +{money}',
+    prodeProphet: '🎯 ¡Llegaste a 35 puntos en el Prode! Ganaste la insignia de Profeta.',
     practiceGrowth: '🌱 {n} jugador(es) sumaron experiencia en el partido de práctica.',
     matchGrowth: '🌱 {player} crece jugando: su {skill} subió a {value}.',
     matchGrowthOvr: '🌱 {player} crece jugando: su {skill} subió a {value} y su media ahora es {ovr}.',

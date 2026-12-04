@@ -653,3 +653,8 @@ input:focus, select:focus { border-color: var(--accent); }
 .flash-round.next { border-color: var(--accent3); box-shadow: 0 0 0 1px var(--accent3) inset; }
 .flash-round.locked { opacity: 0.55; }
 .rank-you { background: color-mix(in srgb, var(--accent2) 22%, transparent); }
+
+/* Prode */
+.prode-row { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border-radius: 10px; background: var(--bg2); }
+.prode-names { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; width: 100%; }
+.prode-row .btn.sm { padding: 2px 7px; }
