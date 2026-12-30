@@ -159,6 +159,8 @@ export interface PitchView {
   ff: number;
   /** qué está haciendo con la pelota cada jugador en este instante (pase, remate, cabezazo, atajada) */
   touch(sp: SimPlayer): Touch | null;
+  /** posición de la transmisión en cuadros (para medir a qué ritmo avanza) */
+  head: number;
   /** el goleador que está festejando (para el primer plano) */
   celebrating: SimPlayer | null;
 }
@@ -743,6 +745,7 @@ export class Broadcast {
       ff: this.replay ? 0 : this.fastForward,
       touch,
       celebrating: this.replay ? null : f1.celebrate ?? (t > 0.5 ? f2.celebrate ?? null : null),
+      head: h,
     };
   }
 }

@@ -366,6 +366,61 @@ function ballTexture() {
 }
 
 /** Número para la espalda de la camiseta. */
+/** Cara (ojos, cejas, nariz y boca) sobre fondo transparente; algunas variantes según el jugador. */
+const faceCache = new Map<number, THREE.CanvasTexture>();
+function faceTexture(v: number) {
+  const hit = faceCache.get(v);
+  if (hit) return hit;
+  const tex = canvasTex(128, 128, (c) => {
+    c.clearRect(0, 0, 128, 128);
+    const eyeY = 54 + (v % 3) * 2;
+    const gap = 22 + (v % 2) * 3;
+    // ojos
+    for (const sx of [-1, 1]) {
+      c.fillStyle = '#f8fafc';
+      c.beginPath();
+      c.ellipse(64 + sx * gap, eyeY, 9, 6, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = ['#3b2414', '#1f2937', '#365314', '#1e3a8a'][v % 4];
+      c.beginPath();
+      c.arc(64 + sx * gap, eyeY, 4.5, 0, Math.PI * 2);
+      c.fill();
+      // cejas
+      c.strokeStyle = 'rgba(30,20,10,0.85)';
+      c.lineWidth = 4;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(64 + sx * (gap - 10), eyeY - 13 - (v % 2) * 2);
+      c.lineTo(64 + sx * (gap + 10), eyeY - 15);
+      c.stroke();
+    }
+    // nariz (sombra suave)
+    c.strokeStyle = 'rgba(80,40,20,0.35)';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(66, eyeY + 6);
+    c.quadraticCurveTo(70, eyeY + 20, 62, eyeY + 24);
+    c.stroke();
+    // boca
+    c.strokeStyle = 'rgba(120,40,40,0.8)';
+    c.lineWidth = 4;
+    c.beginPath();
+    const smile = v % 3 === 0 ? 6 : 2;
+    c.moveTo(50, eyeY + 38);
+    c.quadraticCurveTo(64, eyeY + 38 + smile, 78, eyeY + 38);
+    c.stroke();
+    // barba en algunos
+    if (v % 5 === 0) {
+      c.fillStyle = 'rgba(40,25,15,0.28)';
+      c.beginPath();
+      c.ellipse(64, eyeY + 44, 26, 14, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+  });
+  faceCache.set(v, tex);
+  return tex;
+}
+
 function numberTexture(num: number, kit: Kit) {
   return canvasTex(64, 64, (c) => {
     c.clearRect(0, 0, 64, 64);
@@ -471,6 +526,8 @@ interface Rig {
   alt: boolean;
   /** tiempo festejando */
   cel?: number;
+  /** patada en curso (se anima a velocidad real, con el golpe en el momento en que sale la pelota) */
+  kick?: { key: string; clip: Gesture; hitAt: number; seen: number };
   /** velocidad real en pantalla (m/s), suavizada */
   v: number;
   lx?: number;
@@ -596,6 +653,42 @@ function applyGesture(rg: Rig, g: Gesture, time: number, w: number) {
 /** avance del gesto (0-1) en el que la pelota sale del pie */
 const HIT_P = 0.3 + 0.7 * KICK_AT;
 
+/**
+ * Patada a velocidad REAL (no atada a lo rápido que va la transmisión): se calcula en cuántos
+ * milisegundos sale la pelota y la captura arranca justo para que el golpe del pie caiga ahí;
+ * después el jugador termina su movimiento aunque la jugada ya haya seguido.
+ * Devuelve true si está pateando (y ya se puso la pose).
+ */
+function kickGesture(rg: Rig, touch: Touch | null, fps: number): boolean {
+  const gs = gestures;
+  const now = performance.now();
+  if (gs && touch && (touch.kind === 'pass' || touch.kind === 'shot')) {
+    const key = `${touch.kind}:${touch.to[0].toFixed(3)},${touch.to[1].toFixed(3)}`;
+    const clip = touch.kind === 'shot' ? (rg.alt ? gs.shot2 ?? gs.shot : gs.shot) : gs.pass;
+    if (clip) {
+      // cuadros que faltan para la salida: el gesto empieza al final del cuadro anterior (p 0 → 0,3)
+      // y sigue en el de la patada (p 0,3 → 1), donde la pelota sale en HIT_P
+      const p = clamp01(touch.p);
+      const frames = p < 0.3 ? (0.3 - p) / 0.75 + (HIT_P - 0.3) / 0.7 : Math.max(0, HIT_P - p) / 0.7;
+      const hitAt = now + (frames / Math.max(0.3, fps)) * 1000;
+      if (!rg.kick || rg.kick.key !== key) rg.kick = { key, clip, hitAt, seen: now };
+      // hasta que sale la pelota, se corrige (por si la transmisión frena o acelera)
+      else if (p < HIT_P) rg.kick.hitAt = hitAt;
+    }
+  }
+  const k = rg.kick;
+  if (!k) return false;
+  const g = k.clip.hit + (now - k.hitAt) / 1000;
+  if (g >= k.clip.dur) {
+    rg.kick = undefined;
+    return false;
+  }
+  if (g <= 0) return !!touch && (touch.kind === 'pass' || touch.kind === 'shot');
+  const w = Math.min(clamp01((now - k.seen) / 110), clamp01(g / 0.15), clamp01((k.clip.dur - g) / 0.25));
+  applyGesture(rg, k.clip, g, w);
+  return true;
+}
+
 let playerModel: Promise<GLTF | null> | null = null;
 /** Modelo de jugador con esqueleto y animaciones (se descarga sólo al usar la vista 3D). */
 function loadPlayerModel() {
@@ -716,7 +809,7 @@ function animateTouch(f: Figure, t: Touch, side: 1 | -1) {
  * Jugador con esqueleto: mezcla las animaciones reales (parado, caminar, correr) según la velocidad
  * con la que se lo ve moverse, y encima suma los gestos con la pelota (pase, remate, cabezazo...).
  */
-function animateRig(f: Figure, rg: Rig, touch: Touch | null, side: 1 | -1, dt: number) {
+function animateRig(f: Figure, rg: Rig, touch: Touch | null, side: 1 | -1, dt: number, fps = 4) {
   const p = f.root.position;
   if (rg.lx !== undefined && rg.lz !== undefined && dt > 0) {
     const v = Math.hypot(p.x - rg.lx, p.z - rg.lz) / dt;
@@ -739,19 +832,11 @@ function animateRig(f: Figure, rg: Rig, touch: Touch | null, side: 1 | -1, dt: n
   f.body.position.set(0, 0, 0);
   f.body.rotation.set(0, 0, 0);
   if (touch?.kind !== 'celebrate') rg.cel = 0;
+  if (kickGesture(rg, touch, fps)) return;
   if (!touch) return;
   // gestos capturados de personas reales (si se pudieron cargar)
   const gs = gestures;
-  if (gs && (touch.kind === 'pass' || touch.kind === 'shot')) {
-    const g = touch.kind === 'shot' ? (rg.alt ? gs.shot2 ?? gs.shot : gs.shot) : gs.pass;
-    if (g) {
-      // el golpe de la captura coincide con la salida de la pelota
-      const p = clamp01(touch.p);
-      const tt = p < HIT_P ? (p / HIT_P) * g.hit : g.hit + ((p - HIT_P) / (1 - HIT_P)) * (g.dur - g.hit);
-      applyGesture(rg, g, tt, clamp01(Math.min(p / 0.12, (1 - p) / 0.15)));
-      return;
-    }
-  }
+  if (gs && (touch.kind === 'pass' || touch.kind === 'shot') && rg.kick) return;
   if (gs?.celebrate && touch.kind === 'celebrate') {
     // brazos al cielo, de ida y vuelta (las piernas siguen corriendo)
     rg.cel = (rg.cel ?? 0) + dt;
@@ -1104,6 +1189,15 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
       b.add(o);
     };
     const head = bone('Head');
+    // la cara (de cerca deja de ser un maniquí)
+    const face = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.15 * meters, 0.15 * meters),
+      new THREE.MeshStandardMaterial({ map: faceTexture(hash(id + 'f') % 20), transparent: true, alphaTest: 0.35, roughness: 0.8, depthWrite: false }),
+    );
+    // (en este modelo el hueso de la cabeza está girado 180°: su "adelante" apunta a la nuca, así
+    // que la cara va del lado -Z y dada vuelta; la superficie está a ~0,137 y ~0,1 sobre el cuello)
+    face.rotation.y = Math.PI;
+    attach(head, face, [0, 0.095 * meters, -0.141 * meters]);
     const hairStyle = hash(id + 'hs') % 4;
     if (hairStyle !== 3) {
       const hair = new THREE.Mesh(
@@ -1328,10 +1422,19 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   let last = performance.now();
   let lastCut = -1;
 
+  // ritmo de la transmisión (cuadros por segundo reales), para animar las patadas a velocidad real
+  let lastHead = -1;
+  let playFps = 4;
   function render(view: PitchView) {
     const now = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
+    if (lastHead >= 0 && dt > 0) {
+      const d = view.head - lastHead;
+      // (un salto, como un corte de cámara o una repetición, no cuenta)
+      if (d >= 0 && d < 3) playFps += (d / dt - playFps) * Math.min(1, dt * 4);
+    }
+    lastHead = view.head;
     const seen = new Set<SimPlayer>();
     // pelota en los pies del que la lleva (conducción)
     let dribble: [number, number, number] | null = null;
@@ -1375,7 +1478,7 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
           return vx * Math.cos(fig.heading) - vz * Math.sin(fig.heading) >= 0 ? 1 : -1;
         })();
         if (fig.rig) {
-          animateRig(fig, fig.rig, touch, side, dt);
+          animateRig(fig, fig.rig, touch, side, dt, playFps);
           if (!touch) {
             // se inclina hacia adentro en las curvas (como un jugador de verdad al correr)
             const turn = dt > 0 ? (d * Math.min(1, dt * 6)) / dt : 0;
@@ -1534,14 +1637,15 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     }
     camera.position.copy(camPos);
     camera.lookAt(camTarget);
-    const dbg = import.meta.env.DEV ? (window as unknown as { __fcmCam?: { d?: number; h?: number; pos?: number[]; at?: number[] } }).__fcmCam : undefined;
+    const dbg = import.meta.env.DEV ? (window as unknown as { __fcmCam?: { d?: number; h?: number; flip?: boolean; pos?: number[]; at?: number[] } }).__fcmCam : undefined;
     if (dbg?.pos && dbg.at) {
       camera.position.set(dbg.pos[0], dbg.pos[1], dbg.pos[2]);
       camera.lookAt(dbg.at[0], dbg.at[1], dbg.at[2]);
     } else if (dbg) {
       // revisión de detalles de cerca (sólo en desarrollo): sigue a la pelota de cerca
       const d = dbg.d ?? 5;
-      camera.position.set(bx - d * 0.8, dbg.h ?? 2.2, bz - d);
+      const sgn = dbg.flip ? -1 : 1;
+      camera.position.set(bx - d * 0.8 * sgn, dbg.h ?? 2.2, bz - d * sgn);
       camera.lookAt(bx, 1, bz);
     }
     renderer.render(scene, camera);

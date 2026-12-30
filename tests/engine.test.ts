@@ -1362,6 +1362,9 @@ describe('Prode de la fecha', () => {
     // los partidos de una fecha, hoy a la tarde (menos el tuyo)
     const me = s.humanClubId;
     const day = s.fixtures.filter((f) => f.round === 0 && (!f.comp || f.comp === 'league'));
+    // (según la fecha real en que se corre, ese día puede tener otra fecha programada: se corre)
+    const d0 = t - (t % DAY) - DAY;
+    for (const f of s.fixtures) if (f.round !== 0 && f.scheduledAt >= d0 && f.scheduledAt < d0 + 3 * DAY) f.scheduledAt += 30 * DAY;
     for (const f of day) f.scheduledAt = t + 8 * 3600_000;
     const list = P.prodeToday(s, t);
     expect(list.length).toBe(day.filter((f) => f.homeId !== me && f.awayId !== me).length);
