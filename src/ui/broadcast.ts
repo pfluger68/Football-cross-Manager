@@ -61,6 +61,13 @@ function ballHeight(sim: MatchSim): number {
 export const KICK_AT = 0.32;
 /** la pelota, delante del pie del que patea (metros) */
 const FOOT_AHEAD = 0.35;
+/** velocidad máxima de la pelota al salir del pie (m/s): remate y pase */
+const SHOT_SPEED = 32;
+const PASS_SPEED = 26;
+/** hasta dónde llega el arquero estirándose (metros, como en la animación 3D) */
+export const KEEPER_REACH = 1.5;
+/** parte final del cuadro anterior a una patada en la que el jugador ya la está armando */
+const WINDUP = 0.6;
 
 /** Pases y remates: alguien le pega a la pelota. */
 const KICKS = new Set(['pass', 'long', 'through', 'cross', 'clear']);
@@ -142,6 +149,8 @@ export interface Touch {
   p: number;
   /** hacia dónde va la pelota */
   to: [number, number];
+  /** pase o remate: segundos reales que faltan para que la pelota salga del pie (al ritmo actual) */
+  hitIn?: number;
 }
 
 /** Lo que necesita un dibujante (2D o 3D) para mostrar un instante. */
@@ -211,6 +220,9 @@ export class Broadcast {
   private playUntil = -1;
   notice: { key: 'extraTime' | 'shootout'; until: number } | null = null;
   private shoot: { si: number; total: number; shown: number; nextAt: number; over: boolean } | null = null;
+  /** ritmo actual de la transmisión (cuadros por segundo, antes del freno de las patadas) y si se frena */
+  private baseFps = 4;
+  private capOn = false;
 
   /** partido en vivo entre dos mánagers: hasta dónde se puede simular y qué decisiones aplicar antes */
   private hooks?: { gate(): number; before(tick: number): void };
@@ -321,6 +333,19 @@ export class Broadcast {
       ball: end, holder: null, ev, danger: true, chance: true, shot: true, cut: false,
       goal: goal ? shot.side : undefined, saveBy: keeper ?? undefined,
     };
+    // atajada: el arquero va hacia la pelota mientras viaja y queda a una estirada de ella
+    // (antes se quedaba donde estaba y se tiraba lejos de la pelota: parecía gol)
+    const kp = keeper ? from.pos.get(keeper) : undefined;
+    if (keeper && kp) {
+      const dx = (end[0] - kp[0]) * 105;
+      const dy = (end[1] - kp[1]) * 68;
+      const d = Math.hypot(dx, dy);
+      if (d > KEEPER_REACH) {
+        const k = (d - KEEPER_REACH) / d;
+        sf.pos = new Map(from.pos);
+        sf.pos.set(keeper, [kp[0] + (dx * k) / 105, kp[1] + (dy * k) / 68]);
+      }
+    }
     this.frames.push(sf);
     // gol: festejo (el goleador corre al banderín y lo van a abrazar) y después la repetición
     if (goal && shooter) this.celebration(sf, shooter, shot.side);
@@ -511,6 +536,8 @@ export class Broadcast {
     }
     // repetición de un gol
     if (this.replay) {
+      this.baseFps = REPLAY_FPS;
+      this.capOn = false;
       this.replay.pos += real * REPLAY_FPS;
       if (this.replay.pos >= this.replay.to) {
         this.replay = null;
@@ -536,7 +563,9 @@ export class Broadcast {
         this.rate += (target - this.rate) * Math.min(1, real * 3);
         fps = this.rate;
       } else fps = FIXED[pace];
-      this.head += real * fps;
+      this.baseFps = fps;
+      this.capOn = pace === 'tv';
+      this.head += real * (this.capOn ? Math.min(fps, this.kickCap()) : fps);
       this.ensure(Math.ceil(this.head) + 2);
     }
     if (this.head > this.last) this.head = this.last;
@@ -609,7 +638,23 @@ export class Broadcast {
     // frena rápido (llega a tiempo a la jugada) y acelera de a poco
     const k = target < this.rate ? 7 : 1.6;
     this.rate += (target - this.rate) * Math.min(1, real * k);
-    this.head += real * this.rate;
+    this.baseFps = this.rate;
+    this.capOn = true;
+    this.head += real * Math.min(this.rate, this.kickCap());
+  }
+
+  /**
+   * Ritmo máximo (cuadros por segundo) mientras la pelota sale de un pie: que vaya a la velocidad
+   * de una pelota de verdad aunque la transmisión venga apurada (antes un remate largo podía
+   * cruzar el área a más de 90 m/s y llegar antes de que el arquero reaccione).
+   */
+  private kickCap(i = Math.floor(this.head)): number {
+    const f = this.frames[i];
+    const g = this.frames[i + 1];
+    if (!f?.kickBy || !g || g.cut) return Infinity;
+    const dist = Math.hypot((g.ball[0] - f.ball[0]) * 105, (g.ball[1] - f.ball[1]) * 68, g.ball[2] - f.ball[2]);
+    const speed = f.kickKind === 'shot' ? SHOT_SPEED : PASS_SPEED;
+    return Math.max(0.35, (speed * (1 - KICK_AT)) / Math.max(1, dist));
   }
 
   /**
@@ -720,12 +765,27 @@ export class Broadcast {
         from = [foot[0] + (dx / d) * (FOOT_AHEAD / 105), foot[1] + (dy / d) * (FOOT_AHEAD / 68)];
       }
     }
-    const b = (k: 0 | 1) => (straight || f1.kickBy ? from[k] + (f2.ball[k] - from[k]) * tb : cr(f0.ball[k], f1.ball[k], f2.ball[k], f3.ball[k], t));
+    let b = (k: 0 | 1) => (straight || f1.kickBy ? from[k] + (f2.ball[k] - from[k]) * tb : cr(f0.ball[k], f1.ball[k], f2.ball[k], f3.ball[k], t));
+    // mientras arma la patada (final del cuadro anterior), la pelota se acomoda en su pie:
+    // así no salta lejos y vuelve justo antes del golpe
+    if (f2.kickBy && f2.kickTo && f2.kickKind !== 'header' && t > WINDUP && !f1.kickBy) {
+      const foot = this.posAt(h, f2.kickBy);
+      if (foot) {
+        const w = (t - WINDUP) / (1 - WINDUP);
+        // (si ya la llevaba él, queda en su pie todo el armado; si le llega, se acomoda de a poco)
+        const kw = f1.holder === f2.kickBy ? 1 : w * w * (3 - 2 * w);
+        const base = b;
+        b = (k) => base(k) + (foot[k] - base(k)) * kw;
+      }
+    }
     const bh = Math.max(0, f1.ball[2] + (f2.ball[2] - f1.ball[2]) * tb);
+    // cuánto falta (en segundos reales) para que la pelota salga del pie, con el freno de las patadas
+    const i1 = Math.floor(h);
+    const fpsAt = (i: number) => Math.max(0.05, this.capOn ? Math.min(this.baseFps, this.kickCap(i)) : this.baseFps);
     const touch = (sp: SimPlayer): Touch | null => {
       // el gesto arranca al final del cuadro anterior (perfilarse y armar) y sigue en este (golpe y acompañar)
-      if (f1.kickBy === sp && f1.kickTo) return { kind: f1.kickKind ?? 'pass', p: 0.3 + t * 0.7, to: f1.kickTo };
-      if (f2.kickBy === sp && f2.kickTo && t > 0.6) return { kind: f2.kickKind ?? 'pass', p: ((t - 0.6) / 0.4) * 0.3, to: f2.kickTo };
+      if (f1.kickBy === sp && f1.kickTo) return { kind: f1.kickKind ?? 'pass', p: 0.3 + t * 0.7, to: f1.kickTo, hitIn: Math.max(0, KICK_AT - t) / fpsAt(i1) };
+      if (f2.kickBy === sp && f2.kickTo && t > WINDUP) return { kind: f2.kickKind ?? 'pass', p: ((t - WINDUP) / (1 - WINDUP)) * 0.3, to: f2.kickTo, hitIn: (1 - t) / fpsAt(i1) + KICK_AT / fpsAt(i1 + 1) };
       if (f2.saveBy === sp) return { kind: 'save', p: t, to: [f2.ball[0], f2.ball[1]] };
       // festejo del goleador
       if (!this.replay && (f1.celebrate === sp || f2.celebrate === sp)) return { kind: 'celebrate', p: f1.celebrate === sp ? t : 0, to: [f2.ball[0], f2.ball[1]] };

@@ -15,7 +15,7 @@ import { defaultKits, matchKits, readableOn } from '../engine/design';
 import { FORMATIONS } from '../engine/formations';
 import type { MatchSim, SimPlayer } from '../engine/match';
 import type { Kit } from '../engine/types';
-import { KICK_AT, type PitchView, type Touch } from './broadcast';
+import { KEEPER_REACH, KICK_AT, type PitchView, type Touch } from './broadcast';
 
 const PW = 105;
 const PH = 68;
@@ -697,6 +697,8 @@ function applyGesture(rg: Rig, g: Gesture, time: number, w: number) {
 }
 /** avance del gesto (0-1) en el que la pelota sale del pie */
 const HIT_P = 0.3 + 0.7 * KICK_AT;
+/** el gesto de la patada ya llegó al golpe (si no, la pelota espera en su pie) */
+const struck = (rg: Rig | undefined) => !rg?.kick || performance.now() >= rg.kick.hitAt;
 
 /**
  * Patada a velocidad REAL (no atada a lo rápido que va la transmisión): se calcula en cuántos
@@ -715,10 +717,14 @@ function kickGesture(rg: Rig, touch: Touch | null, fps: number): boolean {
       // y sigue en el de la patada (p 0,3 → 1), donde la pelota sale en HIT_P
       const p = clamp01(touch.p);
       const frames = p < 0.3 ? (0.3 - p) / 0.75 + (HIT_P - 0.3) / 0.7 : Math.max(0, HIT_P - p) / 0.7;
-      const hitAt = now + (frames / Math.max(0.3, fps)) * 1000;
+      // (la transmisión dice cuánto falta; si no, se estima con el ritmo medido)
+      const hitAt = now + (touch.hitIn ?? frames / Math.max(0.3, fps)) * 1000;
       if (!rg.kick || rg.kick.key !== key) rg.kick = { key, clip, hitAt, seen: now };
-      // hasta que sale la pelota, se corrige (por si la transmisión frena o acelera)
-      else if (p < HIT_P) rg.kick.hitAt = hitAt;
+      // mientras no arrancó el gesto, se corrige (por si la transmisión frena o acelera);
+      // ya arrancado no se corrige hacia atrás (se vería ir y volver)
+      else if (p < HIT_P && now < rg.kick.hitAt - rg.kick.clip.hit * 1000) rg.kick.hitAt = hitAt;
+      // la pelota todavía no salió: el pie no le pega al aire, espera en el contacto
+      if (p < HIT_P && now > rg.kick.hitAt) rg.kick.hitAt = now;
     }
   }
   const k = rg.kick;
@@ -836,9 +842,10 @@ function animateTouch(f: Figure, t: Touch, side: 1 | -1) {
     f.body.position.y += Math.abs(Math.sin(p * Math.PI * 4)) * 0.12;
   } else if (t.kind === 'save') {
     // estirada en el aire hacia el lado de la pelota, con los brazos extendidos
-    const dive = ease(p * 1.5);
+    // (la pelota sale a 0,32 del cuadro y llega al final: la estirada termina justo ahí)
+    const dive = ease((p - 0.3) / 0.62);
     f.body.rotation.z = -side * dive * 1.4;
-    f.body.position.x = side * dive * 1.6;
+    f.body.position.x = side * dive * KEEPER_REACH;
     f.body.position.y = Math.sin(dive * Math.PI * 0.55) * 0.75;
     f.armL.rotation.x = -2.9 * dive;
     f.armR.rotation.x = -2.9 * dive;
@@ -1467,6 +1474,10 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   let last = performance.now();
   let lastCut = -1;
 
+  // pelota: diferencia que se va achicando al cambiar quién la "tiene" (sin saltos)
+  const ballOff = new THREE.Vector3();
+  let ballMode = 'free';
+  let ballCut = -1;
   // ritmo de la transmisión (cuadros por segundo reales), para animar las patadas a velocidad real
   let lastHead = -1;
   let playFps = 4;
@@ -1481,8 +1492,9 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     }
     lastHead = view.head;
     const seen = new Set<SimPlayer>();
-    // pelota en los pies del que la lleva (conducción)
+    // pelota en los pies del que la lleva (conducción) o del que está por pegarle
     let dribble: [number, number, number] | null = null;
+    let held: [number, number, number] | null = null;
     for (const tm of view.sim.teams) {
       for (const sp of tm.all) {
         const at = view.pos(sp);
@@ -1560,6 +1572,13 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
           fig.body.position.set(0, Math.abs(Math.sin(fig.phase)) * 0.08 * run, 0);
           if (touch) animateTouch(fig, touch, side);
         }
+        // la transmisión ya soltó la pelota pero el pie todavía no le pegó: espera en su pie
+        if (touch && (touch.kind === 'pass' || touch.kind === 'shot') && touch.p >= HIT_P && !struck(fig.rig)) {
+          const ax = wx(touch.to[0]) - fig.root.position.x;
+          const az = wz(touch.to[1]) - fig.root.position.z;
+          const al = Math.hypot(ax, az) || 1;
+          held = [fig.root.position.x + (ax / al) * 0.35, 0, fig.root.position.z + (az / al) * 0.35];
+        }
         if (!touch && view.holder === sp && view.ball[2] < 0.6) {
           // conducción: la pelota va pegada al pie, con toques al ritmo de la zancada
           const step = 0.55 + 0.3 * Math.abs(Math.sin(fig.phase));
@@ -1593,9 +1612,21 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     }
 
     // pelota
-    const bx = dribble ? dribble[0] : wx(view.ball[0]);
-    const bz = dribble ? dribble[2] : wz(view.ball[1]);
-    const bh = dribble ? dribble[1] : view.ball[2];
+    const at = held ?? dribble;
+    let bx = at ? at[0] : wx(view.ball[0]);
+    let bz = at ? at[2] : wz(view.ball[1]);
+    let bh = at ? at[1] : view.ball[2];
+    // al pasar de "en el pie" a "libre" (o al revés) la pelota no salta: se desliza en un instante
+    const mode = held ? 'held' : dribble ? 'dribble' : 'free';
+    if (view.cut !== ballCut || view.replay) {
+      ballOff.set(0, 0, 0);
+      ballCut = view.cut;
+    } else if (mode !== ballMode) ballOff.set(ball.position.x - bx, ball.position.y - BALL_R - bh, ball.position.z - bz);
+    ballMode = mode;
+    ballOff.multiplyScalar(Math.exp(-dt / 0.09));
+    bx += ballOff.x;
+    bz += ballOff.z;
+    bh = Math.max(0, bh + ballOff.y);
     ball.position.set(bx, BALL_R + bh, bz);
     // la pelota rueda en la dirección en que va (gira según la distancia recorrida)
     const mvx = bx - lastBall.x;
