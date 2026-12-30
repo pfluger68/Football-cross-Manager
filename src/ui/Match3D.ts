@@ -536,7 +536,7 @@ interface Rig {
 
 /** Uniforme pintado sobre el cuerpo del modelo según la altura de cada parte (pose de referencia). */
 function kitMaterial(kit: Kit, skin: string, joints: boolean, box: THREE.Box3) {
-  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: joints ? 0.5 : 0.7, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0 });
   const uni = {
     uShirt: { value: new THREE.Color(kit.primary) },
     uTrim: { value: new THREE.Color(kit.secondary) },
@@ -545,7 +545,8 @@ function kitMaterial(kit: Kit, skin: string, joints: boolean, box: THREE.Box3) {
     uSkin: { value: new THREE.Color(skin) },
     uBoots: { value: new THREE.Color('#111827') },
     uPattern: { value: ['plain', 'vstripes', 'hstripes', 'halves', 'sash', 'vneck', 'pinstripes', 'quarters', 'chevron', 'band', 'sleeves', 'diagonal', 'checks'].indexOf(kit.pattern) },
-    uJoint: { value: joints ? 0.82 : 1 },
+    // las articulaciones apenas más oscuras (que no parezca un maniquí de madera)
+    uJoint: { value: joints ? 0.93 : 1 },
     // la geometría puede venir comprimida: se trabaja en proporciones de la altura del modelo
     uMinY: { value: box.min.y },
     uH: { value: Math.max(1e-6, box.max.y - box.min.y) },
@@ -561,12 +562,17 @@ function kitMaterial(kit: Kit, skin: string, joints: boolean, box: THREE.Box3) {
 varying vec3 vBind;
 uniform vec3 uShirt; uniform vec3 uTrim; uniform vec3 uShorts; uniform vec3 uSocks; uniform vec3 uSkin; uniform vec3 uBoots;
 uniform int uPattern; uniform float uJoint; uniform float uMinY; uniform float uH; uniform float uCx;
+float kRegion; // 0 piel, 1 camiseta, 2 short, 3 medias, 4 botines
+float kY;
 vec3 kitColor(vec3 p) {
   // proporciones del cuerpo (0 = pies, 1 = cabeza), en pose de referencia (brazos abiertos)
   float y = (p.y - uMinY) / uH; float x = (p.x - uCx) / uH; float ax = abs(x);
+  kY = y;
+  kRegion = 0.0;
   if (y > 0.835) return uSkin;                     // cuello y cabeza
   if (ax > 0.19 && y > 0.66) return uSkin;         // antebrazos y manos
-  if (y > 0.565) {                                 // camiseta
+  if (y > 0.6) {                                   // camiseta (la pelvis del modelo queda en el short)
+    kRegion = 1.0;
     vec3 c = uShirt;
     if (uPattern == 1 && fract(x * 16.0) > 0.5) c = uTrim;
     if (uPattern == 2 && fract(y * 18.0) > 0.5) c = uTrim;
@@ -581,15 +587,54 @@ vec3 kitColor(vec3 p) {
     if (uPattern == 12 && mod(floor(x * 24.0) + floor(y * 24.0), 2.0) > 0.5) c = uTrim; // cuadros
     if (ax > 0.155 && y > 0.66) c = uTrim;          // borde de la manga
     if (y > 0.8 && ax < 0.045) c = uTrim;           // cuello
+    // costura del ruedo y de los costados (más oscuras), pliegues suaves de la tela
+    if (y < 0.61) c *= 0.86;
+    if (abs(ax - 0.075) < 0.004 && y < 0.66) c *= 0.85;
+    c *= 0.965 + 0.035 * sin(y * 140.0 + sin(x * 55.0) * 2.5);
     return c;
   }
-  if (y > 0.365) return uShorts;                   // short
+  if (y > 0.365) {                                 // short
+    kRegion = 2.0;
+    vec3 c = uShorts;
+    if (y > 0.588) c *= 0.86;                      // cintura
+    if (y < 0.378) c *= 0.8;                       // ruedo
+    if (ax > 0.052 && ax < 0.062 && y < 0.5) c = mix(c, uShirt, 0.85); // vivo al costado
+    c *= 0.97 + 0.03 * sin(y * 120.0 + x * 30.0);
+    return c;
+  }
   if (y > 0.28) return uSkin;                      // rodillas
-  if (y > 0.047) return uSocks;                    // medias
-  return uBoots;                                   // botines
+  if (y > 0.047) {                                 // medias, con franja arriba
+    kRegion = 3.0;
+    vec3 c = uSocks;
+    if (y > 0.248 && y < 0.262) c = uTrim;
+    return c;
+  }
+  kRegion = 4.0;                                   // botines, con suela clara
+  if (y < 0.011) return vec3(0.85);
+  return uBoots;
 }`,
       )
-      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( kitColor(vBind) * uJoint, opacity );');
+      .replace(
+        'vec4 diffuseColor = vec4( diffuse, opacity );',
+        // un poco de sombra cerca del piso (el pasto tapa la luz de abajo)
+        'vec4 diffuseColor = vec4( kitColor(vBind) * uJoint * mix(0.84, 1.0, smoothstep(0.0, 0.3, kY)), opacity );',
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+roughnessFactor = kRegion == 4.0 ? 0.32 : kRegion == 0.0 ? 0.52 : kRegion == 2.0 ? 0.6 : 0.74;`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+{
+  // luz de contorno: separa la figura del pasto y le da volumen
+  float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+  totalEmissiveRadiance += vec3(0.78, 0.85, 1.0) * fr * 0.32 * smoothstep(-0.3, 0.4, normal.y + 0.3) * diffuseColor.rgb * 1.6;
+  // la piel deja pasar un poco de luz (más viva, menos plástico)
+  if (kRegion == 0.0) totalEmissiveRadiance += diffuseColor.rgb * vec3(0.10, 0.04, 0.03);
+}`,
+      );
   };
   return m;
 }
