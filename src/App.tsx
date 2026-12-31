@@ -41,6 +41,7 @@ import { Squad } from './ui/Squad';
 import { TacticsScreen } from './ui/Tactics';
 import { Training } from './ui/Training';
 import type { Screen } from './store/game';
+import { initHistory } from './ui/history';
 
 const NAV: Screen[] = ['home', 'squad', 'tactics', 'training', 'league', 'market', 'club', 'finance', 'settings'];
 const MOBILE_NAV: Screen[] = ['home', 'squad', 'tactics', 'training', 'league', 'market', 'club'];
@@ -143,6 +144,7 @@ export default function App() {
 
   // durante los partidos, la música más bajita
   useEffect(() => music.setQuiet(screen === 'match'), [screen]);
+  useEffect(() => initHistory(), []);
 
   // otro dispositivo (celular/PC) pudo haber jugado: se revisa la nube al volver a la
   // pestaña y cada minuto

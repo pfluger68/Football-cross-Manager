@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { askConfirm } from './confirm';
+import { useRef } from 'react';
 import type { Lang } from '../engine/career';
 import { cloudEnabled } from '../cloud/client';
 import { setLang, t } from '../i18n';
@@ -14,7 +15,6 @@ export function Settings() {
   const user = useGame((s) => s.user);
   const cloudStatus = useGame((s) => s.cloudStatus);
   const lastSync = useGame((s) => s.lastCloudSync);
-  const [confirm, setConfirm] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
   const exportSave = () => {
@@ -98,11 +98,12 @@ export function Settings() {
             if (!importSave(await f.text())) toast(t('settings.importError'), 'bad');
           }}
         />
-        {!confirm ? (
-          <button className="btn danger" onClick={() => setConfirm(true)}>{t('settings.reset')}</button>
-        ) : (
-          <button className="btn danger" onClick={() => reset()}>{t('settings.resetConfirm')}</button>
-        )}
+        <button
+          className="btn danger"
+          onClick={() => askConfirm({ title: t('confirm.resetTitle'), text: t('confirm.resetText'), ok: t('confirm.resetOk'), danger: true, onOk: () => reset() })}
+        >
+          {t('settings.reset')}
+        </button>
       </div>
       <div className="card">
         <h3>{t('settings.about')}</h3>

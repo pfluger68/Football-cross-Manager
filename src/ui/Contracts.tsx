@@ -2,6 +2,7 @@
  * Contratos y ofertas en la interfaz: renovación en la ficha del jugador, ofertas de otros clubes
  * por tus jugadores, y ofertar por jugadores de otros clubes de tu liga.
  */
+import { askConfirm } from './confirm';
 import { useEffect, useRef, useState } from 'react';
 import { askingPrice, acceptOffer, maxContractYears, offerForPlayer, offerLeft, offersOf, rejectOffer, renewalDemand, renewContract } from '../engine/contracts';
 import { humanClub } from '../engine/career';
@@ -75,7 +76,7 @@ export function PlayerOffers({ playerId }: { playerId: string }) {
         <div key={o.id} style={{ marginTop: 8 }}>
           <div className="small">{t('contracts.offerText', { club: o.clubName, money: money(o.fee) })} <span className="tiny muted">({t('contracts.valueRef', { money: money(playerValue(p)) })} · ⏱️ {duration(offerLeft(g, o))})</span></div>
           <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
-            <button className="btn sm primary" onClick={() => { mutate((s) => acceptOffer(s, o.id)); toast(t('contracts.sold', { player: p.lastName, money: money(o.fee) }), 'good'); }}>✅ {t('contracts.authorize')}</button>
+            <button className="btn sm primary" onClick={() => askConfirm({ title: t('confirm.sellTitle', { player: `${p.firstName} ${p.lastName}` }), text: t('confirm.sellText', { club: o.clubName, money: money(o.fee) }), ok: t('confirm.sellOk', { money: money(o.fee) }), onOk: () => { mutate((s) => acceptOffer(s, o.id)); toast(t('contracts.sold', { player: p.lastName, money: money(o.fee) }), 'good'); } })}>✅ {t('contracts.authorize')}</button>
             <button className="btn sm ghost" onClick={() => mutate((s) => rejectOffer(s, o.id))}>{t('contracts.reject')}</button>
           </div>
         </div>
@@ -117,7 +118,7 @@ export function OffersCard() {
                 {t('contracts.offerText', { club: o.clubName, money: money(o.fee) })} <span className="tiny muted">({t('contracts.valueRef', { money: money(value) })})</span>
               </div>
               <div className="row wrap" style={{ gap: 6 }}>
-                <button className="btn sm primary" onClick={() => { mutate((s) => acceptOffer(s, o.id)); toast(t('contracts.sold', { player: p.lastName, money: money(o.fee) }), 'good'); }}>✅ {t('contracts.authorize')}</button>
+                <button className="btn sm primary" onClick={() => askConfirm({ title: t('confirm.sellTitle', { player: `${p.firstName} ${p.lastName}` }), text: t('confirm.sellText', { club: o.clubName, money: money(o.fee) }), ok: t('confirm.sellOk', { money: money(o.fee) }), onOk: () => { mutate((s) => acceptOffer(s, o.id)); toast(t('contracts.sold', { player: p.lastName, money: money(o.fee) }), 'good'); } })}>✅ {t('contracts.authorize')}</button>
                 <button className="btn sm ghost" onClick={() => mutate((s) => rejectOffer(s, o.id))}>{t('contracts.reject')}</button>
                 <button className="btn sm" onClick={() => openInSquad(p.id)}>👤 {t('contracts.seePlayer')}</button>
               </div>

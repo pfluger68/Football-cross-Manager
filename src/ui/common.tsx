@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { positionLine, stars } from '../engine/player';
 import { crestOf } from '../engine/design';
 import type { CrestDesign, Player, Position } from '../engine/types';
 import { CrestSvg } from './design';
 import { t } from '../i18n';
 import { useGame } from '../store/game';
+import { ConfirmHost } from './confirm';
+import { useBackClose } from './history';
 
 export function flag(code: string): string {
   if (!code || code.length !== 2) return '🏳️';
@@ -124,25 +126,39 @@ export function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) =
 }
 
 export function Modal({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  useBackClose(onClose);
   return (
     <div className="modal-bg" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         {children}
       </div>
     </div>
   );
 }
 
+/** Avisos: de a uno, abajo (sobre el menú) para no tapar el marcador ni las X; se cierran al tocarlos. */
 export function Toasts() {
   const toasts = useGame((s) => s.toasts);
+  const cur = toasts[0];
+  const close = (id: number) => useGame.setState({ toasts: useGame.getState().toasts.filter((x) => x.id !== id) });
+  useEffect(() => {
+    if (!cur) return;
+    // (si hay más esperando, cada uno dura un poco menos)
+    const h = window.setTimeout(() => close(cur.id), toasts.length > 1 ? 2400 : 3200);
+    return () => window.clearTimeout(h);
+  }, [cur?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="toasts">
-      {toasts.map((x) => (
-        <div key={x.id} className={`toast ${x.kind}`}>
-          {x.text}
-        </div>
-      ))}
-    </div>
+    <>
+      <div className="toasts" aria-live="polite">
+        {cur && (
+          <button key={cur.id} type="button" className={`toast ${cur.kind}`} onClick={() => close(cur.id)}>
+            {cur.text}
+            {toasts.length > 1 && <span className="toast-more">+{toasts.length - 1}</span>}
+          </button>
+        )}
+      </div>
+      <ConfirmHost />
+    </>
   );
 }
 

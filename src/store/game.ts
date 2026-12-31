@@ -950,9 +950,11 @@ export const useGame = create<Store>((set, get) => ({
   },
 
   toast(text, kind = 'info') {
+    // en fila: se muestran de a uno (el que está a la vista lo maneja <Toasts />); sin repetidos
+    const q = get().toasts;
+    if (q.some((x) => x.text === text)) return;
     const id = ++toastId;
-    set({ toasts: [...get().toasts, { id, text, kind }] });
-    window.setTimeout(() => set({ toasts: get().toasts.filter((x) => x.id !== id) }), 3500);
+    set({ toasts: [...q, { id, text, kind }].slice(-4) });
   },
 
   reset() {

@@ -1,3 +1,4 @@
+import { askConfirm } from './confirm';
 import { ContractBox, PlayerOffers } from './Contracts';
 import { useState } from 'react';
 import { applyItem, fullRecoveryIn, MAX_RESTS_PER_DAY, restsLeft, restsUsedToday, humanClub, listForSale, quickSell, releasePlayer } from '../engine/career';
@@ -19,7 +20,6 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
   const club = humanClub(g);
   const [priceText, setPriceText] = useState(() => String(p ? Math.round((playerValue(p) * 0.5) / 5000) * 5000 : 10000));
   const price = Math.max(10000, Number(priceText) || 0);
-  const [confirmRelease, setConfirmRelease] = useState(false);
   if (!p) return null;
   const ovr = overall(p);
   const mine = club.playerIds.includes(p.id) && !readOnly;
@@ -187,26 +187,38 @@ export function PlayerModal({ id, onClose, readOnly }: { id: string; onClose: ()
                   disabled={club.playerIds.length <= 16}
                   onClick={() => {
                     const v = quickSalePrice(p);
-                    mutate((s) => quickSell(s, p.id));
-                    toast(t('news.sold', { player: `${p.firstName} ${p.lastName}`, money: money(v) }), 'good');
-                    onClose();
+                    askConfirm({
+                      title: t('confirm.quickTitle', { player: `${p.firstName} ${p.lastName}` }),
+                      text: t('confirm.quickText', { money: money(v) }),
+                      ok: t('confirm.sellOk', { money: money(v) }),
+                      onOk: () => {
+                        mutate((s) => quickSell(s, p.id));
+                        toast(t('news.sold', { player: `${p.firstName} ${p.lastName}`, money: money(v) }), 'good');
+                        onClose();
+                      },
+                    });
                   }}
                 >
                   💸 {t('squad.quickSell', { money: money(quickSalePrice(p)) })}
                 </button>
-                {!confirmRelease ? (
-                  <button className="btn danger" disabled={club.playerIds.length <= 16} onClick={() => setConfirmRelease(true)}>{t('squad.release')}</button>
-                ) : (
-                  <button
-                    className="btn danger"
-                    onClick={() => {
-                      mutate((s) => releasePlayer(s, p.id));
-                      onClose();
-                    }}
-                  >
-                    {t('squad.releaseConfirm', { money: money(Math.round(p.wage * 4 * Math.max(1, p.contractYears))) })}
-                  </button>
-                )}
+                <button
+                  className="btn danger"
+                  disabled={club.playerIds.length <= 16}
+                  onClick={() =>
+                    askConfirm({
+                      title: t('confirm.releaseTitle', { player: `${p.firstName} ${p.lastName}` }),
+                      text: t('confirm.releaseText', { money: money(Math.round(p.wage * 4 * Math.max(1, p.contractYears))) }),
+                      ok: t('confirm.releaseOk'),
+                      danger: true,
+                      onOk: () => {
+                        mutate((s) => releasePlayer(s, p.id));
+                        onClose();
+                      },
+                    })
+                  }
+                >
+                  {t('squad.release')}
+                </button>
               </div>
             </>
           )}
