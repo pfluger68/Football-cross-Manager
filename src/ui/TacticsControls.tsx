@@ -54,7 +54,7 @@ export function TacticsControls({ value, onChange, compact }: { value: Tactics; 
           <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>{t('tactics.counter')}</div>
           {!compact && <div className="tiny muted">{t('tactics.hints.counter')}</div>}
         </div>
-        <Toggle on={value.counterAttack} onChange={(v) => set('counterAttack', v)} />
+        <Toggle on={value.counterAttack} onChange={(v) => set('counterAttack', v)} label={t('tactics.counter')} />
       </div>
     </div>
   );

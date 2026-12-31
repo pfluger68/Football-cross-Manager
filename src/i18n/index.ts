@@ -30,8 +30,21 @@ export function t(key: string, params?: Record<string, string | number>): string
     const seed = params ? JSON.stringify(params).length + Object.values(params).join('').length : 0;
     str = v[seed % v.length];
   } else str = typeof v === 'string' ? v : key;
+  if (params && typeof params.n === 'number' && str.includes('(')) str = plural(str, params.n);
   if (params) for (const k in params) str = str.split(`{${k}}`).join(String(params[k]));
   return str;
+}
+
+/**
+ * Plurales: los textos dicen "jugador(es)" o "cosa(s)" y acá se resuelven según {n}:
+ * 1 → "jugador", "cosa"; otro número → "jugadores", "cosas" ("expedición(es)" → "expediciones").
+ */
+export function plural(str: string, n: number): string {
+  return str.replace(/(\p{L}*)\((es|s|ES|S)\)/gu, (_m, word: string, suf: string) => {
+    if (n === 1) return word;
+    if (suf.toLowerCase() === 'es') word = word.replace(/ión$/, 'ion').replace(/IÓN$/, 'ION');
+    return word + suf;
+  });
 }
 
 export function money(n: number): string {

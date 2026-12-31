@@ -505,6 +505,19 @@ function finishAcademy(g: GameState, sim: MatchSim, rivalId: string) {
   persist(g);
 }
 
+/** Errores de la cuenta en el idioma del juego (Supabase los da en inglés, p. ej. "Failed to fetch"). */
+function authError(error: { message?: string } | null): string | null {
+  if (!error) return null;
+  const m = (error.message ?? '').toLowerCase();
+  if (m.includes('fetch') || m.includes('network')) return t('auth.errors.network');
+  if (m.includes('invalid login') || m.includes('invalid credentials')) return t('auth.errors.credentials');
+  if (m.includes('already registered') || m.includes('already exists')) return t('auth.errors.exists');
+  if (m.includes('password')) return t('auth.errors.password');
+  if (m.includes('email')) return t('auth.errors.email');
+  if (m.includes('rate') || m.includes('too many')) return t('auth.errors.rate');
+  return error.message ?? t('auth.errors.network');
+}
+
 export const useGame = create<Store>((set, get) => ({
   game: null,
   rev: 0,
@@ -693,13 +706,13 @@ export const useGame = create<Store>((set, get) => ({
       provider: 'google',
       options: { redirectTo: window.location.origin + window.location.pathname },
     });
-    return error?.message ?? null;
+    return authError(error);
   },
 
   async signInEmail(email, password) {
     if (!supabase) return 'disabled';
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return error?.message ?? null;
+    return authError(error);
   },
 
   async signUpEmail(email, password) {
@@ -709,7 +722,7 @@ export const useGame = create<Store>((set, get) => ({
       password,
       options: { emailRedirectTo: window.location.origin + window.location.pathname },
     });
-    return error?.message ?? null;
+    return authError(error);
   },
 
   async signOut() {

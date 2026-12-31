@@ -39,7 +39,7 @@ export interface MissionDef {
 
 const POOL: MissionDef[] = [
   { id: 'official', kind: 'official', goal: 1, icon: '🏟️' },
-  { id: 'win', kind: 'win', goal: 1, icon: '✅' },
+  { id: 'win', kind: 'win', goal: 1, icon: '🥇' },
   { id: 'goals3', kind: 'goals', goal: 3, icon: '⚽' },
   { id: 'clean', kind: 'clean', goal: 1, icon: '🧤' },
   { id: 'train2', kind: 'train', goal: 2, icon: '🏋️' },

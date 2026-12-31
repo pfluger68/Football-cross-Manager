@@ -555,7 +555,7 @@ function Changes({ sim, side, onChange }: { sim: MatchSim; side: 0 | 1; onChange
                 if (disabled) return;
                 if (!out) return setOut(sp.p.id);
                 if (controlOf(sim).substitute(side, out, sp.p.id)) onChange();
-                else toast('✕', 'bad');
+                else toast(t(team.subsUsed >= subsAllowed(team.input) ? 'match.subNoneLeft' : 'match.subFailed'), 'bad');
                 setOut(null);
               }}
             >
