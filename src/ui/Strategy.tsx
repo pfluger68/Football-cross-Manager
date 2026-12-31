@@ -6,8 +6,7 @@
  */
 import type { MatchSim } from '../engine/match';
 import type { Tactics } from '../engine/types';
-import { t, tl } from '../i18n';
-import { useGame } from '../store/game';
+import { t } from '../i18n';
 import { controlOf } from '../net/onlineMatch';
 
 type Patch = Partial<Omit<Tactics, 'instructions' | 'formation'>>;
@@ -95,7 +94,21 @@ export function suggest(sim: MatchSim, side: 0 | 1, minute: number, score: [numb
   return out.slice(0, 3);
 }
 
-/** Panel de estrategia: el asistente arriba y las estrategias de un toque abajo. */
+/**
+ * Grupos de la estrategia rápida: siempre hay una opción elegida en cada uno (actitud, por dónde
+ * atacar, tipo de pase) y la presión alta es un interruptor aparte que no cambia la actitud.
+ */
+const ATTITUDES: { id: string; icon: string; m: Tactics['mentality']; patch: Patch }[] = [
+  { id: 'allOut', icon: '⚔️', m: 2, patch: { mentality: 2, defensiveLine: 2, counterAttack: false } },
+  { id: 'attack', icon: '📈', m: 1, patch: { mentality: 1, defensiveLine: 1, counterAttack: false } },
+  { id: 'balanced', icon: '⚖️', m: 0, patch: { mentality: 0, defensiveLine: 1, tackling: 1, counterAttack: false } },
+  { id: 'counter', icon: '⚡', m: -1, patch: { mentality: -1, defensiveLine: 0, counterAttack: true } },
+  { id: 'close', icon: '🛡️', m: -2, patch: { mentality: -2, defensiveLine: 0, tackling: 1, defWidth: 1, counterAttack: true } },
+];
+const FOCUS: Tactics['focus'][] = ['center', 'mixed', 'wings'];
+const PASSES: Tactics['passing'][] = ['short', 'mixed', 'long'];
+
+/** Panel de estrategia: el asistente arriba y la estrategia por grupos abajo. */
 export function StrategyPanel({ sim, side, minute, score, onChange, onSubs }: {
   sim: MatchSim;
   side: 0 | 1;
@@ -104,21 +117,20 @@ export function StrategyPanel({ sim, side, minute, score, onChange, onSubs }: {
   onChange: () => void;
   onSubs: () => void;
 }) {
-  const toast = useGame((s) => s.toast);
   const mine = sim.teams[side].tactics;
-  const apply = (p: Patch, name: string) => {
+  // (sin aviso: la opción elegida queda iluminada)
+  const apply = (p: Patch) => {
     if (sim.finished) return;
     controlOf(sim).setTactics(side, { ...mine, ...p, instructions: [...mine.instructions] });
-    toast(t('strategy.applied', { name }), 'good');
     onChange();
   };
   const tips = sim.finished ? [] : suggest(sim, side, minute, score);
+  const att = ATTITUDES.find((a) => a.m === mine.mentality) ?? ATTITUDES[2];
+  const press = mine.pressing === 2;
+  const off = sim.finished;
   return (
     <div className="card flat strategy">
-      <div className="row between wrap" style={{ gap: 6 }}>
-        <b>🧠 {t('strategy.title')}</b>
-        <span className="tiny muted">{t('strategy.current', { m: tl('tactics.mentalities')[mine.mentality + 2] ?? '' })}</span>
-      </div>
+      <b>🧠 {t('strategy.title')}</b>
       {tips.length > 0 && (
         <div className="col" style={{ gap: 6, marginTop: 8 }}>
           {tips.map((s) => (
@@ -126,28 +138,58 @@ export function StrategyPanel({ sim, side, minute, score, onChange, onSubs }: {
               <span className="small">
                 {s.icon} {t(s.why, s.params)}
               </span>
-              <button
-                className="btn sm primary"
-                onClick={() => (s.subs ? onSubs() : s.patch && apply(s.patch, t(`strategy.names.${s.id}`)))}
-              >
+              <button className="btn sm primary" onClick={() => (s.subs ? onSubs() : s.patch && apply(s.patch))}>
                 {s.subs ? t('strategy.doSubs') : t('strategy.apply')}
               </button>
             </div>
           ))}
         </div>
       )}
-      <div className="row wrap" style={{ gap: 6, marginTop: 10 }}>
-        {PRESETS.map((p) => (
-          <button
-            key={p.id}
-            className={`btn sm ${matches(mine, p.patch) ? 'accent' : ''}`}
-            disabled={sim.finished}
-            title={t(`strategy.desc.${p.id}`)}
-            onClick={() => apply(p.patch, t(`strategy.names.${p.id}`))}
-          >
-            {p.icon} {t(`strategy.names.${p.id}`)}
-          </button>
-        ))}
+      <div className="strat-group">
+        <span className="strat-label">{t('strategy.groups.attitude')}</span>
+        <div className="strat-seg five" role="radiogroup" aria-label={t('strategy.groups.attitude')}>
+          {ATTITUDES.map((a) => (
+            <button key={a.id} role="radio" aria-checked={a === att} className={a === att ? 'on' : ''} disabled={off} onClick={() => apply(a.patch)}>
+              <span aria-hidden>{a.icon}</span>
+              <span>{t(`strategy.short.${a.id}`)}</span>
+            </button>
+          ))}
+        </div>
+        <span className="tiny muted strat-desc">{t(`strategy.desc.${att.id}`)}</span>
+      </div>
+      <div className="strat-group">
+        <span className="strat-label">{t('strategy.groups.focus')}</span>
+        <div className="strat-seg" role="radiogroup" aria-label={t('strategy.groups.focus')}>
+          {FOCUS.map((f) => (
+            <button key={f} role="radio" aria-checked={mine.focus === f} className={mine.focus === f ? 'on' : ''} disabled={off} onClick={() => apply({ focus: f })}>
+              {t(`strategy.focus.${f}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="strat-group">
+        <span className="strat-label">{t('strategy.groups.passing')}</span>
+        <div className="strat-seg" role="radiogroup" aria-label={t('strategy.groups.passing')}>
+          {PASSES.map((f) => (
+            <button key={f} role="radio" aria-checked={mine.passing === f} className={mine.passing === f ? 'on' : ''} disabled={off} onClick={() => apply({ passing: f })}>
+              {t(`strategy.passing.${f}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="row between" style={{ gap: 10, marginTop: 12 }}>
+        <span>
+          <b className="small">🔥 {t('strategy.names.press')}</b>
+          <span className="tiny muted" style={{ display: 'block' }}>{t('strategy.pressHint')}</span>
+        </span>
+        <button
+          className={`toggle ${press ? 'on' : ''}`}
+          role="switch"
+          aria-checked={press}
+          aria-label={t('strategy.names.press')}
+          disabled={off}
+          onClick={() => apply({ pressing: press ? 1 : 2 })}
+        />
       </div>
     </div>
   );

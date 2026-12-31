@@ -1459,7 +1459,10 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   // tamaño
   const resize = () => {
     const w = container.clientWidth || 800;
-    const h = Math.round(w * 0.6);
+    // en una notebook (pantalla ancha y baja) la cancha no ocupa toda la altura: el marcador y los
+    // controles quedan a la vista sin bajar
+    const wide = window.innerWidth > 1000;
+    const h = Math.round(wide ? Math.max(260, Math.min(w * 0.6, window.innerHeight - 300)) : w * 0.6);
     container.style.height = `${h}px`;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;

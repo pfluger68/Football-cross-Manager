@@ -251,7 +251,7 @@ export function MatchScreen() {
       )}
       <div className="card scoreboard" style={{ marginBottom: 12 }}>
         <div className="row" style={{ justifyContent: 'flex-end', minWidth: 0 }}>
-          <b className="ellipsis">{home.input.name}</b>
+          <b className="ellipsis"><span className="sb-full">{home.input.name}</span><span className="sb-short">{home.input.short || home.input.name}</span></b>
           <Crest c={home.input} size={34} />
         </div>
         <div className="center">
@@ -262,7 +262,7 @@ export function MatchScreen() {
         </div>
         <div className="row" style={{ minWidth: 0 }}>
           <Crest c={away.input} size={34} />
-          <b className="ellipsis">{away.input.name}</b>
+          <b className="ellipsis"><span className="sb-full">{away.input.name}</span><span className="sb-short">{away.input.short || away.input.name}</span></b>
         </div>
       </div>
 
@@ -357,7 +357,9 @@ export function MatchScreen() {
             </div>
           )}
           {!intlLive && !shown.done && (
-            <StrategyPanel sim={sim} side={humanSide} minute={minute} score={shown.score} onChange={() => setUi((x) => x + 1)} onSubs={() => setTab('changes')} />
+            <div className="strat-left">
+              <StrategyPanel sim={sim} side={humanSide} minute={minute} score={shown.score} onChange={() => setUi((x) => x + 1)} onSubs={() => setTab('changes')} />
+            </div>
           )}
           {intlLive && (
             <div className="card flat cheer-box">
@@ -374,6 +376,13 @@ export function MatchScreen() {
           )}
         </div>
 
+        <div className="col match-side">
+        {/* en pantallas anchas la estrategia va en la columna derecha, junto a la cancha */}
+        {!intlLive && !shown.done && (
+          <div className="strat-right">
+            <StrategyPanel sim={sim} side={humanSide} minute={minute} score={shown.score} onChange={() => setUi((x) => x + 1)} onSubs={() => setTab('changes')} />
+          </div>
+        )}
         <div className="card" style={{ padding: 12 }}>
           <Tabs
             value={tab}
@@ -390,6 +399,7 @@ export function MatchScreen() {
           {tab === 'changes' && !intlLive && <Changes sim={sim} side={humanSide} onChange={() => setUi((x) => x + 1)} />}
           {tab === 'changes' && intlLive && <MyCalledUp sim={sim} mine={mineIds} />}
           {tab === 'others' && <MatchList matches={others} />}
+        </div>
         </div>
       </div>
     </div>

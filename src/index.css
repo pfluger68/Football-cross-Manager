@@ -683,3 +683,26 @@ input:focus, select:focus { border-color: var(--accent); }
 .scout-region { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; }
 .scout-region:disabled { opacity: 0.5; cursor: default; }
 .scout-region:not(:disabled):hover { border-color: var(--accent3); }
+
+/* estrategia en vivo por grupos */
+.strat-group { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.strat-label { font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+.strat-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.strat-seg.five { grid-template-columns: repeat(5, 1fr); }
+.strat-seg button { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 4px 2px; }
+.strat-seg button.on { background: var(--accent); color: #04261d; }
+.strat-seg button:disabled { opacity: 0.5; cursor: default; }
+.strat-desc { min-height: 2.4em; }
+
+/* partido en pantalla ancha: estrategia a la derecha y cancha 2D con altura limitada */
+.strat-right { display: none; }
+.match-side { gap: 12px; min-width: 0; }
+@media (min-width: 1001px) {
+  .strat-left { display: none; }
+  .strat-right { display: block; }
+  .canvas-box canvas { max-height: calc(100vh - 300px); width: auto; max-width: 100%; margin: 0 auto; }
+}
+
+/* marcador: en el celular la sigla del club en lugar del nombre cortado */
+.sb-short { display: none; }
+@media (max-width: 600px) { .sb-full { display: none; } .sb-short { display: inline; } }
