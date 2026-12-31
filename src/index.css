@@ -706,3 +706,8 @@ input:focus, select:focus { border-color: var(--accent); }
 /* marcador: en el celular la sigla del club en lugar del nombre cortado */
 .sb-short { display: none; }
 @media (max-width: 600px) { .sb-full { display: none; } .sb-short { display: inline; } }
+
+/* plantel en el celular: una fila por jugador */
+.sq-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 10px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 0.9rem; text-align: left; cursor: pointer; }
+.sq-row:hover { border-color: var(--accent); }
+.sq-cond { width: 56px; flex: none; }
