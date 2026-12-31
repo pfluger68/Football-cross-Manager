@@ -389,6 +389,9 @@ export const es = {
     scheduleInfo: 'Tu liga juega un partido por día a una hora fija que se sortea cada temporada. Si no estás conectado, tu asistente dirige el partido.',
   },
   home: {
+    tabSummary: 'Resumen',
+    tabPlay: 'Jugar',
+    tabNews: 'Novedades',
     playedMatch: 'Partido jugado',
     laterMatch: 'Partido programado',
     nextMatch: 'Próximo partido',
@@ -464,6 +467,8 @@ export const es = {
     hint: 'Todos tus partidos de la temporada con horario y resultado. Tocá un partido jugado para ver el detalle (goles, tarjetas, cambios y estadísticas); uno por jugar, la formación del rival. Las próximas rondas de copa aparecen cuando se definen los cruces.',
   },
   pending: {
+    all: 'Ver todos ({n})',
+    less: 'Ver menos',
     scoutBack: 'Tus ojeadores volvieron de la expedición: mirá qué trajeron.',
     cupRound: 'Tenés una ronda de la Copa Relámpago para jugar.',
     prode: 'Te faltan pronósticos del Prode de hoy.',
@@ -589,6 +594,7 @@ export const es = {
     in: 'en {time}',
   },
   tour: {
+    gotIt: 'Entendido',
     title: 'Recorrido',
     skip: 'Saltar',
     back: 'Atrás',
@@ -596,7 +602,7 @@ export const es = {
     done: 'Terminar',
     again: 'Ver el recorrido por el juego',
     steps: {
-      welcome: { title: '¡Bienvenido, mánager! 👋', text: 'Te muestro dónde está cada cosa y para qué sirven los botones principales. Usá "Siguiente" y "Atrás"; podés saltarlo y volver a verlo cuando quieras desde "¿Cómo se juega?" en Inicio.' },
+      welcome: { title: '¡Bienvenido, mánager! 👋', text: 'Te muestro dónde está cada cosa y para qué sirven los botones principales. Usá "Siguiente" y "Atrás"; podés saltarlo y volver a verlo cuando quieras desde "¿Cómo se juega?" en Ajustes (⚙️). Son 5 pasos; cada sección te la explico la primera vez que la abras.' },
       agenda: { title: 'Los partidos de hoy', text: 'Arriba de todo ves tus partidos del día con su horario: liga, copas y desafíos. Tocá uno para ver el detalle del partido.' },
       pending: { title: 'Pendientes', text: 'Lo que todavía podés hacer para tener al equipo al máximo: firmar sponsors, la firma de autógrafos, entrenar, descansar a los cansados. Tocá uno y te lleva. El menú muestra un numerito donde hay algo pendiente, y te lo recordamos antes de cada partido.' },
       next: { title: 'Tu próximo partido', text: 'Contra quién jugás, a qué hora y el informe del rival. El partido arranca a la hora en punto, estés o no: tocá "Entrar al partido" para dirigirlo desde el minuto que va; si no entrás, lo dirige la computadora. "Tácticas" te lleva a preparar el equipo.' },
@@ -627,7 +633,7 @@ export const es = {
       settings: { title: 'Ajustes', text: 'Idioma, cuenta para guardar tu partida en la nube y otras opciones.' },
       academy: { title: 'Academia de Estrategas', text: 'Mientras esperás tu partido, enfrentá a 8 rivales con estilos distintos y aprendé a ganarle a cada uno. No cansa ni lesiona, y te llevás medallas y un título.' },
       friends: { title: 'Amistosos y amigos', text: 'Jugá amistosos y desafiá a tus amigos con tu link. Si tu amigo está conectado (🟢), cada uno dirige su equipo en vivo. Los partidos de liga y copa siempre tienen prioridad.' },
-      end: { title: '¡Listo para dirigir! 🏆', text: 'Eso es lo principal. Te recomiendo jugar un partido de práctica: no cuenta para nada y te explica cómo dirigir durante el partido. ¡Suerte en la temporada!' },
+      end: { title: '¡Listo para dirigir! 🏆', text: 'Eso es lo principal. Las demás secciones te las explico cuando las abras. Te recomiendo jugar un partido de práctica: no cuenta para nada y te explica cómo dirigir durante el partido. ¡Suerte en la temporada!' },
     },
   },
   tutorial: {

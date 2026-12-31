@@ -7,7 +7,7 @@ import {
 import { duration, money, t } from '../i18n';
 import { startTour, TOUR } from './Tour';
 import { useGame, useGameState } from '../store/game';
-import { countryName, Crest } from './common';
+import { countryName, Crest, Tabs } from './common';
 import { clubInfo } from '../engine/clubs';
 import type { CrestDesign, Fixture } from '../engine/types';
 import { useTicker } from './hooks';
@@ -83,11 +83,27 @@ export function Home() {
   };
   // sin partidos (fin de temporada) la tarjeta queda a la vista
   const showHero = !f || !!sel;
+  // Inicio corto: lo esencial arriba; lo demás en "Jugar" y "Novedades"
+  const [tab, setTab] = useState<HomeTab>(() => homeTab);
+  const pickTab = (v: HomeTab) => {
+    homeTab = v;
+    setTab(v);
+  };
 
   return (
     <div className="col" style={{ gap: 16 }}>
+      <Tabs
+        value={tab}
+        onChange={pickTab}
+        tabs={[
+          { v: 'summary', label: `🏠 ${t('home.tabSummary')}` },
+          { v: 'play', label: `🎮 ${t('home.tabPlay')}` },
+          { v: 'news', label: `📰 ${t('home.tabNews')}` },
+        ]}
+      />
+      {tab === 'summary' && (
+      <>
       <DayAgenda selected={sel?.id ?? null} onSelect={select} playId={avail === 'ready' ? f?.id : undefined} onPlay={() => startLive()} />
-      <EventsCard />
       <WelcomeCard />
       <PendingCard />
       <OffersCard />
@@ -155,21 +171,7 @@ export function Home() {
         )}
       </div>
       )}
-
-      <RoundCard />
-
-      <AcademyCard />
-
-      {f && <PreMatchTips />}
-
-      {g.intl && <IntlHomeCard />}
-
-      <FriendlyCard />
-
-      <GuideCard />
-
-      <div className="grid2">
-        <div className="card">
+      <div className="card">
           <div className="card-title">
             <h3>{t('league.title')}</h3>
             <button className="btn sm ghost" onClick={() => go('league')}>→</button>
@@ -206,7 +208,22 @@ export function Home() {
             </div>
           )}
         </div>
+      </>
+      )}
 
+      {tab === 'play' && (
+        <>
+          <EventsCard />
+          <RoundCard />
+          <AcademyCard />
+          {f && <PreMatchTips />}
+          {g.intl && <IntlHomeCard />}
+          <FriendlyCard />
+        </>
+      )}
+
+      {tab === 'news' && (
+      <>
         <div className="card">
           <div className="card-title">
             <h3>{t('home.alerts')}</h3>
@@ -235,7 +252,6 @@ export function Home() {
               ))}
           </div>
         </div>
-      </div>
 
       <Resources />
 
@@ -253,9 +269,15 @@ export function Home() {
           ))}
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }
+
+type HomeTab = 'summary' | 'play' | 'news';
+/** pestaña de Inicio elegida (se mantiene al ir y volver de otras pantallas) */
+let homeTab: HomeTab = 'summary';
 
 /** Etiqueta de competición del partido: "Liga · Fecha 5", "Copa Élite · Grupo C", "Copa Nacional · Octavos (ida)". */
 export function MatchTag({ f }: { f: Fixture }) {
@@ -304,7 +326,7 @@ function PreMatchTips() {
 
 const GUIDE_KEY = 'fcm-guide-hidden';
 
-function GuideCard() {
+export function GuideCard() {
   const startPractice = useGame((st) => st.startPractice);
   const go = useGame((st) => st.go);
   const [hidden, setHidden] = useState(() => {

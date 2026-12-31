@@ -21,7 +21,7 @@ import { Crest, Icon, Toasts } from './ui/common';
 import { Home } from './ui/Home';
 import { AuctionWatchBar, SigningModal, useAuctionWatch } from './ui/AuctionWatch';
 import { LiveChallengeModals } from './ui/LiveChallenge';
-import { Tour } from './ui/Tour';
+import { ScreenTip, Tour } from './ui/Tour';
 import { usePendingReminder } from './ui/Pending';
 import { useOfferAlerts } from './ui/Contracts';
 import { FarewellModal } from './ui/Legends';
@@ -270,6 +270,7 @@ export default function App() {
       <FarewellModal />
       <AnnulNotice />
       <Tour />
+      <ScreenTip />
       <Toasts />
     </div>
   );

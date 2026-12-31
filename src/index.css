@@ -711,3 +711,7 @@ input:focus, select:focus { border-color: var(--accent); }
 .sq-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 10px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 0.9rem; text-align: left; cursor: pointer; }
 .sq-row:hover { border-color: var(--accent); }
 .sq-cond { width: 56px; flex: none; }
+
+/* explicación de una sección la primera vez que se abre */
+.screen-tip { position: fixed; left: 12px; right: 12px; margin: 0 auto; bottom: 20px; max-width: 520px; z-index: 70; background: #141b2e; border-color: var(--accent); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55); animation: pop 0.25s ease-out; }
+@media (max-width: 860px) { .screen-tip { bottom: calc(var(--nav-h) + 12px); } }

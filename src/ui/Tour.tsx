@@ -14,48 +14,66 @@ interface Step {
   target?: string;
 }
 
+/** Recorrido corto: lo justo para arrancar, y termina en el partido de práctica. */
 export const TOUR: Step[] = [
   { id: 'welcome', screen: 'home' },
-  // Inicio
   { id: 'agenda', screen: 'home', target: 'agenda' },
   { id: 'pending', screen: 'home', target: 'pending' },
-  { id: 'next', screen: 'home', target: 'next' },
-  { id: 'round', screen: 'home', target: 'round' },
-  { id: 'resources', screen: 'home', target: 'resources' },
-  { id: 'news', screen: 'home', target: 'news' },
-  // Plantel
-  { id: 'squad', screen: 'squad', target: 'nav-squad' },
-  { id: 'squadTable', screen: 'squad', target: 'squad-table' },
-  { id: 'youth', screen: 'squad', target: 'squad-switch' },
-  // Tácticas
-  { id: 'tactics', screen: 'tactics', target: 'nav-tactics' },
-  { id: 'prep', screen: 'tactics', target: 'prep' },
   { id: 'autopick', screen: 'tactics', target: 'autopick' },
-  { id: 'pitch', screen: 'tactics', target: 'pitch' },
-  { id: 'controls', screen: 'tactics', target: 'tactic-controls' },
-  // Entrenar
-  { id: 'training', screen: 'training', target: 'nav-training' },
-  { id: 'drills', screen: 'training', target: 'drills' },
-  { id: 'trainPlayers', screen: 'training', target: 'train-players' },
-  // Liga
-  { id: 'league', screen: 'league', target: 'nav-league' },
-  { id: 'comps', screen: 'league', target: 'comps' },
-  { id: 'leagueTabs', screen: 'league', target: 'league-tabs' },
-  // Mercado
-  { id: 'market', screen: 'market', target: 'nav-market' },
-  { id: 'marketTabs', screen: 'market', target: 'market-tabs' },
-  { id: 'auction', screen: 'market', target: 'auction' },
-  // Club y finanzas
-  { id: 'club', screen: 'club', target: 'nav-club' },
-  { id: 'facilities', screen: 'club', target: 'facilities' },
-  { id: 'money', screen: 'finance', target: 'money' },
-  { id: 'sponsors', screen: 'finance', target: 'sponsors' },
-  { id: 'settings', screen: 'home', target: 'settings' },
-  // para disfrutar
-  { id: 'academy', screen: 'home', target: 'academy' },
-  { id: 'friends', screen: 'home', target: 'friends' },
   { id: 'end', screen: 'home' },
 ];
+
+/**
+ * Cada sección se explica la primera vez que se abre (un cartel con lo principal), en lugar de
+ * mostrar todo en el recorrido inicial.
+ */
+const SCREEN_TIPS: Partial<Record<Screen, string[]>> = {
+  squad: ['squadTable', 'youth'],
+  tactics: ['pitch', 'controls'],
+  training: ['drills', 'trainPlayers'],
+  league: ['comps'],
+  market: ['marketTabs', 'auction'],
+  club: ['facilities'],
+  finance: ['money', 'sponsors'],
+};
+const SEEN_KEY = 'fcm-seen-tips';
+function seenTips(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+}
+
+export function ScreenTip() {
+  const screen = useGame((s) => s.screen);
+  const tour = useGame((s) => s.tour);
+  const [seen, setSeen] = useState(seenTips);
+  const ids = SCREEN_TIPS[screen];
+  if (!ids || tour !== null || seen.includes(screen)) return null;
+  const ok = () => {
+    const v = [...seen, screen];
+    setSeen(v);
+    try {
+      localStorage.setItem(SEEN_KEY, JSON.stringify(v));
+    } catch {
+      /* sin almacenamiento */
+    }
+  };
+  return (
+    <div className="screen-tip card" role="status">
+      <div className="row between" style={{ gap: 8 }}>
+        <b>💡 {t(`nav.${screen}`)}</b>
+        <button className="btn sm primary" onClick={ok}>{t('tour.gotIt')}</button>
+      </div>
+      {ids.map((id) => (
+        <div key={id} className="small" style={{ marginTop: 6 }}>
+          <b>{t(`tour.steps.${id}.title`)}:</b> {t(`tour.steps.${id}.text`)}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /** El elemento visible con ese data-tour (en el celular, la barra de abajo; en la compu, la lateral). */
 function findTarget(id: string): HTMLElement | null {

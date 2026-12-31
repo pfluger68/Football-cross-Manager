@@ -2,7 +2,7 @@
  * Pendientes en Inicio y el recordatorio antes de cada partido oficial:
  * para no perderse la chance de tener al equipo al máximo.
  */
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { nextHumanFixture, now } from '../engine/career';
 import { pendingTasks } from '../engine/pending';
 import { duration, t } from '../i18n';
@@ -13,6 +13,7 @@ export function PendingCard() {
   const g = useGameState();
   const go = useGame((s) => s.go);
   const list = pendingTasks(g);
+  const [all, setAll] = useState(false);
   // lleva a la pantalla y a la parte exacta (y la ilumina un momento)
   const goTo = (screen: Parameters<typeof go>[0], anchor?: string) => {
     if (useGame.getState().screen !== screen) go(screen);
@@ -40,13 +41,18 @@ export function PendingCard() {
         <span className="chip">{list.length}</span>
       </div>
       <div className="col" style={{ gap: 6 }}>
-        {list.map((p) => (
+        {(all ? list : [...list].sort((a, b) => Number(!!b.important) - Number(!!a.important)).slice(0, 3)).map((p) => (
           <button key={p.id} className={`pending-row ${p.important ? 'imp' : ''}`} onClick={() => (p.player ? openInSquad(p.player) : goTo(p.screen, p.anchor))}>
             <span className="pending-ico">{p.icon}</span>
             <span className="grow small" style={{ textAlign: 'left' }}>{t(p.text, p.params)}</span>
             <span className="tiny muted">{t('pending.go')} →</span>
           </button>
         ))}
+        {list.length > 3 && (
+          <button className="btn sm ghost" onClick={() => setAll(!all)}>
+            {all ? t('pending.less') : t('pending.all', { n: list.length })}
+          </button>
+        )}
       </div>
     </div>
   );

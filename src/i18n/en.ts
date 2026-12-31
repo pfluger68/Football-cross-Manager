@@ -391,6 +391,9 @@ export const en: Dict = {
     scheduleInfo: 'Your league plays one match a day at a fixed time drawn each season. If you are offline, your assistant manages the match.',
   },
   home: {
+    tabSummary: 'Summary',
+    tabPlay: 'Play',
+    tabNews: 'News',
     playedMatch: 'Match played',
     laterMatch: 'Scheduled match',
     nextMatch: 'Next match',
@@ -466,6 +469,8 @@ export const en: Dict = {
     hint: 'All your matches of the season with time and result. Tap a played match to see the details (goals, cards, subs and stats); an upcoming one, the rival formation. Next cup rounds appear once the draw is set.',
   },
   pending: {
+    all: 'See all ({n})',
+    less: 'See less',
     scoutBack: 'Your scouts are back from the expedition: see what they found.',
     cupRound: 'You have a Lightning Cup round to play.',
     prode: "You still have Predictor picks to make today.",
@@ -591,6 +596,7 @@ export const en: Dict = {
     in: 'in {time}',
   },
   tour: {
+    gotIt: 'Got it',
     title: 'Tour',
     skip: 'Skip',
     back: 'Back',
@@ -598,7 +604,7 @@ export const en: Dict = {
     done: 'Finish',
     again: 'Take the tour of the game',
     steps: {
-      welcome: { title: 'Welcome, manager! 👋', text: 'I will show you where everything is and what the main buttons do. Use "Next" and "Back"; you can skip it and watch it again anytime from "How to play" on Home.' },
+      welcome: { title: 'Welcome, manager! 👋', text: 'I will show you where everything is and what the main buttons do. Use "Next" and "Back"; you can skip it and watch it again anytime from "How to play" in Settings (⚙️). Just 5 steps; each section is explained the first time you open it.' },
       agenda: { title: 'Matches today', text: 'At the top you see your matches of the day with their times: league, cups and challenges. Tap one to see the match details.' },
       pending: { title: 'To do', text: 'What you can still do to get the team at its best: sign sponsors, the autograph session, training, resting tired players. Tap one to go there. The menu shows a small number where something is pending, and we remind you before each match.' },
       next: { title: 'Your next match', text: 'Who you play, when, and the rival report. The match kicks off on time whether you are there or not: tap "Join the match" to manage it from the current minute; otherwise the computer manages it. "Tactics" takes you to prepare the team.' },
@@ -629,7 +635,7 @@ export const en: Dict = {
       settings: { title: 'Settings', text: 'Language, account to save your game in the cloud and other options.' },
       academy: { title: 'Strategy Academy', text: 'While you wait for your match, face 8 rivals with different styles and learn to beat each one. No fatigue or injuries, and you earn medals and a title.' },
       friends: { title: 'Friendlies and friends', text: 'Play friendlies and challenge your friends with your link. If your friend is online (🟢), each of you manages your team live. League and cup matches always come first.' },
-      end: { title: 'Ready to manage! 🏆', text: 'That covers the essentials. I recommend playing a practice match: it does not count and it explains how to manage during a match. Good luck this season!' },
+      end: { title: 'Ready to manage! 🏆', text: 'That covers the essentials. The other sections are explained when you open them. I recommend playing a practice match: it does not count and it explains how to manage during a match. Good luck this season!' },
     },
   },
   tutorial: {

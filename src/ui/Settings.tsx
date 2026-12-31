@@ -1,4 +1,5 @@
 import { askConfirm } from './confirm';
+import { GuideCard } from './Home';
 import { useRef } from 'react';
 import type { Lang } from '../engine/career';
 import { cloudEnabled } from '../cloud/client';
@@ -29,6 +30,7 @@ export function Settings() {
   return (
     <div className="col" style={{ gap: 16, maxWidth: 640 }}>
       <h1>{t('settings.title')}</h1>
+      <GuideCard />
       <MusicCard />
       <BackupsCard />
       <ReportProblemCard />
