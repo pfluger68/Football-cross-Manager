@@ -457,6 +457,12 @@ export const en: Dict = {
     all: 'All',
     cups: 'Cups',
     record: 'Season',
+    month: 'Month',
+    list: 'List',
+    season: 'Season {n}',
+    homeShort: 'Home',
+    awayShort: 'Away',
+    free: 'Day off: no match.',
     hint: 'All your matches of the season with time and result. Tap a played match to see the details (goals, cards, subs and stats); an upcoming one, the rival formation. Next cup rounds appear once the draw is set.',
   },
   pending: {

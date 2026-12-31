@@ -533,6 +533,21 @@ input:focus, select:focus { border-color: var(--accent); }
 
 /* calendario de la temporada */
 .cal-day { display: flex; flex-direction: column; gap: 6px; }
+/* calendario de mes: la temporada en semanas, con el escudo del rival */
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-wk { text-align: center; font-size: 0.72rem; color: var(--muted); font-weight: 700; padding-bottom: 2px; }
+.cal-cell { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 76px; padding: 4px 2px 5px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); color: var(--text); font: inherit; cursor: pointer; min-width: 0; }
+.cal-cell.out { opacity: 0.35; }
+.cal-cell.past { opacity: 0.85; }
+.cal-cell.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.cal-cell.sel { background: rgba(45, 212, 191, 0.12); border-color: var(--accent); }
+.cal-num { align-self: flex-start; font-size: 0.74rem; font-weight: 700; display: flex; gap: 2px; padding-left: 2px; }
+.cal-cup { font-size: 0.7rem; }
+.cal-ico { font-size: 1.2rem; line-height: 26px; }
+.cal-tag { font-size: 0.66rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cal-tag.W { color: var(--good); }
+.cal-tag.L { color: var(--danger); }
+.cal-tag.D { color: var(--text); }
 .cal-date { font-size: 0.85rem; padding: 0 4px; }
 .cal-day.past .agenda-row { opacity: 0.8; }
 .cal-day.today .agenda-row { border-color: var(--accent); }

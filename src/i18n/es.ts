@@ -455,6 +455,12 @@ export const es = {
     all: 'Todos',
     cups: 'Copas',
     record: 'Temporada',
+    month: 'Mes',
+    list: 'Lista',
+    season: 'Temporada {n}',
+    homeShort: 'Local',
+    awayShort: 'Visita',
+    free: 'Día libre: no jugás.',
     hint: 'Todos tus partidos de la temporada con horario y resultado. Tocá un partido jugado para ver el detalle (goles, tarjetas, cambios y estadísticas); uno por jugar, la formación del rival. Las próximas rondas de copa aparecen cuando se definen los cruces.',
   },
   pending: {

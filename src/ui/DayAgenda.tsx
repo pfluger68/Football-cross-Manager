@@ -30,6 +30,15 @@ export interface AgendaRow {
   detail?: string;
 }
 
+/** Resultado visto desde tu equipo: "G 1-0" aunque hayas ganado de visitante (antes "0-1" en verde). */
+export function myScore(r: AgendaRow, es: boolean): string | null {
+  if (!r.score || !r.outcome) return null;
+  const [a, b] = r.score.split('-').map((x) => x.trim());
+  const mine = r.home === false ? `${b}-${a}` : `${a}-${b}`;
+  const letter = es ? { W: 'G', D: 'E', L: 'P' }[r.outcome] : r.outcome;
+  return `${letter} ${mine}`;
+}
+
 /** Todos tus partidos de la temporada (liga, copas, selecciones y desafíos programados), por horario. */
 export function agendaRows(g: GameState): AgendaRow[] {
   const club = humanClub(g);
@@ -120,7 +129,7 @@ export function DayAgenda({ selected, onSelect, playId, onPlay }: {
                 {playId === r.id ? (
                   <button className="btn sm primary" onClick={(e) => { e.stopPropagation(); onPlay(); }}>▶ {t('agenda.play')}</button>
                 ) : r.score ? (
-                  <b className={r.outcome === 'W' ? 'good' : r.outcome === 'L' ? 'bad' : ''}>{r.score}</b>
+                  <b className={r.outcome === 'W' ? 'good' : r.outcome === 'L' ? 'bad' : ''}>{myScore(r, g.lang === 'es') ?? r.score}</b>
                 ) : live ? (
                   <b className="bad">🔴 {t('agenda.live')}</b>
                 ) : (
