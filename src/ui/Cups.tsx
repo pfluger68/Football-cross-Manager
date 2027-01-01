@@ -57,6 +57,9 @@ export function CupView({ id }: { id: CupId }) {
   }
   if (!cup) return <div className="card muted small">{t('cups.pending')}</div>;
   const prizes = CUP_PRIZES[id];
+  // la llave se ve desde la primera ronda de eliminación (en la Élite y la Continental, al
+  // terminar los grupos)
+  const hasBracket = id !== 'super' && cup.ties.some((x) => x.stage === 'r32' || x.stage === 'r16');
   const lvl = cup.level;
 
   return (
@@ -111,8 +114,8 @@ export function CupView({ id }: { id: CupId }) {
         </div>
       )}
 
-      {id === 'promo' && <Bracket g={g} cup={cup} />}
-      {id === 'promo' ? (
+      {hasBracket && <Bracket g={g} cup={cup} />}
+      {hasBracket ? (
         <details className="card" style={{ padding: 12 }}>
           <summary className="small" style={{ cursor: 'pointer', fontWeight: 700 }}>📋 {t('cups.allMatches')}</summary>
           <Stages g={g} cup={cup} />

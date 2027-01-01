@@ -494,8 +494,12 @@ export function advance(s: GameState) {
     } else {
       next = cup.stage === 'r32' ? 'r16' : cup.stage === 'r16' ? 'qf' : cup.stage === 'qf' ? 'sf' : 'final';
       const drawn = rng.shuffle([...winners]);
-      // la Copa de Ascenso tiene cuadro fijo (se ve como llave): los ganadores de cada par se cruzan
-      const pool = cup.id === 'promo' ? winners : drawn;
+      // cuadro fijo en todas las copas (se ven como llave, con el camino hasta la final): los
+      // ganadores de cada par se cruzan. En la Élite y la Continental el sorteo es sólo el de
+      // octavos (al terminar los grupos o el repechaje). El sorteo de abajo se hace igual para
+      // no cambiar la secuencia del azar.
+      void drawn;
+      const pool = winners;
       for (let i = 0; i < pool.length; i += 2) addTie(s, cup, next, pool[i], pool[i + 1]);
       if (next === 'final' && cup.id === 'elite') {
         const losers = current.map((t) => (t.winner === t.a ? t.b : t.a));
