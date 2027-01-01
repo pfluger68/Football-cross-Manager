@@ -368,8 +368,8 @@ export function GuideCard() {
             ))}
           </div>
           <div className="row wrap" style={{ marginTop: 12 }}>
-            <button className="btn primary" onClick={startTour}>🧭 {t('tour.again')}</button>
-            <button className="btn accent" onClick={startPractice}>🎓 {t('guide.practice')}</button>
+            <button className="btn" onClick={startTour}>🧭 {t('tour.again')}</button>
+            <button className="btn primary" onClick={startPractice}>🎓 {t('guide.practice')}</button>
             <span className="tiny muted">{t('guide.practiceDesc')}</span>
           </div>
         </>

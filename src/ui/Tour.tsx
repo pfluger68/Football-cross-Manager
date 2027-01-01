@@ -156,9 +156,9 @@ export function Tour() {
         <div className="row wrap" style={{ gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
           {step > 0 && <button className="btn sm ghost" onClick={back}>← {t('tour.back')}</button>}
           {last && (
-            <button className="btn sm accent" onClick={() => { close(); startPractice(); }}>🎓 {t('guide.practice')}</button>
+            <button className="btn sm primary" onClick={() => { close(); startPractice(); }}>🎓 {t('guide.practice')}</button>
           )}
-          <button className="btn sm primary" onClick={next}>{last ? t('tour.done') : `${t('tour.next')} →`}</button>
+          <button className={`btn sm ${last ? 'ghost' : 'primary'}`} onClick={next}>{last ? t('tour.done') : `${t('tour.next')} →`}</button>
         </div>
       </div>
     </div>

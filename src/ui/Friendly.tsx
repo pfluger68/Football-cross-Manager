@@ -99,7 +99,7 @@ export function FriendlyCard() {
       <b className="small">⚔️ {t('friendly.challengeTitle')}</b>
       <div className="tiny muted" style={{ margin: '4px 0 8px' }}>{t('friendly.challengeDesc')}</div>
       <div className="row wrap" style={{ gap: 8 }}>
-        <button className="btn sm accent" onClick={whatsapp}>📲 WhatsApp</button>
+        <button className="btn sm" onClick={whatsapp}>📲 WhatsApp</button>
         <button className="btn sm" onClick={share}>🔗 {t('friendly.copyLink')}</button>
       </div>
       <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '14px 0' }} />
@@ -167,7 +167,7 @@ function FriendsList() {
               {isOn(f.team.uid) && (
                 <button className="btn sm accent" title={t('live.challengeLive')} onClick={() => challengeLive(f.id)}>⚔️ {t('live.live')}</button>
               )}
-              <button className="btn sm primary" title={t('friendly.playChallenge')} onClick={() => startFriendly({ kind: 'challenge', team: f.team }, true)}>⚔️</button>
+              <button className="btn sm" title={t('friendly.playChallenge')} onClick={() => startFriendly({ kind: 'challenge', team: f.team }, true)}>⚔️</button>
               <button
                 className="btn sm ghost"
                 title={t('friends.remove')}

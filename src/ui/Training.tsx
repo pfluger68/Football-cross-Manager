@@ -144,7 +144,7 @@ export function Training() {
         <div className="row between wrap" style={{ marginBottom: 10 }}>
           <div className="col" style={{ gap: 8 }}>
             <div className="row wrap">
-              <button className="btn sm accent" onClick={() => setSelected(new Set(rec))}>⭐ {t('training.recommended', { n: rec.length })}</button>
+              <button className="btn sm" onClick={() => setSelected(new Set(rec))}>⭐ {t('training.recommended', { n: rec.length })}</button>
               <button className="btn sm" onClick={() => setSelected(new Set())}>{t('training.selectNone')}</button>
               <button className="btn sm" onClick={() => setSelected(new Set(squad.filter((p) => p.injuryDays <= 0 && p.condition >= EXHAUSTED).map((p) => p.id)))}>{t('training.selectAll')}</button>
             </div>
