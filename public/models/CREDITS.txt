@@ -1,0 +1,8 @@
+Modelo del jugador: "Universal Base Characters" (versión Standard) de Quaternius — CC0 1.0 (dominio público).
+https://quaternius.com
+
+Animaciones de parado, caminar y correr: esqueleto Mixamo del modelo anterior del juego.
+Gestos (remates, pase, festejo): Carnegie Mellon University Motion Capture Database (mocap.cs.cmu.edu),
+traspasados con scripts/mocap.
+
+El archivo player.glb se arma con: scripts/model/build-player.mjs

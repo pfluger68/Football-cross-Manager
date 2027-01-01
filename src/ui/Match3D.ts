@@ -535,8 +535,9 @@ interface Rig {
 }
 
 /** Uniforme pintado sobre el cuerpo del modelo según la altura de cada parte (pose de referencia). */
-function kitMaterial(kit: Kit, skin: string, joints: boolean, box: THREE.Box3) {
-  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0 });
+function kitMaterial(kit: Kit, skin: string, joints: boolean, box: THREE.Box3, normalMap: THREE.Texture | null = null) {
+  // (el relieve del modelo: músculos, cara, manos)
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0, normalMap });
   const uni = {
     uShirt: { value: new THREE.Color(kit.primary) },
     uTrim: { value: new THREE.Color(kit.secondary) },
@@ -569,7 +570,7 @@ vec3 kitColor(vec3 p) {
   float y = (p.y - uMinY) / uH; float x = (p.x - uCx) / uH; float ax = abs(x);
   kY = y;
   kRegion = 0.0;
-  if (y > 0.835) return uSkin;                     // cuello y cabeza
+  if (y > 0.875 || (y > 0.83 && ax < 0.042)) return uSkin; // cuello y cabeza (la camiseta cubre los hombros)
   if (ax > 0.19 && y > 0.66) return uSkin;         // antebrazos y manos
   if (y > 0.6) {                                   // camiseta (la pelvis del modelo queda en el short)
     kRegion = 1.0;
@@ -586,7 +587,7 @@ vec3 kitColor(vec3 p) {
     if (uPattern == 11 && x + (y - 0.70) * 0.8 > 0.0) c = uTrim;                  // diagonal
     if (uPattern == 12 && mod(floor(x * 24.0) + floor(y * 24.0), 2.0) > 0.5) c = uTrim; // cuadros
     if (ax > 0.155 && y > 0.66) c = uTrim;          // borde de la manga
-    if (y > 0.8 && ax < 0.045) c = uTrim;           // cuello
+    if (y > 0.815 && ax < 0.058) c = uTrim;         // cuello
     // costura del ruedo y de los costados (más oscuras), pliegues suaves de la tela
     if (y < 0.61) c *= 0.86;
     if (abs(ax - 0.075) < 0.004 && y < 0.66) c *= 0.85;
@@ -933,6 +934,8 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
   renderer.domElement.style.display = 'block';
 
   const scene = new THREE.Scene();
+  // (sólo en desarrollo: para las pruebas con cámara de cerca)
+  if (import.meta.env.DEV) Object.assign(window, { __scene: scene, __THREE: THREE });
   scene.background = skyTexture();
   scene.fog = new THREE.Fog('#101a33', 150, 300);
   // reflejos del entorno: camisetas, pelota y carteles con brillo y volumen
@@ -1206,13 +1209,36 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     const model = cloneSkinned(g.scene);
     model.scale.setScalar(1.3 * (height / 180));
     const skin = SKIN[hash(id) % SKIN.length];
+    // modelo con cara, ojos y pelo de verdad (Quaternius) o el maniquí anterior
+    let real = false;
+    model.traverse((o) => {
+      if (o.name.includes('Human_Body')) real = true;
+    });
+    const hairColor = HAIR[hash(id + 'h') % HAIR.length];
+    const hairStyle = hash(id + 'hs') % 4;
     model.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
       if (!m.isSkinnedMesh) return;
-      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
-      m.material = kitMaterial(kit, skin, m.name.includes('Joints'), m.geometry.boundingBox!);
       m.castShadow = true;
       m.frustumCulled = false;
+      if (real && !m.name.includes('Body')) {
+        const src = m.material as THREE.MeshStandardMaterial;
+        m.castShadow = false;
+        if (m.name.includes('Eyes')) return; // los ojos quedan con su textura
+        if (m.name.includes('Hair')) {
+          // (algunos rapados)
+          if (hairStyle === 3) m.visible = false;
+          m.material = new THREE.MeshStandardMaterial({ color: hairColor, normalMap: src.normalMap, roughness: 0.75, alphaMap: null });
+          m.castShadow = true;
+          return;
+        }
+        // cejas y pestañas
+        m.material = new THREE.MeshStandardMaterial({ color: new THREE.Color(hairColor).multiplyScalar(0.7), roughness: 0.9, map: src.map, transparent: !!src.map, alphaTest: 0.3, depthWrite: !src.map });
+        return;
+      }
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      const normal = real ? (m.material as THREE.MeshStandardMaterial).normalMap : null;
+      m.material = kitMaterial(kit, skin, m.name.includes('Joints'), m.geometry.boundingBox!, normal);
     });
     const body = new THREE.Group();
     body.add(model);
@@ -1241,6 +1267,7 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
       b.add(o);
     };
     const head = bone('Head');
+    if (!real) {
     // la cara (de cerca deja de ser un maniquí)
     const face = new THREE.Mesh(
       new THREE.PlaneGeometry(0.15 * meters, 0.15 * meters),
@@ -1250,7 +1277,6 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     // que la cara va del lado -Z y dada vuelta; la superficie está a ~0,137 y ~0,1 sobre el cuello)
     face.rotation.y = Math.PI;
     attach(head, face, [0, 0.095 * meters, -0.141 * meters]);
-    const hairStyle = hash(id + 'hs') % 4;
     if (hairStyle !== 3) {
       const hair = new THREE.Mesh(
         new THREE.SphereGeometry(0.1 * meters, 16, 10, 0, Math.PI * 2, 0, Math.PI * (hairStyle === 2 ? 0.62 : 0.5)),
@@ -1260,13 +1286,15 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
       hair.castShadow = true;
       attach(head, hair, [0, 0.085 * meters, -0.012 * meters]);
     }
+    }
     if (num > 0) {
       const back = new THREE.Mesh(
         new THREE.PlaneGeometry(0.2 * meters, 0.2 * meters),
         new THREE.MeshBasicMaterial({ map: numberTexture(num, kit), transparent: true, depthWrite: false }),
       );
       back.rotation.y = Math.PI;
-      attach(bone('Spine2'), back, [0, 0.02 * meters, -0.125 * meters]);
+      // (en el modelo nuevo la espalda está a ~0,145 del centro: el número va apenas afuera)
+      attach(bone('Spine2'), back, real ? [0, 0.05 * meters, -0.162 * meters] : [0, 0.02 * meters, -0.125 * meters]);
     }
     return {
       root, body, legL: proxy(), legR: proxy(), kneeL: proxy(), kneeR: proxy(), armL: proxy(), armR: proxy(), torso: proxy(),
