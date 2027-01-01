@@ -556,9 +556,9 @@ describe('transmisión del partido', () => {
     expect(r.seconds).toBeLessThanOrEqual(300);
   }, 60_000);
 
-  it('modo Jugadas: sólo las de peligro, mucho más corto', async () => {
+  it('modo Jugadas: sólo las de peligro, a velocidad real (en ~6 minutos y medio)', async () => {
     const r = await watch('hl');
-    expect(r.seconds).toBeLessThanOrEqual(300);
+    expect(r.seconds).toBeLessThanOrEqual(420);
     // entre jugadas, avance rápido (sin cortes)
     expect(r.ff).toBeGreaterThan(20);
     console.log('jugadas', r);

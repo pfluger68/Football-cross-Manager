@@ -27,16 +27,20 @@ const FIXED: Record<2 | 4 | 8, number> = { 2: 5, 4: 10, 8: 22 };
 export const TV_BUDGET_MS = 265_000;
 const HARD_CAP_MS = 290_000;
 /** Modo Jugadas: segundos previos (en cuadros) y velocidad. */
-const PRE = 5;
+const PRE = 4;
 const POST = 2;
-/** jugadas: ~1,8 veces la velocidad real (se entiende la jugada) */
-const HL_FPS = 0.9;
+/**
+ * jugadas: a velocidad real (cada cuadro son 2 segundos de juego). Antes iban a 1,8 veces la
+ * velocidad real y se veía todo atropellado: pases, carreras y la pelota a destiempo.
+ */
+const HL_FPS = 0.52;
 /** entre jugadas: avance rápido (sin cortes) */
 const FF_FPS = 32;
-/** presupuesto del modo Jugadas para los 90 minutos */
-const HL_BUDGET_MS = 250_000;
-const REPLAY_FRAMES = 6;
-const REPLAY_FPS = 1.6;
+/** presupuesto del modo Jugadas para los 90 minutos (las jugadas a velocidad real llevan más) */
+const HL_BUDGET_MS = 340_000;
+const REPLAY_FRAMES = 5;
+/** repetición del gol: a velocidad real (antes 3 veces más rápida) */
+const REPLAY_FPS = 0.55;
 const BANNER_MS = 1500;
 
 const CHANCE: MatchEventType[] = ['goal', 'penaltyGoal', 'penaltyMiss', 'save', 'miss', 'blocked', 'bigChanceMiss', 'woodwork'];
@@ -633,7 +637,8 @@ export class Broadcast {
     const f = this.current();
     const expected = (f.tick / this.sim.endTick) * (HL_BUDGET_MS + (this.sim.extra ? EXTRA_BUDGET_MS : 0));
     const late = this.elapsed - expected;
-    const playFps = late > 40_000 ? 2.2 : late > 15_000 ? 1.4 : HL_FPS;
+    // (apenas: apurar las jugadas es justo lo que las hace ver a destiempo)
+    const playFps = late > 45_000 ? 0.8 : late > 20_000 ? 0.66 : HL_FPS;
     const target = playing ? playFps : FF_FPS;
     // frena rápido (llega a tiempo a la jugada) y acelera de a poco
     const k = target < this.rate ? 7 : 1.6;
