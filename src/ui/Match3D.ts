@@ -672,7 +672,7 @@ const UPPER = new Set(['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulde
 const gq = new THREE.Quaternion();
 const gq2 = new THREE.Quaternion();
 /** Pone al jugador en la pose del gesto en ese segundo, mezclado (w) con lo que ya estaba haciendo. */
-function applyGesture(rg: Rig, g: Gesture, time: number, w: number) {
+function applyGesture(rg: Rig, g: Gesture, time: number, w: number, neckW = 1) {
   if (w <= 0) return;
   const fp = Math.max(0, Math.min(g.dur, time)) * g.fps;
   for (const [name, v] of Object.entries(g.bones)) {
@@ -685,7 +685,7 @@ function applyGesture(rg: Rig, g: Gesture, time: number, w: number) {
     gq.fromArray(v, i0 * 4);
     gq2.fromArray(v, i1 * 4);
     gq.slerp(gq2, fp - i0);
-    b.quaternion.slerp(gq, w);
+    b.quaternion.slerp(gq, name === 'Neck' || name === 'Head' ? w * neckW : w);
   }
   const hips = rg.named.Hips;
   if (g.hips && !g.upper && hips) {
@@ -895,7 +895,8 @@ function animateRig(f: Figure, rg: Rig, touch: Touch | null, side: 1 | -1, dt: n
     rg.cel = (rg.cel ?? 0) + dt;
     const g = gs.celebrate;
     const cyc = rg.cel % (2 * g.dur);
-    applyGesture(rg, g, cyc > g.dur ? 2 * g.dur - cyc : cyc, clamp01(rg.cel / 0.3));
+    // (cuello y cabeza apenas: la captura los tira muy atrás y con el modelo nuevo parecía quebrado)
+    applyGesture(rg, g, cyc > g.dur ? 2 * g.dur - cyc : cyc, clamp01(rg.cel / 0.3), 0.3);
     return;
   }
   animateTouch(f, touch, side, reach);
@@ -1594,8 +1595,9 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
           let rel = toBall - fig.heading;
           while (rel > Math.PI) rel -= Math.PI * 2;
           while (rel < -Math.PI) rel += Math.PI * 2;
-          fig.look = mix(fig.look ?? 0, THREE.MathUtils.clamp(rel, -1, 1), Math.min(1, dt * 4));
-          fig.rig.bones.neck.rotateY(fig.look * 0.8);
+          // (mientras hace un gesto con la pelota o festeja, la cabeza va con el cuerpo)
+          fig.look = mix(fig.look ?? 0, touch ? 0 : THREE.MathUtils.clamp(rel, -1, 1), Math.min(1, dt * 4));
+          fig.rig.bones.neck.rotateY(fig.look * 0.6);
         } else {
           const run = Math.min(1, speed / 6);
           fig.phase += dt * (3 + run * 9);

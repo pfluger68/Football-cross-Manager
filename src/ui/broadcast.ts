@@ -70,8 +70,8 @@ const SHOT_SPEED = 32;
 const PASS_SPEED = 26;
 /** hasta dónde llega el arquero estirándose (metros, como en la animación 3D) */
 export const KEEPER_REACH = 1.5;
-/** parte final del cuadro anterior a una patada en la que el jugador ya la está armando */
-const WINDUP = 0.6;
+/** avance del gesto de la patada (0-1) en el que la pelota sale del pie (igual que en el 3D) */
+const KICK_HIT_P = 0.3 + 0.7 * KICK_AT;
 
 /** Pases y remates: alguien le pega a la pelota. */
 const KICKS = new Set(['pass', 'long', 'through', 'cross', 'clear']);
@@ -155,6 +155,19 @@ interface Flight {
   k: number;
   j: number;
   arc: number;
+  /** momento (en cuadros, absoluto) en que la pelota sale del pie: el que patea la guarda hasta ahí */
+  t0: number;
+}
+
+/** metros extra de recorrido por la altura (una pelota alta tarda más) */
+const fl0Arc = (arc: number) => arc * 1.5;
+/** Segundos de juego por cuadro (un tick del motor). */
+const TICK_SEC = 2;
+/** Velocidad de la pelota (m/s) según el toque: así un pase corto no queda flotando 3 segundos. */
+function ballSpeed(kind: Frame['kickKind'], dist: number): number {
+  if (kind === 'shot') return 30;
+  if (kind === 'header') return 15;
+  return Math.min(22, 11 + dist * 0.22);
 }
 
 /** Una acción con la pelota que se está mostrando (para animar al jugador). */
@@ -364,6 +377,26 @@ export class Broadcast {
         const k = (d - KEEPER_REACH) / d;
         sf.pos = new Map(from.pos);
         sf.pos.set(keeper, [kp[0] + (dx * k) / 105, kp[1] + (dy * k) / 68]);
+      }
+    }
+    // remate bloqueado: el defensor más cercano se cruza y la pelota le pega a él
+    if (shot.type === 'blocked') {
+      let best: SimPlayer | null = null;
+      let bd = Infinity;
+      for (const [sp, p] of from.pos) {
+        if (sp.side === shot.side || sp === keeper) continue;
+        const d = Math.hypot((p[0] - end[0]) * 105, (p[1] - end[1]) * 68);
+        if (d < bd) {
+          bd = d;
+          best = sp;
+        }
+      }
+      if (best) {
+        sf.pos = new Map(sf.pos);
+        sf.pos.set(best, [end[0], end[1]]);
+        from.recvBy = best;
+        from.recvKind = 'intercept';
+        from.recvFrom = origin;
       }
     }
     this.frames.push(sf);
@@ -695,7 +728,7 @@ export class Broadcast {
     const to = this.landing(fj);
     const dist = Math.hypot((to[0] - from[0]) * 105, (to[1] - from[1]) * 68, to[2] - (fk.kickKind === 'header' ? fk.ball[2] : 0));
     const speed = fk.kickKind === 'shot' ? SHOT_SPEED : PASS_SPEED;
-    return Math.max(0.35, (speed * (fl.j - fl.k - KICK_AT)) / Math.max(1, dist));
+    return Math.max(0.35, (speed * (fl.j - fl.t0)) / Math.max(1, dist));
   }
 
   /** Dónde termina un vuelo: en el pie del que la recibe (si alguien se la queda) o donde cae. */
@@ -725,7 +758,7 @@ export class Broadcast {
     if (j < 0) {
       // todavía no se simuló la llegada: por ahora hasta el cuadro siguiente
       if (k + 1 > this.last || this.frames[k + 1].cut) return null;
-      return { k, j: k + 1, arc: fk.arc ?? 0 };
+      return { k, j: k + 1, arc: fk.arc ?? 0, t0: k + KICK_AT };
     }
     // altura: la que se pidió, o la que muestran los cuadros intermedios
     let arc = fk.arc ?? 0;
@@ -737,7 +770,14 @@ export class Broadcast {
         arc = Math.max(arc, (this.frames[i].ball[2] - lin) / Math.max(0.25, 4 * u * (1 - u)));
       }
     }
-    const fl = { k, j, arc };
+    // sale del pie lo más tarde posible para llegar a tiempo a velocidad real (mientras, la lleva él)
+    const fj = this.frames[j];
+    const from = fk.kickKind === 'header' ? fk.ball : fk.pos.get(fk.kickBy!) ?? fk.ball;
+    const to = this.landing(fj);
+    const dist = Math.hypot((to[0] - from[0]) * 105, (to[1] - from[1]) * 68);
+    const travel = (dist + fl0Arc(arc)) / (ballSpeed(fk.kickKind, dist) * TICK_SEC);
+    const t0 = Math.max(k + KICK_AT, j - travel);
+    const fl = { k, j, arc, t0 };
     this.flights.set(k, fl);
     return fl;
   }
@@ -857,7 +897,7 @@ export class Broadcast {
       // al arco o a donde caiga, a velocidad pareja
       const fk = fr[fl.k];
       const fj = fr[fl.j];
-      const t0 = fl.k + KICK_AT;
+      const t0 = fl.t0;
       const kicker = fk.kickBy!;
       const header = fk.kickKind === 'header';
       let from: [number, number] = [fk.ball[0], fk.ball[1]];
@@ -865,8 +905,10 @@ export class Broadcast {
       if (foot && fk.kickTo) {
         const dx = (fk.kickTo[0] - foot[0]) * 105;
         const dy = (fk.kickTo[1] - foot[1]) * 68;
-        const d = Math.hypot(dx, dy) || 1;
-        from = [foot[0] + (dx / d) * (FOOT_AHEAD / 105), foot[1] + (dy / d) * (FOOT_AHEAD / 68)];
+        // (se adelanta de a poco hasta el golpe: sin saltos)
+        const ramp = Math.min(1, Math.max(0, (Math.min(h, t0) - fl.k) / Math.max(0.05, t0 - fl.k)));
+        const d = (Math.hypot(dx, dy) || 1) / ramp;
+        from = ramp > 0 ? [foot[0] + (dx / d) * (FOOT_AHEAD / 105), foot[1] + (dy / d) * (FOOT_AHEAD / 68)] : [foot[0], foot[1]];
       }
       const h0 = header ? fk.ball[2] : 0;
       if (h < t0) {
@@ -885,7 +927,10 @@ export class Broadcast {
       holder = f1.holder;
     } else {
       // pelota suelta (rebote, quite): curva suave entre los cuadros...
-      const c = (k: 0 | 1) => cr(f0.ball[k], f1.ball[k], f2.ball[k], f3.ball[k], t);
+      // (justo después de un choque, un remate o una pelota que cae: sale rápido y va frenando)
+      const hit = f1.land || f1.shot || f1.saveBy;
+      const eo = 1 - (1 - t) * (1 - t);
+      const c = (k: 0 | 1) => (hit ? f1.ball[k] + (f2.ball[k] - f1.ball[k]) * eo : cr(f0.ball[k], f1.ball[k], f2.ball[k], f3.ball[k], t));
       ball = [c(0), c(1), Math.max(0, f1.ball[2] + (f2.ball[2] - f1.ball[2]) * t)];
       // ...que sale del pie del que la tenía y termina en el pie del que se la queda
       const w = t * t * (3 - 2 * t);
@@ -900,15 +945,32 @@ export class Broadcast {
     }
     // cuánto falta (en segundos reales) para que la pelota salga del pie, con el freno de las patadas
     const fpsAt = (i: number) => Math.max(0.05, this.capOn ? Math.min(this.baseFps, this.kickCap(i)) : this.baseFps);
+    // vuelo en curso y el que viene (el gesto de la patada arranca antes de que salga la pelota)
+    const flNext = fr[i1 + 1]?.kickBy ? this.flight(i1 + 1) : null;
+    const kickTouch = (f: Flight | null, sp: SimPlayer): Touch | null => {
+      if (!f) return null;
+      const fk = fr[f.k];
+      if (fk.kickBy !== sp || !fk.kickTo) return null;
+      // gesto: arma (p 0 → 0,52), le pega en p = HIT_P justo cuando sale la pelota, y acompaña
+      const p = KICK_HIT_P + (h - f.t0) * 0.7;
+      if (p < 0 || p > 1) return null;
+      return { kind: fk.kickKind ?? 'pass', p, to: fk.kickTo, hitIn: Math.max(0, f.t0 - h) / fpsAt(i1) };
+    };
     const touch = (sp: SimPlayer): Touch | null => {
-      // el gesto arranca al final del cuadro anterior (perfilarse y armar) y sigue en este (golpe y acompañar)
-      if (f1.kickBy === sp && f1.kickTo) return { kind: f1.kickKind ?? 'pass', p: 0.3 + t * 0.7, to: f1.kickTo, hitIn: Math.max(0, KICK_AT - t) / fpsAt(i1) };
-      if (f2.kickBy === sp && f2.kickTo && t > WINDUP) return { kind: f2.kickKind ?? 'pass', p: ((t - WINDUP) / (1 - WINDUP)) * 0.3, to: f2.kickTo, hitIn: (1 - t) / fpsAt(i1) + KICK_AT / fpsAt(i1 + 1) };
-      if (f2.saveBy === sp) return { kind: 'save', p: t, to: [f2.ball[0], f2.ball[1]] };
+      const kt = kickTouch(fl, sp) ?? kickTouch(flNext, sp);
+      if (kt) return kt;
+      // el arquero se tira cuando sale el remate y llega a la pelota justo cuando ella llega
+      if (fl && fr[fl.j].saveBy === sp) {
+        const u = Math.max(0, Math.min(1, (h - fl.t0) / Math.max(0.05, fl.j - fl.t0)));
+        return { kind: 'save', p: 0.3 + 0.62 * u, to: [fr[fl.j].ball[0], fr[fl.j].ball[1]] };
+      }
       // festejo del goleador
       if (!this.replay && (f1.celebrate === sp || f2.celebrate === sp)) return { kind: 'celebrate', p: f1.celebrate === sp ? t : 0, to: [f2.ball[0], f2.ball[1]] };
-      // el que recibe se perfila hacia la pelota y la para (o la corta)
-      if (f1.recvBy === sp && f1.recvKind && f1.recvFrom) return { kind: f1.recvKind, p: t, to: f1.recvFrom };
+      // el que recibe se perfila hacia la pelota y la para (o la corta, o la bloquea)
+      if (f1.recvBy === sp && f1.recvKind && f1.recvFrom) {
+        const start = fl ? Math.max(i1, fl.t0) : i1;
+        return { kind: f1.recvKind, p: Math.max(0, (h - start) / Math.max(0.05, i1 + 1 - start)), to: f1.recvFrom };
+      }
       if (f1.saveBy === sp && t < 0.5) return { kind: 'save', p: 1, to: [f1.ball[0], f1.ball[1]] };
       return null;
     };
