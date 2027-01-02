@@ -749,6 +749,19 @@ function loadPlayerModel() {
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+/** Acerca `cur` a `to` con un resorte amortiguado (como SmoothDamp): sin tirones ni rebotes. */
+function smoothDamp(cur: THREE.Vector3, vel: THREE.Vector3, to: THREE.Vector3, time: number, dt: number) {
+  if (dt <= 0) return;
+  const w = 2 / time;
+  const x = w * dt;
+  const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  for (const k of ['x', 'y', 'z'] as const) {
+    const ch = cur[k] - to[k];
+    const tmp = (vel[k] + w * ch) * dt;
+    vel[k] = (vel[k] - w * tmp) * e;
+    cur[k] = to[k] + (ch + tmp) * e;
+  }
+}
 /** suavizado (arranca y termina despacio) */
 const ease = (v: number) => {
   const x = clamp01(v);
@@ -1503,6 +1516,14 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
 
   const camTarget = new THREE.Vector3(0, 0, 0);
   const camPos = new THREE.Vector3(0, 30, -70);
+  const camPosVel = new THREE.Vector3();
+  const camTgtVel = new THREE.Vector3();
+  const camBall = new THREE.Vector3();
+  const camBallVel = new THREE.Vector3();
+  let camShot: 'main' | 'box' = 'main';
+  let camBoxSide = 1;
+  let camSince = 0;
+  let camFov = 40;
   let last = performance.now();
   let lastCut = -1;
 
@@ -1718,45 +1739,86 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
     crowdGroups.forEach((g, i) => (g.position.y = party * Math.abs(Math.sin(tt * 9 + i)) * 0.35));
     moveReferee(bx, bz, dt);
 
-    // cámara de TV: de costado, siguiendo la pelota; más cerca en las jugadas y más lejos en el avance rápido.
-    // En la repetición: detrás del arco (delante de la tribuna), mirando la jugada.
+    // ---- cámara de TV (como un director de transmisión) ----
+    // - principal: fija arriba en la tribuna, a la altura de la mitad; gira y hace zoom siguiendo la
+    //   jugada con suavidad y un poco por delante de la pelota (no copia cada tirón);
+    // - en el último tercio, corte a la cámara del área (más baja y cerca); al salir, vuelve;
+    // - festejo: primer plano del goleador; repeticiones: detrás del arco o a ras del piso, del otro lado.
     const near = 1 - Math.min(1, view.ff * 1.5);
-    // jugada: plano cerrado que sigue a la pelota; avance rápido: plano general de costado
-    // cerca de un banderín (córner, centro desde el fondo) la cámara encuadra el área, no la esquina
-    const cornerZone = Math.abs(bx) > PW / 2 - 16 && Math.abs(bz) > 16;
-    const fz = cornerZone ? bz * 0.3 : bz;
-    const tvPos = (fx: number) => {
-      const far = new THREE.Vector3(fx * 0.9, 20, -PH / 2 - 22 + Math.abs(fz) * 0.1);
-      const close = cornerZone
-        ? new THREE.Vector3(fx - Math.sign(fx) * 14, 15, -PH / 2 - 4)
-        : new THREE.Vector3(fx * 0.95, 10.5, Math.max(-PH / 2 - 8, fz - 24));
-      return far.lerp(close, near);
-    };
-    const tvTarget = (fx: number) => new THREE.Vector3(cornerZone ? fx + Math.sign(fx) * 4 : fx, 0.6 * near, fz * (0.45 + near * 0.55));
-    const goalX = bx >= 0 ? PW / 2 : -PW / 2;
-    const sgn = Math.sign(goalX) || 1;
-    const rpPos = new THREE.Vector3(goalX + sgn * 4, 6.5, bz * 0.35);
-    const rpTarget = new THREE.Vector3(bx - sgn * 9, 1, bz * 0.8);
-    const fx = cornerZone ? Math.sign(bx) * (PW / 2 - 12) : THREE.MathUtils.clamp(bx, -40, 40);
+    // hacia dónde va la pelota (para anticipar) y hacia qué arco ataca el que la tiene
+    if (dt > 0) {
+      const vx = (bx - camBall.x) / dt;
+      const vz = (bz - camBall.z) / dt;
+      if (Math.hypot(vx, vz) < 60) camBallVel.lerp(new THREE.Vector3(vx, 0, vz), Math.min(1, dt * 3));
+    }
+    camBall.set(bx, 0, bz);
+    const lead = camBallVel.clone().multiplyScalar(0.45 * near);
+    if (lead.length() > 9) lead.setLength(9);
+    const aim = new THREE.Vector3(THREE.MathUtils.clamp(bx + lead.x, -PW / 2 + 6, PW / 2 - 6), 0.5, THREE.MathUtils.clamp(bz + lead.z, -PH / 2 + 4, PH / 2 - 4));
+    // cámara del área: entra a 30 m del arco y sale a 38 (sin parpadeos: al menos 2,5 s en cada una)
+    const fromGoal = PW / 2 - Math.abs(aim.x);
+    const wantBox = near > 0.6 && !view.replay && (camShot === 'box' ? fromGoal < 38 && Math.sign(aim.x) === camBoxSide : fromGoal < 30);
+    let cutNow = false;
+    if ((wantBox ? 'box' : 'main') !== camShot && now - camSince > 2500) {
+      camShot = wantBox ? 'box' : 'main';
+      camBoxSide = Math.sign(aim.x) || 1;
+      camSince = now;
+      cutNow = true;
+    }
+    let goalPos: THREE.Vector3;
+    let hfov: number;
+    // el zoom encuadra siempre el mismo ancho de cancha, esté cerca o lejos la pelota
+    const frame = (pos: THREE.Vector3, width: number) => THREE.MathUtils.radToDeg(2 * Math.atan(width / 2 / Math.max(8, pos.distanceTo(aim))));
+    if (camShot === 'box') {
+      goalPos = new THREE.Vector3(camBoxSide * (PW / 2 - 18), 13, -PH / 2 - 16);
+      hfov = frame(goalPos, 30);
+    } else {
+      // (se corre un poco sobre su riel para no ver la cancha tan de costado en los extremos)
+      goalPos = new THREE.Vector3(aim.x * 0.3, 19 + 6 * (1 - near), -PH / 2 - 28);
+      hfov = frame(goalPos, 34 + 36 * (1 - near));
+    }
     // festejo del gol: primer plano del goleador (la cámara se pone del lado de la cancha)
     const cel = view.celebrating && !view.replay ? figures.get(view.celebrating) : undefined;
+    const goalX = bx >= 0 ? PW / 2 : -PW / 2;
+    const sgn = Math.sign(goalX) || 1;
+    // repeticiones: una detrás del arco y la siguiente a ras del piso desde la otra tribuna
+    const rpLow = view.cut % 2 === 1;
+    const rpPos = rpLow ? new THREE.Vector3(bx - sgn * 12, 2.2, PH / 2 + 5) : new THREE.Vector3(goalX + sgn * 4, 6.5, bz * 0.35);
+    const rpTarget = rpLow ? new THREE.Vector3(bx, 1, bz) : new THREE.Vector3(bx - sgn * 9, 1, bz * 0.8);
+    // en los planos cercanos (festejo, repetición) no van los carteles con los nombres
+    const bare = !!cel || view.replay;
+    for (const [sp, f] of figures) if (f.label) f.label.visible = !bare && sp !== holderFor;
+    if (holderLabel) holderLabel.visible = !bare;
     if (cel) {
       const P = cel.root.position;
       const toC = new THREE.Vector3(-P.x, 0, -P.z).normalize();
       camPos.lerp(new THREE.Vector3(P.x + toC.x * 7, 2.6, P.z + toC.z * 7), Math.min(1, dt * 2.5));
       camTarget.lerp(new THREE.Vector3(P.x, 1.4, P.z), Math.min(1, dt * 4));
+      hfov = 40;
     } else if (view.replay) {
       camPos.lerp(rpPos, Math.min(1, dt * 2));
-      camTarget.lerp(rpTarget, Math.min(1, dt * 3));
+      camTarget.lerp(rpTarget, Math.min(1, dt * 3.5));
+      hfov = rpLow ? 38 : 46;
     } else {
-      camPos.lerp(tvPos(fx), Math.min(1, dt * 1.6));
-      camTarget.lerp(tvTarget(fx), Math.min(1, dt * 2.2));
+      // movimiento suave (resorte amortiguado): arranca y frena de a poco, como un camarógrafo
+      smoothDamp(camPos, camPosVel, goalPos, 0.9, dt);
+      smoothDamp(camTarget, camTgtVel, aim, near > 0.5 ? 0.38 : 0.6, dt);
     }
-    // corte de cámara (comienzo o fin de una repetición): sin "vuelo" por la cancha
-    if (view.cut !== lastCut) {
+    // corte de cámara (cambio de plano, repetición): sin "vuelo" por la cancha
+    if (view.cut !== lastCut || cutNow) {
       lastCut = view.cut;
-      camPos.copy(view.replay ? rpPos : tvPos(fx));
-      camTarget.copy(view.replay ? rpTarget : tvTarget(fx));
+      camPos.copy(view.replay ? rpPos : goalPos);
+      camTarget.copy(view.replay ? rpTarget : aim);
+      camPosVel.set(0, 0, 0);
+      camTgtVel.set(0, 0, 0);
+      camFov = hfov;
+    }
+    // zoom: ángulo horizontal pedido, convertido al vertical según el formato de la pantalla
+    camFov += (hfov - camFov) * Math.min(1, dt * 2.2);
+    const vfov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camFov) / 2) / Math.max(0.5, camera.aspect)));
+    if (Math.abs(camera.fov - vfov) > 0.01) {
+      camera.fov = Math.min(75, vfov);
+      camera.updateProjectionMatrix();
     }
     camera.position.copy(camPos);
     camera.lookAt(camTarget);
