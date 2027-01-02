@@ -764,7 +764,7 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
  *  - cabezazo: salto, brazos arriba, el cuerpo se arquea y golpea con la frente;
  *  - atajada: el arquero se estira en el aire hacia el lado de la pelota.
  */
-function animateTouch(f: Figure, t: Touch, side: 1 | -1) {
+function animateTouch(f: Figure, t: Touch, side: 1 | -1, reach = KEEPER_REACH) {
   const p = clamp01(t.p);
   if (t.kind === 'pass' || t.kind === 'shot') {
     const k = t.kind === 'shot' ? 1 : 0.72;
@@ -846,7 +846,7 @@ function animateTouch(f: Figure, t: Touch, side: 1 | -1) {
     // (la pelota sale a 0,32 del cuadro y llega al final: la estirada termina justo ahí)
     const dive = ease((p - 0.3) / 0.62);
     f.body.rotation.z = -side * dive * 1.4;
-    f.body.position.x = side * dive * KEEPER_REACH;
+    f.body.position.x = side * dive * reach;
     f.body.position.y = Math.sin(dive * Math.PI * 0.55) * 0.75;
     f.armL.rotation.x = -2.9 * dive;
     f.armR.rotation.x = -2.9 * dive;
@@ -862,7 +862,7 @@ function animateTouch(f: Figure, t: Touch, side: 1 | -1) {
  * Jugador con esqueleto: mezcla las animaciones reales (parado, caminar, correr) según la velocidad
  * con la que se lo ve moverse, y encima suma los gestos con la pelota (pase, remate, cabezazo...).
  */
-function animateRig(f: Figure, rg: Rig, touch: Touch | null, side: 1 | -1, dt: number, fps = 4) {
+function animateRig(f: Figure, rg: Rig, touch: Touch | null, side: 1 | -1, dt: number, fps = 4, reach = KEEPER_REACH) {
   const p = f.root.position;
   if (rg.lx !== undefined && rg.lz !== undefined && dt > 0) {
     const v = Math.hypot(p.x - rg.lx, p.z - rg.lz) / dt;
@@ -898,7 +898,7 @@ function animateRig(f: Figure, rg: Rig, touch: Touch | null, side: 1 | -1, dt: n
     applyGesture(rg, g, cyc > g.dur ? 2 * g.dur - cyc : cyc, clamp01(rg.cel / 0.3));
     return;
   }
-  animateTouch(f, touch, side);
+  animateTouch(f, touch, side, reach);
   const b = rg.bones;
   b.upL.rotateX(f.legL.rotation.x);
   b.upR.rotateX(f.legR.rotation.x);
@@ -1545,8 +1545,21 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
         const speed = Math.hypot(dx, dz); // metros por tick (2 s)
         const touch = view.touch(sp);
         let want = fig.heading;
-        // al pegarle a la pelota (o atajar) mira hacia donde va
-        if (touch && touch.kind !== 'save' && touch.kind !== 'celebrate') want = Math.atan2(wx(touch.to[0]) - wx(at[0]), wz(touch.to[1]) - wz(at[1]));
+        // atajada: se para de modo que la pelota le quede justo a un costado (mirando a la cancha)
+        // y se estira hasta ella (antes se tiraba de costado respecto de su carrera: lejos de la pelota)
+        let reach = KEEPER_REACH;
+        let saveSide: 1 | -1 | 0 = 0;
+        if (touch?.kind === 'save') {
+          const vx = wx(touch.to[0]) - fig.root.position.x;
+          const vz = wz(touch.to[1]) - fig.root.position.z;
+          reach = Math.min(KEEPER_REACH, Math.hypot(vx, vz));
+          const toBall = Math.atan2(vx, vz);
+          // de los dos lados posibles, el que lo deja mirando hacia la cancha
+          const field = Math.atan2(-Math.sign(wx(at[0])) || 1, 0);
+          const off = (a: number) => Math.abs(Math.atan2(Math.sin(a - field), Math.cos(a - field)));
+          saveSide = off(toBall - Math.PI / 2) <= off(toBall + Math.PI / 2) ? 1 : -1;
+          if (reach > 0.2) want = toBall - (saveSide * Math.PI) / 2;
+        } else if (touch && touch.kind !== 'celebrate') want = Math.atan2(wx(touch.to[0]) - wx(at[0]), wz(touch.to[1]) - wz(at[1]));
         else if (speed > 0.4) want = Math.atan2(dx, dz);
         else {
           const bxd = wx(view.ball[0]) - fig.root.position.x;
@@ -1556,17 +1569,18 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
         let d = want - fig.heading;
         while (d > Math.PI) d -= Math.PI * 2;
         while (d < -Math.PI) d += Math.PI * 2;
-        fig.heading += d * Math.min(1, dt * (touch ? 14 : 6));
+        fig.heading += saveSide ? d : d * Math.min(1, dt * (touch ? 14 : 6));
         fig.root.rotation.y = fig.heading;
         // el arquero se tira hacia el lado de la pelota (mirando al que remata)
         const side: 1 | -1 = (() => {
           if (!touch) return 1;
+          if (saveSide) return saveSide;
           const vx = wx(touch.to[0]) - fig.root.position.x;
           const vz = wz(touch.to[1]) - fig.root.position.z;
           return vx * Math.cos(fig.heading) - vz * Math.sin(fig.heading) >= 0 ? 1 : -1;
         })();
         if (fig.rig) {
-          animateRig(fig, fig.rig, touch, side, dt, playFps);
+          animateRig(fig, fig.rig, touch, side, dt, playFps, reach);
           if (!touch) {
             // se inclina hacia adentro en las curvas (como un jugador de verdad al correr)
             const turn = dt > 0 ? (d * Math.min(1, dt * 6)) / dt : 0;
@@ -1601,7 +1615,7 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
           fig.torso.rotation.y = Math.sin(fig.phase) * 0.16 * run;
           fig.body.rotation.set(0, 0, 0);
           fig.body.position.set(0, Math.abs(Math.sin(fig.phase)) * 0.08 * run, 0);
-          if (touch) animateTouch(fig, touch, side);
+          if (touch) animateTouch(fig, touch, side, reach);
         }
         // la transmisión ya soltó la pelota pero el pie todavía no le pegó: espera en su pie
         if (touch && (touch.kind === 'pass' || touch.kind === 'shot') && touch.p >= HIT_P && !struck(fig.rig)) {
