@@ -524,6 +524,8 @@ interface Rig {
   named: Record<string, THREE.Object3D>;
   /** usa la otra variante de remate */
   alt: boolean;
+  /** zurdo (sólo visual: qué pierna usa en los gestos) */
+  left: boolean;
   /** tiempo festejando */
   cel?: number;
   /** patada en curso (se anima a velocidad real, con el golpe en el momento en que sale la pelota) */
@@ -712,7 +714,14 @@ function kickGesture(rg: Rig, touch: Touch | null, fps: number): boolean {
   const now = performance.now();
   if (gs && touch && (touch.kind === 'pass' || touch.kind === 'shot')) {
     const key = `${touch.kind}:${touch.to[0].toFixed(3)},${touch.to[1].toFixed(3)}`;
-    const clip = touch.kind === 'shot' ? (rg.alt ? gs.shot2 ?? gs.shot : gs.shot) : gs.pass;
+    // el gesto según el toque: pase corto, pelotazo/centro o uno de los remates (cada remate elige
+    // uno distinto, fijo durante el gesto); los zurdos, los mismos en espejo
+    let clip: Gesture | undefined;
+    if (touch.kind === 'shot') {
+      const opts = (rg.left ? [gs.shotL, gs.shot3L] : [gs.shot, gs.shot2, gs.shot3, gs.shot4]).filter((x): x is Gesture => !!x);
+      clip = opts.length ? opts[hash(key) % opts.length] : gs.shot;
+    } else if (touch.long) clip = (rg.left ? gs.longL : gs.long) ?? gs.long ?? gs.pass;
+    else clip = (rg.left ? gs.passL : gs.pass) ?? gs.pass;
     if (clip) {
       // cuadros que faltan para la salida: el gesto empieza al final del cuadro anterior (p 0 → 0,3)
       // y sigue en el de la patada (p 0,3 → 1), donde la pelota sale en HIT_P
@@ -1323,6 +1332,7 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
           return m;
         })(),
         alt: hash(id + 'k') % 2 === 0,
+        left: hash(id + 'f') % 4 === 0,
         bones: { upL: bone('LeftUpLeg'), upR: bone('RightUpLeg'), legL: bone('LeftLeg'), legR: bone('RightLeg'), spine: bone('Spine1'), armL: bone('LeftArm'), armR: bone('RightArm'), neck: bone('Neck') },
       },
     };

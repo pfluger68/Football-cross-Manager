@@ -179,6 +179,8 @@ export interface Touch {
   to: [number, number];
   /** pase o remate: segundos reales que faltan para que la pelota salga del pie (al ritmo actual) */
   hitIn?: number;
+  /** pase largo (pelotazo, centro, despeje): patada completa en vez del pase corto */
+  long?: boolean;
 }
 
 /** Lo que necesita un dibujante (2D o 3D) para mostrar un instante. */
@@ -1015,7 +1017,9 @@ export class Broadcast {
       // gesto: arma (p 0 → 0,52), le pega en p = HIT_P justo cuando sale la pelota, y acompaña
       const p = KICK_HIT_P + (h - f.t0) * 0.7;
       if (p < 0 || p > 1) return null;
-      return { kind: fk.kickKind ?? 'pass', p, to: fk.kickTo, hitIn: Math.max(0, f.t0 - h) / fpsAt(i1) };
+      const kp = fk.pos.get(sp) ?? fk.ball;
+      const long = f.arc >= 3 || Math.hypot((fk.kickTo[0] - kp[0]) * 105, (fk.kickTo[1] - kp[1]) * 68) > 28;
+      return { kind: fk.kickKind ?? 'pass', p, to: fk.kickTo, hitIn: Math.max(0, f.t0 - h) / fpsAt(i1), long };
     };
     const touch = (sp: SimPlayer): Touch | null => {
       const kt = kickTouch(fl, sp) ?? kickTouch(flNext, sp);

@@ -13,6 +13,9 @@ const SP = path.dirname(__filename);
     const file = rel.startsWith('bvh/') ? path.join(process.env.CMU_BVH ?? path.join(SP, 'cmu-data'), rel.slice(4)) : path.join(SP, rel);
     r.fulfill({ body: fs.readFileSync(file), contentType: file.endsWith('.js') ? 'text/javascript' : 'text/plain' });
   });
+  // RT_MODEL: traspasar sobre otro modelo (el actual no tiene las puntas de los huesos que se usan
+  // de referencia; los gestos se arman sobre el modelo anterior, con el mismo esqueleto Mixamo)
+  if (process.env.RT_MODEL) await p.route('**/models/player.glb', (r) => r.fulfill({ body: fs.readFileSync(process.env.RT_MODEL), contentType: 'model/gltf-binary' }));
   await p.goto('http://127.0.0.1:5173/');
   const code = fs.readFileSync(process.argv[2], 'utf8');
   const out = await p.evaluate(async (code) => {
