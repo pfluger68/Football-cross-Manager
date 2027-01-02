@@ -344,6 +344,28 @@ export class MatchSim {
     return abs(side, this.ballX, this.ballY);
   }
 
+  /** Línea del offside para el que ataca (en sus coordenadas): el anteúltimo rival, la pelota o la mitad. */
+  private offsideLine(side: 0 | 1): number {
+    const xs = this.onPitch((1 - side) as 0 | 1).map((s) => 1 - this.relX(s)).sort((a, b) => b - a);
+    return Math.max(0.5, xs[1] ?? 0.5, this.ballRel(side)[0]);
+  }
+
+  /**
+   * En el momento del pase el receptor está habilitado (en línea o un paso atrás: arranca la carrera
+   * cuando sale la pelota) o, si el pase termina en offside, adelantado de verdad.
+   * Antes el offside era un sorteo y se veían jugadores adelantados recibiendo pases válidos.
+   */
+  private placeForOffside(sp: SimPlayer, offside: boolean) {
+    const line = this.offsideLine(sp.side);
+    const rx = this.relX(sp);
+    const set = (x: number) => {
+      sp.x = sp.side === 0 ? x : 1 - x;
+    };
+    if (offside) {
+      if (rx < line + 0.012) set(Math.min(0.97, line + 0.014));
+    } else if (rx > line - 0.004) set(line - 0.008);
+  }
+
   /** el remate en curso es de cabeza (sólo informativo para la transmisión) */
   private shotHeader = false;
 
@@ -885,14 +907,17 @@ export class MatchSim {
         }
         p = clamp(p, 0.05, 0.97);
         const success = this.rng.chance(p);
+        // offside (pases al hueco): se decide al salir el pase, con el receptor ya adelantado
+        const offP = 0.1 + (oppTeam.tactics.defensiveLine === 2 ? 0.26 : 0) - (receiver.p.skills.positioning - 50) / 600;
+        const offside = kind === 'through' && success && this.rng.chance(offP);
+        this.placeForOffside(receiver, offside);
         this.stats.passes[side]++;
         const dur = kind === 'pass' ? (dist > 0.2 ? 3 : 2) : 3;
         begin(dur, txr, tyr, () => {
           if (success) {
             // offside en pases al hueco
-            if (kind === 'through') {
-              const offP = 0.1 + (oppTeam.tactics.defensiveLine === 2 ? 0.26 : 0) - (receiver!.p.skills.positioning - 50) / 600;
-              if (this.rng.chance(offP)) {
+            if (offside) {
+              {
                 this.stats.offsides[side]++;
                 this.push('offside', side, receiver!.p.id);
                 const gk = this.gk(opp);
@@ -941,6 +966,7 @@ export class MatchSim {
           ? box.reduce((a, b) => (this.aerial(a) + this.rng.next() * 20 > this.aerial(b) + this.rng.next() * 20 ? a : b))
           : null;
         this.stats.passes[side]++;
+        if (receiver) this.placeForOffside(receiver, false);
         begin(3, 0.91, target, () => {
           const cross = this.skill(h, 'crossing');
           // duelo aéreo en el área: altura + cabezazo + fuerza

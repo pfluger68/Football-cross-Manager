@@ -99,3 +99,30 @@ console.log(`recepción: distancia receptor-pelota al llegar p50 ${pct(recv, 0.5
 console.log(`atajada: manos del arquero a la pelota p50 ${pct(keep, 0.5)} p90 ${pct(keep, 0.9)}  cuerpo a pelota p50 ${pct(keepAlong, 0.5)} (n=${keep.length})`);
 console.log('rápidos:\n' + [...fastEx].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => `${n} ${k}`).join('\n'));
 console.log('ejemplos de tirones:\n' + st.jerkEx.join('\n'));
+// offside a la vista: en el momento en que sale cada pase, ¿el receptor está adelantado?
+{
+  const B = b as any;
+  let passes = 0, off = 0, offCalled = 0, offVisible = 0;
+  const ex: string[] = [];
+  for (let k = 0; k < B.frames.length - 1; k++) {
+    const fk = B.frames[k];
+    if (!fk.kickBy || fk.kickKind !== 'pass') continue;
+    const fl = B.flight(k);
+    if (!fl) continue;
+    const fj = B.frames[fl.j];
+    const side = fk.kickBy.side;
+    const called = B.sim.events.slice(fk.ev, fj.ev + 1).some((e: any) => e.type === 'offside');
+    const recv = called ? B.sim.teams[side].all.find((x: any) => x.p.id === B.sim.events.slice(fk.ev, fj.ev + 1).find((e: any) => e.type === 'offside').playerId) : fj.holder;
+    if (!recv || recv.side !== side) continue;
+    passes++;
+    const ax = (p: number[]) => (side === 0 ? p[0] : 1 - p[0]);
+    const rp = B.posAt(fl.t0, recv); if (!rp) continue;
+    const opp = [...B.frames[k].pos.keys()].filter((sp: any) => sp.side !== side).map((sp: any) => ax(B.posAt(fl.t0, sp))).sort((a: number, c: number) => c - a);
+    const ballX = ax(B.posAt(fl.t0, fk.kickBy));
+    const line = Math.max(0.5, opp[1], ballX);
+    const ahead = (ax(rp) - line) * 105;
+    if (called) { offCalled++; if (ahead > 0.3) offVisible++; }
+    else if (ahead > 0.5) { off++; if (ex.length < 6) ex.push(`#${k} +${ahead.toFixed(1)}m`); }
+  }
+  console.log(`offside: pases ${passes}, válidos con receptor adelantado ${off} ${ex.join(' ')} | cobrados ${offCalled}, se ven adelantados ${offVisible}`);
+}

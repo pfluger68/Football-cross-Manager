@@ -336,6 +336,26 @@ export class Broadcast {
       last.recvFrom = [actBefore.fromX, actBefore.fromY];
     }
     if (actBefore && !s.action) f.land = true;
+    // quite: el defensor se mete donde está el que la lleva y se la saca estirando la pierna
+    // (antes la pelota "saltaba" de un jugador al otro, a varios metros)
+    const prevH = last.holder;
+    if (prevH && s.holder && prevH.side !== s.holder.side && !last.kickBy && !(actBefore && KICKS.has(actBefore.kind))) {
+      const tk = s.holder;
+      const op = last.pos.get(prevH);
+      const tp = f.pos.get(tk);
+      if (op && tp) {
+        const dx = (tp[0] - op[0]) * 105;
+        const dy = (tp[1] - op[1]) * 68;
+        const d = Math.hypot(dx, dy);
+        if (d > 0.9) {
+          f.pos = new Map(f.pos);
+          f.pos.set(tk, [op[0] + ((dx / d) * 0.9) / 105, op[1] + ((dy / d) * 0.9) / 68]);
+        }
+        last.recvBy = tk;
+        last.recvKind = 'intercept';
+        last.recvFrom = op;
+      }
+    }
     // empezó un pase, centro o despeje: en este cuadro la pelota todavía está en su pie y le
     // pega en el paso al siguiente (antes se marcaba un cuadro antes: el jugador pateaba y la
     // pelota se quedaba quieta más de un segundo antes de salir)
@@ -779,7 +799,48 @@ export class Broadcast {
     const t0 = Math.max(k + KICK_AT, j - travel);
     const fl = { k, j, arc, t0 };
     this.flights.set(k, fl);
+    // (se repite: correr al receptor cambia la curva que lo une con los cuadros vecinos)
+    for (let n = 0; n < 4 && this.fixOffside(fl); n++);
     return fl;
+  }
+
+  /**
+   * Offside a la vista: cuando sale la pelota, el receptor de un pase válido está en línea (o atrás)
+   * y el de un offside cobrado, adelantado. El motor lo decide un instante antes y los jugadores
+   * se siguen moviendo; acá se corrige en los cuadros del vuelo que todavía no se mostraron.
+   */
+  private fixOffside(fl: Flight): boolean {
+    const fk = this.frames[fl.k];
+    const fj = this.frames[fl.j];
+    const kicker = fk.kickBy;
+    if (!kicker || fk.kickKind !== 'pass') return false;
+    const side = kicker.side;
+    const evs = this.sim.events.slice(fk.ev, fj.ev + 1);
+    const call = evs.find((e) => e.type === 'offside');
+    const recv = call ? this.sim.teams[side].all.find((x) => x.p.id === call.playerId) ?? null : fj.holder;
+    if (!recv || recv.side !== side) return false;
+    const ax = (x: number) => (side === 0 ? x : 1 - x);
+    const at = (sp: SimPlayer) => this.posAt(fl.t0, sp);
+    const rp = at(recv);
+    const bp = at(kicker);
+    if (!rp || !bp) return false;
+    const opp = [...fk.pos.keys()].filter((sp) => sp.side !== side).map((sp) => ax(at(sp)?.[0] ?? 0)).sort((a, b) => b - a);
+    const line = Math.max(0.5, opp[1] ?? 0.5, ax(bp[0]));
+    // cuánto hay que correrlo (en x de la cancha, hacia su arco si es válido, hacia adelante si no)
+    const want = call ? Math.max(0, line + 0.012 - ax(rp[0])) : Math.min(0, line - 0.004 - ax(rp[0]));
+    if (Math.abs(want) < 0.002) return false;
+    const dx = side === 0 ? want : -want;
+    // (mismo corrimiento hasta que sale la pelota; después corre y llega a tiempo a recibir)
+    const end = call ? Math.min(this.last, fl.j + 1) : fl.j;
+    for (let i = fl.k; i < end; i++) {
+      const f = this.frames[i];
+      const p = f.pos.get(recv);
+      if (!p) continue;
+      const w = call ? 1 : i <= fl.t0 ? 1 : (fl.j - i) / (fl.j - fl.t0);
+      f.pos = new Map(f.pos);
+      f.pos.set(recv, [p[0] + dx * w, p[1]]);
+    }
+    return true;
   }
 
   /** El vuelo de la pelota que abarca el cuadro i (desde que la pelota sale del pie hasta que llega). */
