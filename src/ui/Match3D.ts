@@ -15,7 +15,7 @@ import { defaultKits, matchKits, readableOn } from '../engine/design';
 import { FORMATIONS } from '../engine/formations';
 import type { MatchSim, SimPlayer } from '../engine/match';
 import type { Kit } from '../engine/types';
-import { KEEPER_REACH, KICK_AT, type PitchView, type Touch } from './broadcast';
+import { KEEPER_REACH, KICK_AT, PREV_FRAMES, type PitchView, type Touch } from './broadcast';
 
 const PW = 105;
 const PH = 68;
@@ -495,6 +495,9 @@ function labelSprite(text: string, color: string, arrow = false) {
 
 interface Figure {
   root: THREE.Group;
+  /** posición dibujada en el cuadro anterior (para medir la velocidad real en pantalla) */
+  mx?: number;
+  mz?: number;
   legL: THREE.Object3D;
   legR: THREE.Object3D;
   kneeL: THREE.Object3D;
@@ -538,6 +541,8 @@ interface Rig {
   px?: number;
   pz?: number;
   back?: boolean;
+  /** aceleración suavizada (m/s²) */
+  acc?: number;
 }
 
 /** Uniforme pintado sobre el cuerpo del modelo según la altura de cada parte (pose de referencia). */
@@ -892,7 +897,10 @@ function animateRig(f: Figure, rg: Rig, touch: Touch | null, side: 1 | -1, dt: n
   const p = f.root.position;
   if (rg.lx !== undefined && rg.lz !== undefined && dt > 0) {
     const v = Math.hypot(p.x - rg.lx, p.z - rg.lz) / dt;
+    const v0 = rg.v;
     rg.v += (Math.min(v, 14) - rg.v) * Math.min(1, dt * 6);
+    // aceleración (m/s²), suavizada: para inclinar el cuerpo al arrancar y al frenar
+    rg.acc = (rg.acc ?? 0) + ((rg.v - v0) / dt - (rg.acc ?? 0)) * Math.min(1, dt * 4);
   }
   rg.lx = p.x;
   rg.lz = p.z;
@@ -1586,7 +1594,7 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
         const pv = view.prev(sp) ?? at;
         const dx = wx(at[0]) - wx(pv[0]);
         const dz = wz(at[1]) - wz(pv[1]);
-        const speed = Math.hypot(dx, dz); // metros por tick (2 s)
+        const speed = Math.hypot(dx, dz) / PREV_FRAMES; // metros por tick (2 s)
         const touch = view.touch(sp);
         let want = fig.heading;
         // atajada: se para de modo que la pelota le quede justo a un costado (mirando a la cancha)
@@ -1620,6 +1628,23 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
         while (d < -Math.PI) d += Math.PI * 2;
         fig.heading += saveSide ? d : d * Math.min(1, dt * (touch ? 14 : 6));
         fig.root.rotation.y = fig.heading;
+        // (sólo en desarrollo) medición: ¿corre para un lado mirando para otro?
+        if (import.meta.env.DEV && fig.rig && dt > 0 && !touch && !fig.rig.back && view.ff < 0.02 && !view.replay) {
+          const st = ((window as unknown as { __fcmRun?: Record<string, number> }).__fcmRun ??= { n: 0, side: 0, fast: 0 });
+          const mvx = fig.root.position.x - (fig.mx ?? fig.root.position.x);
+          const mvz = fig.root.position.z - (fig.mz ?? fig.root.position.z);
+          const v = Math.hypot(mvx, mvz) / dt;
+          if (v > 2.5 && v < 40) {
+            st.n++;
+            let a = Math.atan2(mvx, mvz) - fig.heading;
+            while (a > Math.PI) a -= Math.PI * 2;
+            while (a < -Math.PI) a += Math.PI * 2;
+            if (Math.abs(a) > 0.6) st.side++;
+            if (v > 12) st.fast++;
+          }
+        }
+        fig.mx = fig.root.position.x;
+        fig.mz = fig.root.position.z;
         // el arquero se tira hacia el lado de la pelota (mirando al que remata)
         const side: 1 | -1 = (() => {
           if (!touch) return 1;
@@ -1636,7 +1661,9 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
             const lean = THREE.MathUtils.clamp(-turn * fig.rig.v * 0.035, -0.32, 0.32);
             fig.lean = mix(fig.lean ?? 0, lean, Math.min(1, dt * 5));
             fig.body.rotation.z = fig.lean;
-            fig.body.rotation.x = Math.min(0.12, fig.rig.v * 0.012);
+            // hacia adelante al correr y más al arrancar; hacia atrás al frenar de golpe
+            const accLean = THREE.MathUtils.clamp((fig.rig.acc ?? 0) * 0.035, -0.22, 0.16);
+            fig.body.rotation.x = THREE.MathUtils.clamp(Math.min(0.12, fig.rig.v * 0.012) + (fig.rig.back ? -accLean : accLean), -0.2, 0.26);
           }
           // la cabeza sigue a la pelota
           const toBall = Math.atan2(wx(view.ball[0]) - fig.root.position.x, wz(view.ball[1]) - fig.root.position.z);

@@ -11,7 +11,7 @@ import { t, tl } from '../i18n';
 import { saveLiveSnapshot, useGame } from '../store/game';
 import { Bar, Crest, Pos, Seg, Tabs } from './common';
 import { TacticsControls } from './TacticsControls';
-import { Broadcast, type Kick, type Pace, type PitchView } from './broadcast';
+import { Broadcast, PREV_FRAMES, type Kick, type Pace, type PitchView } from './broadcast';
 import { StrategyPanel } from './Strategy';
 import { FFBoard } from './FFBoard';
 import { controlOf, controls, type OnlineMatch } from '../net/onlineMatch';
@@ -836,7 +836,7 @@ function draw(c: HTMLCanvasElement, view: PitchView, humanSide: 0 | 1, showTrail
       const mx = (at[0] - pv[0]) * 105;
       const my = (at[1] - pv[1]) * 68;
       let face = facing.get(sp) ?? (team.side === 0 ? 0 : Math.PI);
-      const want = Math.hypot(mx, my) > 0.3 ? Math.atan2(my, mx) : Math.atan2(view.ball[1] * 68 - at[1] * 68, view.ball[0] * 105 - at[0] * 105);
+      const want = Math.hypot(mx, my) / PREV_FRAMES > 0.3 ? Math.atan2(my, mx) : Math.atan2(view.ball[1] * 68 - at[1] * 68, view.ball[0] * 105 - at[0] * 105);
       let dA = want - face;
       while (dA > Math.PI) dA -= Math.PI * 2;
       while (dA < -Math.PI) dA += Math.PI * 2;

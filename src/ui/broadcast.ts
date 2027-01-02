@@ -163,6 +163,8 @@ interface Flight {
 const fl0Arc = (arc: number) => arc * 1.5;
 /** Segundos de juego por cuadro (un tick del motor). */
 const TICK_SEC = 2;
+/** cuántos cuadros atrás mira `prev` (medio segundo de juego) */
+export const PREV_FRAMES = 0.25;
 /** Velocidad de la pelota (m/s) según el toque: así un pase corto no queda flotando 3 segundos. */
 function ballSpeed(kind: Frame['kickKind'], dist: number): number {
   if (kind === 'shot') return 30;
@@ -187,7 +189,7 @@ export interface Touch {
 export interface PitchView {
   sim: MatchSim;
   pos(sp: SimPlayer): [number, number] | null;
-  /** posición un tick antes (para orientar y animar al jugador) */
+  /** posición medio segundo de juego antes (PREV_FRAMES), para orientar y animar al jugador */
   prev(sp: SimPlayer): [number, number] | null;
   ball: [number, number, number];
   holder: SimPlayer | null;
@@ -1117,7 +1119,8 @@ export class Broadcast {
     return {
       sim: this.sim,
       pos: (sp) => this.posAt(h, sp),
-      prev: (sp) => this.posAt(Math.max(0, h - 1), sp),
+      // (medio segundo de juego antes: la dirección en que corre ahora, no la de hace 2 segundos)
+      prev: (sp) => this.posAt(Math.max(0, h - PREV_FRAMES), sp),
       ball,
       holder,
       replay: !!this.replay,
