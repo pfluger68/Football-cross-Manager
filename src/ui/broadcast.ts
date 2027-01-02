@@ -369,6 +369,7 @@ export class Broadcast {
       f.holder = a.by;
       f.arc = ARC[a.kind] ?? 0;
     }
+    this.defend(f);
     this.frames.push(f);
   }
 
@@ -469,6 +470,80 @@ export class Broadcast {
       ...b, pos, ball: [a.ball[0] + (b.ball[0] - a.ball[0]) * k, a.ball[1] + (b.ball[1] - a.ball[1]) * k, a.ball[2] * (1 - k)],
       holder: null, chance: false, cut: false, notice: undefined, kickBy: undefined, kickKind: undefined, kickTo: undefined, shot: false, saveBy: undefined, goal: undefined, ev: a.ev,
     };
+  }
+
+  /**
+   * Marca y presión a la vista (no cambia el partido: el motor ya decidió todo): el defensor más
+   * cercano sale a presionar al que tiene la pelota parándose entre él y su arco, y cerca del área
+   * cada atacante tiene a un defensor pegado, del lado del arco. Antes los defensores iban a su
+   * lugar en la formación y se veía a los delanteros solos.
+   */
+  private defend(f: Frame) {
+    const att = f.holder?.side ?? f.poss;
+    if (att === undefined) return;
+    const def = (1 - att) as 0 | 1;
+    const team = this.sim.teams[def];
+    const isGK = (sp: SimPlayer) => FORMATIONS[team.tactics.formation]?.[sp.slot]?.pos === 'GK';
+    const goal: [number, number] = def === 0 ? [0, 0.5] : [1, 0.5];
+    const m = (a: [number, number], b: [number, number]) => Math.hypot((a[0] - b[0]) * 105, (a[1] - b[1]) * 68);
+    const busy = new Set<SimPlayer | undefined | null>([f.holder, f.kickBy, f.saveBy]);
+    const defenders = [...f.pos.keys()].filter((sp) => sp.side === def && !isGK(sp) && !busy.has(sp));
+    if (!defenders.length) return;
+    const moved = new Map<SimPlayer, [number, number]>();
+    // punto a `d` metros de `p`, del lado del arco (un poco corrido hacia la pelota)
+    const goalSide = (p: [number, number], d: number, towardBall = 0): [number, number] => {
+      let dx = (goal[0] - p[0]) * 105;
+      let dy = (goal[1] - p[1]) * 68;
+      const l = Math.hypot(dx, dy) || 1;
+      dx /= l;
+      dy /= l;
+      if (towardBall) {
+        const bx = (f.ball[0] - p[0]) * 105;
+        const by = (f.ball[1] - p[1]) * 68;
+        const bl = Math.hypot(bx, by) || 1;
+        dx = dx * (1 - towardBall) + (bx / bl) * towardBall;
+        dy = dy * (1 - towardBall) + (by / bl) * towardBall;
+        const l2 = Math.hypot(dx, dy) || 1;
+        dx /= l2;
+        dy /= l2;
+      }
+      return [p[0] + (dx * d) / 105, p[1] + (dy * d) / 68];
+    };
+    const take = (target: [number, number], within: number) => {
+      let best: SimPlayer | null = null;
+      let bd = within;
+      for (const sp of defenders) {
+        if (moved.has(sp)) continue;
+        const d = m(f.pos.get(sp)!, target);
+        if (d < bd) {
+          bd = d;
+          best = sp;
+        }
+      }
+      if (best) moved.set(best, target);
+    };
+    // 1) presión al que la lleva
+    const ball: [number, number] = f.holder ? f.pos.get(f.holder) ?? [f.ball[0], f.ball[1]] : [f.ball[0], f.ball[1]];
+    if (f.holder) take(goalSide(ball, 1.8), 13);
+    // 2) marcas cerca del área: primero los más peligrosos
+    const attackers = [...f.pos.keys()]
+      .filter((sp) => sp.side === att && sp !== f.holder && m(f.pos.get(sp)!, goal) < 35)
+      .sort((a, b) => m(f.pos.get(a)!, goal) - m(f.pos.get(b)!, goal));
+    for (const a of attackers) take(goalSide(f.pos.get(a)!, 1.6, 0.3), 10);
+    if (!moved.size) return;
+    f.pos = new Map(f.pos);
+    for (const [sp, t] of moved) {
+      const p = f.pos.get(sp)!;
+      // (se acerca bastante, sin teletransportarse: como mucho 6 m respecto de donde lo tiene el motor)
+      let dx = (t[0] - p[0]) * 105 * 0.8;
+      let dy = (t[1] - p[1]) * 68 * 0.8;
+      const l = Math.hypot(dx, dy);
+      if (l > 6) {
+        dx *= 6 / l;
+        dy *= 6 / l;
+      }
+      f.pos.set(sp, [p[0] + dx / 105, p[1] + dy / 68]);
+    }
   }
 
   /**

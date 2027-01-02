@@ -126,3 +126,20 @@ console.log('ejemplos de tirones:\n' + st.jerkEx.join('\n'));
   }
   console.log(`offside: pases ${passes}, válidos con receptor adelantado ${off} ${ex.join(' ')} | cobrados ${offCalled}, se ven adelantados ${offVisible}`);
 }
+// marcas: distancia al rival más cercano (del que la lleva y de los atacantes cerca del área)
+{
+  const B = b as any;
+  const hold: number[] = [], mark: number[] = [];
+  for (const f of B.frames) {
+    const att = f.holder?.side; if (att === undefined) continue;
+    const goal = att === 0 ? [1, 0.5] : [0, 0.5];
+    const defs = [...f.pos.entries()].filter(([sp]: any) => sp.side !== att).map(([, p]: any) => p);
+    const near = (p: number[]) => Math.min(...defs.map((q: number[]) => m(p, q)));
+    for (const [sp, p] of f.pos as Map<any, [number, number]>) {
+      if (sp.side !== att) continue;
+      if (sp === f.holder) hold.push(near(p));
+      else if (m(p, goal) < 35) mark.push(near(p));
+    }
+  }
+  console.log(`marcas: rival más cercano al que la lleva p50 ${pct(hold, 0.5)} m | a atacantes cerca del área p50 ${pct(mark, 0.5)} p90 ${pct(mark, 0.9)} m`);
+}

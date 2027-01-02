@@ -534,6 +534,10 @@ interface Rig {
   v: number;
   lx?: number;
   lz?: number;
+  /** posición anterior y si va caminando hacia atrás (defensor que retrocede mirando la pelota) */
+  px?: number;
+  pz?: number;
+  back?: boolean;
 }
 
 /** Uniforme pintado sobre el cuerpo del modelo según la altura de cada parte (pose de referencia). */
@@ -898,8 +902,16 @@ function animateRig(f: Figure, rg: Rig, touch: Touch | null, side: 1 | -1, dt: n
   rg.run.setEffectiveWeight(wRun);
   rg.walk.setEffectiveWeight(wWalk);
   rg.idle.setEffectiveWeight(1 - wRun - wWalk);
-  rg.run.timeScale = Math.max(0.7, Math.min(2.2, v / 5.5));
-  rg.walk.timeScale = Math.max(0.6, Math.min(1.8, v / 1.4));
+  // ¿se mueve hacia atrás respecto de donde mira? (defensor que retrocede): pasos al revés
+  const mx = p.x - (rg.px ?? p.x);
+  const mz = p.z - (rg.pz ?? p.z);
+  rg.px = p.x;
+  rg.pz = p.z;
+  const ml = Math.hypot(mx, mz);
+  if (ml > 1e-4) rg.back = (mx * Math.sin(f.root.rotation.y) + mz * Math.cos(f.root.rotation.y)) / ml < -0.3;
+  const dir = rg.back ? -1 : 1;
+  rg.run.timeScale = dir * Math.max(0.7, Math.min(2.2, v / 5.5));
+  rg.walk.timeScale = dir * Math.max(0.6, Math.min(1.8, v / 1.4));
   rg.mixer.update(dt);
   f.phase = (rg.run.time / rg.run.getClip().duration) * Math.PI * 2;
   // gestos con la pelota, sumados a la animación
@@ -1592,6 +1604,11 @@ export function createRenderer3D(container: HTMLElement, sim: MatchSim, humanClu
           saveSide = off(toBall - Math.PI / 2) <= off(toBall + Math.PI / 2) ? 1 : -1;
           if (reach > 0.2) want = toBall - (saveSide * Math.PI) / 2;
         } else if (touch && touch.kind !== 'celebrate') want = Math.atan2(wx(touch.to[0]) - wx(at[0]), wz(touch.to[1]) - wz(at[1]));
+        else if (
+          // defensor cerca de la jugada que acompaña despacio: mira la pelota (retrocede de frente)
+          view.holder && view.holder.side !== sp.side && (fig.rig?.v ?? 9) < 4 &&
+          Math.hypot(wx(view.ball[0]) - fig.root.position.x, wz(view.ball[1]) - fig.root.position.z) < 18
+        ) want = Math.atan2(wx(view.ball[0]) - fig.root.position.x, wz(view.ball[1]) - fig.root.position.z);
         else if (speed > 0.4) want = Math.atan2(dx, dz);
         else {
           const bxd = wx(view.ball[0]) - fig.root.position.x;
